@@ -1,0 +1,66 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bench",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bench-db",
+      "database_id": "FILL_AFTER: wrangler d1 create bench-db",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "FILL_AFTER: wrangler kv namespace create CACHE"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "ARCHIVE",
+      "bucket_name": "bench-archive"
+    }
+  ],
+
+  "ai": { "binding": "AI" },
+
+  "browser": { "binding": "BROWSER" },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "AGENT", "class_name": "AgentDO" }
+    ]
+  },
+
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AgentDO"] }
+  ],
+
+  "workflows": [
+    {
+      "name": "bench-eval",
+      "binding": "EVAL",
+      "class_name": "EvalWorkflow"
+    }
+  ],
+
+  "vars": {
+    "JUDGE_MODEL": "@cf/meta/llama-3-8b-instruct",
+    "EVENT_RING_SIZE": "1000",
+    "BADGE_CACHE_TTL": "60",
+    "GITHUB_OAUTH_CLIENT_ID": "FILL_AFTER_OAUTH_APP_CREATED"
+  }
+}

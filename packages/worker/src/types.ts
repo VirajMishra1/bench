@@ -1,0 +1,135 @@
+import type {
+  D1Database,
+  KVNamespace,
+  R2Bucket,
+  Ai,
+  Fetcher,
+  DurableObjectNamespace,
+} from "@cloudflare/workers-types";
+
+export interface Env {
+  DB: D1Database;
+  CACHE: KVNamespace;
+  ARCHIVE: R2Bucket;
+  AI: Ai;
+  BROWSER: Fetcher;
+  ASSETS: Fetcher;
+  AGENT: DurableObjectNamespace;
+  EVAL: Workflow;
+
+  JUDGE_MODEL: string;
+  EVENT_RING_SIZE: string;
+  BADGE_CACHE_TTL: string;
+  GITHUB_OAUTH_CLIENT_ID: string;
+  GITHUB_OAUTH_CLIENT_SECRET?: string;
+}
+
+export interface Workflow {
+  create(opts: { id?: string; params?: unknown }): Promise<WorkflowInstance>;
+  get(id: string): Promise<WorkflowInstance>;
+}
+export interface WorkflowInstance {
+  id: string;
+  status(): Promise<{ status: string; output?: unknown; error?: unknown }>;
+}
+
+// ── DB row types ────────────────────────────────────────────────────
+export interface UserRow {
+  id: string;
+  github_id: string;
+  github_login: string;
+  avatar_url: string | null;
+  api_token: string;
+  created_at: string;
+}
+
+export interface AgentRow {
+  id: string;
+  user_id: string;
+  slug: string;
+  display_name: string;
+  description: string | null;
+  is_public: number;
+  total_runs: number;
+  success_runs: number;
+  total_cost_usd: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  avg_eval_score: number;
+  created_at: string;
+  last_event_at: string | null;
+}
+
+export type TaskStatus = "running" | "success" | "failed";
+
+export interface TaskRow {
+  id: string;
+  agent_id: string;
+  parent_task_id: string | null;
+  name: string;
+  input: string | null;
+  output: string | null;
+  status: TaskStatus;
+  started_at: string;
+  ended_at: string | null;
+  duration_ms: number | null;
+  cost_usd: number;
+  eval_score: number | null;
+  eval_reasoning: string | null;
+  metadata: string | null;
+}
+
+export type EventKind =
+  | "task.start"
+  | "task.end"
+  | "task.log"
+  | "llm.call"
+  | "tool.use"
+  | "custom";
+
+export interface EventRow {
+  id: string;
+  agent_id: string;
+  task_id: string | null;
+  kind: EventKind;
+  ts: string;
+  data: string | null;
+}
+
+// ── Wire DTOs (what the SDK sends) ──────────────────────────────────
+export interface IngestEvent {
+  id: string;
+  task_id?: string;
+  parent_task_id?: string;
+  kind: EventKind;
+  ts: string;
+  name?: string;
+  input?: unknown;
+  output?: unknown;
+  status?: TaskStatus;
+  duration_ms?: number;
+  cost_usd?: number;
+  data?: unknown;
+}
+
+export interface IngestBody {
+  agent_slug: string;
+  events: IngestEvent[];
+}
+
+// ── DO message shapes ───────────────────────────────────────────────
+export interface DOIngestMessage {
+  type: "ingest";
+  events: IngestEvent[];
+}
+
+export interface DOStatsResponse {
+  total_runs: number;
+  success_runs: number;
+  success_rate: number;
+  total_cost_usd: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  avg_eval_score: number;
+  recent_events: IngestEvent[];
+}

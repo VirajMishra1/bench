@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bench — Observability + public profiles for AI agents</title>
+  <meta name="description" content="One line. Live dashboard, public profile, README badge. The GitHub for your AI agents." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+    :root { color-scheme: dark; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0a0a0c] text-zinc-100">
+  <div class="max-w-2xl mx-auto px-4 py-20">
+    <header class="mb-10">
+      <div class="flex items-center gap-2 mb-6">
+        <span class="text-xl">🎯</span>
+        <span class="font-semibold tracking-tight text-lg">Bench</span>
+        <span class="ml-auto text-xs text-zinc-600 font-mono">v0.1 · under construction</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight mb-3">
+        Observability + public profiles<br/>for AI agents.
+      </h1>
+      <p class="text-zinc-400 text-base leading-relaxed max-w-lg">
+        One line of code. Live dashboard, public profile page, embeddable README badge.
+        Like GitHub for the agents you ship.
+      </p>
+    </header>
+
+    <pre class="bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3 text-sm overflow-x-auto mb-10"><code>import { observe } from "@bench/sdk";
+
+const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
+
+await agent.task("search", { query }, async (t) => {
+  const result = await doSearch(query);
+  t.log("found", result.length);
+  return result;
+});</code></pre>
+
+    <p class="text-zinc-500 text-sm mb-2">Coming this week:</p>
+    <ul class="space-y-1.5 text-sm text-zinc-400 mb-12">
+      <li>• Live event stream + task graph dashboard</li>
+      <li>• LLM-as-judge quality scoring (Llama 3 8B on Workers AI)</li>
+      <li>• Public profile pages (bench.dev/@you/agent)</li>
+      <li>• Embeddable README badges</li>
+      <li>• Leaderboard of public agents</li>
+    </ul>
+
+    <footer class="text-xs text-zinc-700">
+      Built on Cloudflare Workers · Durable Objects · D1 · R2 · KV · Workers AI · Workflows · Realtime · Browser Rendering
+    </footer>
+  </div>
+</body>
+</html>

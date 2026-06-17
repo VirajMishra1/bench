@@ -1,0 +1,17 @@
+{
+  "name": "bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Observability + public profiles for AI agents",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@bench/worker",
+    "deploy": "npm run deploy --workspace=@bench/worker",
+    "db:local": "npm run db:local --workspace=@bench/worker",
+    "db:remote": "npm run db:remote --workspace=@bench/worker",
+    "sdk:build": "npm run build --workspace=@bench/sdk"
+  },
+  "license": "MIT"
+}

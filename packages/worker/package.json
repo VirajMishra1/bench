@@ -1,0 +1,21 @@
+{
+  "name": "@bench/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute bench-db --local --file=migrations/0001_init.sql",
+    "db:remote": "wrangler d1 execute bench-db --remote --file=migrations/0001_init.sql",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240924.0",
+    "typescript": "^5.5.0",
+    "wrangler": "^4.0.0"
+  }
+}
