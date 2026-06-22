@@ -207,6 +207,18 @@ await client.messages.create({ model: "claude-sonnet-4-6", messages: [...], max_
 ```
 
 ```typescript
+// @bench/openai — auto-instruments chat.completions + responses + embeddings
+import OpenAI from "openai";
+import { observe } from "@bench/sdk";
+import { wrapOpenAI } from "@bench/openai";
+
+const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
+const client = wrapOpenAI(new OpenAI(), bench);
+
+await client.chat.completions.create({ model: "gpt-4o", messages: [...] });
+```
+
+```typescript
 // @bench/vercel-ai — wraps generateText / streamText / generateObject
 import { observe } from "@bench/sdk";
 import { track } from "@bench/vercel-ai";
@@ -217,6 +229,19 @@ const result = await track(bench, "summarize", () =>
   generateText({ model: anthropic("claude-sonnet-4-6"), prompt: "..." })
 );
 ```
+
+## GitHub Action
+
+Post Bench results as a PR comment after every CI run:
+
+```yaml
+- uses: VirajMishra1/bench/packages/github-action@main
+  with:
+    bench-key: ${{ secrets.BENCH_KEY }}
+    agent: my-agent
+```
+
+Supports `fail-below-score` to gate deploys on eval quality. See [`packages/github-action/README.md`](./packages/github-action/README.md).
 
 ---
 
@@ -298,8 +323,8 @@ bench/
 - [x] Compare URLs (/vs/...)
 - [x] AI failure insights (/api/agents/:login/:slug/insights)
 - [x] GitHub OAuth + API tokens
-- [ ] GitHub Action (post Bench results as PR comments)
-- [ ] Framework adapters (@bench/openai)
+- [x] GitHub Action (post Bench results as PR comments)
+- [x] Framework adapters (@bench/openai)
 - [ ] Stripe integration (org plans)
 - [ ] Slack / Discord notifications
 

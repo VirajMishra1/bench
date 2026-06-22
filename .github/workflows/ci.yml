@@ -36,6 +36,10 @@ jobs:
         run: npx tsc --noEmit
         working-directory: packages/adapters/vercel-ai
 
+      - name: Type-check @bench/openai
+        run: npx tsc --noEmit
+        working-directory: packages/adapters/openai
+
   build:
     name: Build SDK + adapters
     runs-on: ubuntu-latest
@@ -60,3 +64,7 @@ jobs:
       - name: Build @bench/vercel-ai
         run: npm run build
         working-directory: packages/adapters/vercel-ai
+
+      - name: Build @bench/openai
+        run: npm run build
+        working-directory: packages/adapters/openai

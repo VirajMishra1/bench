@@ -1,0 +1,47 @@
+name: "Bench Report"
+description: "Post Bench agent stats as a PR comment after your CI runs."
+author: "bench"
+
+branding:
+  icon: "activity"
+  color: "orange"
+
+inputs:
+  bench-key:
+    description: "Your Bench API key (bk_xxx). Store as a repo secret."
+    required: true
+  agent:
+    description: "Agent slug to report on (e.g. 'my-agent')."
+    required: true
+  bench-url:
+    description: "Bench instance URL."
+    required: false
+    default: "https://bench.virajmishratakehome.workers.dev"
+  github-token:
+    description: "GitHub token for posting PR comments."
+    required: false
+    default: "${{ github.token }}"
+  fail-below-score:
+    description: "Fail the workflow if avg eval score drops below this (0–1). Empty = never fail."
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+
+    - name: Post Bench report
+      shell: bash
+      run: node "${{ github.action_path }}/src/run.mjs"
+      env:
+        BENCH_KEY: ${{ inputs.bench-key }}
+        BENCH_AGENT: ${{ inputs.agent }}
+        BENCH_URL: ${{ inputs.bench-url }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        FAIL_BELOW_SCORE: ${{ inputs.fail-below-score }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_SHA: ${{ github.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}

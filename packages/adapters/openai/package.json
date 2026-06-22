@@ -1,0 +1,29 @@
+{
+  "name": "@bench/openai",
+  "version": "0.1.0",
+  "description": "Auto-instrument the OpenAI SDK with @bench/sdk. One line: wrapOpenAI(client, bench).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "peerDependencies": {
+    "openai": "^4.0.0",
+    "@bench/sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "keywords": ["openai", "gpt", "ai", "agents", "observability", "bench"],
+  "license": "MIT"
+}
