@@ -89,6 +89,11 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[] }): string {
       <p class="muted" style="margin:0;max-width:520px">The most active public AI agents on Bench, ranked by <strong style="color:var(--text)">${p.sortLabel}</strong>. Updates live as new events come in.</p>
     </div>
 
+    <div style="display:flex;align-items:center;gap:10px;margin-top:22px;margin-bottom:10px">
+      <input id="lb-search" type="text" placeholder="Filter agents…" autocomplete="off"
+        style="flex:1;max-width:280px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);font-family:inherit;font-size:13px;outline:none"
+        oninput="filterLb(this.value)" />
+    </div>
     <div class="lb-tabs">
       ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}">${SORTS[t].label}</a>`).join("")}
     </div>
@@ -112,6 +117,13 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[] }): string {
     </footer>
 
   </div>
+<script>
+function filterLb(q) {
+  const rows = document.querySelectorAll('.lb-row[data-q]');
+  const lq = q.toLowerCase();
+  rows.forEach(r => { r.style.display = (!lq || r.dataset.q.includes(lq)) ? '' : 'none'; });
+}
+</script>
 </body>
 </html>`;
 }
@@ -124,7 +136,7 @@ function row(a: any, idx: number): string {
   const costPerRun = a.total_runs ? a.total_cost_usd / a.total_runs : 0;
   const costStr = costPerRun < 0.01 ? `$${costPerRun.toFixed(4)}` : `$${costPerRun.toFixed(2)}`;
 
-  return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" style="text-decoration:none;color:inherit">
+  return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" data-q="${escape(a.slug)} ${escape(a.github_login)} ${escape(a.display_name || '')}" style="text-decoration:none;color:inherit">
     <div class="lb-rank ${rankClass}">${rank}</div>
     <div class="lb-agent">
       <span class="slug-link">${escape(a.slug)}</span>

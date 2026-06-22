@@ -59,7 +59,16 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     recent_events: liveStats.recent_events,
   };
 
-  const html = renderProfile({ user, agent, stats, recent: recent.results, topAgent: topAgent ?? null });
+  const activity = await c.env.DB
+    .prepare(
+      `SELECT date(started_at) as day, count(*) as runs
+       FROM tasks WHERE agent_id = ? AND started_at >= datetime('now', '-14 days')
+       GROUP BY day ORDER BY day`,
+    )
+    .bind(agent.id)
+    .all<{ day: string; runs: number }>();
+
+  const html = renderProfile({ user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results });
   return c.html(html);
 }
 
@@ -82,14 +91,43 @@ function formatCost(usd: number | null | undefined): string {
   return `$${usd.toFixed(4)}`;
 }
 
+function sparklineSvg(activity: { day: string; runs: number }[]): string {
+  const days = 14;
+  const w = 196; const h = 36; const gap = 2;
+  const barW = Math.floor((w - gap * (days - 1)) / days);
+
+  // Build a map of day → runs, fill missing days with 0
+  const map = new Map(activity.map((r) => [r.day, r.runs]));
+  const today = new Date();
+  const bars: number[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    bars.push(map.get(key) ?? 0);
+  }
+
+  const max = Math.max(...bars, 1);
+  const rects = bars.map((v, i) => {
+    const bh = Math.max(2, Math.round((v / max) * h));
+    const x = i * (barW + gap);
+    const y = h - bh;
+    const fill = v > 0 ? "#fb923c" : "#27272a";
+    return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="1" fill="${fill}" opacity="${v > 0 ? 1 : 0.5}"/>`;
+  }).join("");
+
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="display:block">${rects}</svg>`;
+}
+
 function renderProfile(params: {
   user: UserRow;
   agent: AgentRow;
   stats: any;
   recent: any[];
   topAgent: (AgentRow & { github_login: string }) | null;
+  activity: { day: string; runs: number }[];
 }): string {
-  const { user, agent, stats, recent, topAgent } = params;
+  const { user, agent, stats, recent, topAgent, activity } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
   const personality = pickPersonality(stats, agent.display_name);
@@ -272,6 +310,14 @@ dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
         <div class="stat-label">p95</div>
         <div class="stat-value">${stats.p95_latency_ms}ms</div>
       </div>
+    </div>
+
+    <div class="card" style="padding:16px 20px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em">Activity · last 14 days</span>
+        <span style="font-size:11.5px;font-family:ui-monospace,monospace;color:var(--text-muted)">${activity.reduce((s, r) => s + r.runs, 0)} runs</span>
+      </div>
+      ${sparklineSvg(activity)}
     </div>
 
     <section class="card">
