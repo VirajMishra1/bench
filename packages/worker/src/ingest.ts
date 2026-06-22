@@ -1,0 +1,124 @@
+import type { Context } from "hono";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import type { Env, IngestBody, IngestEvent, DOIngestMessage } from "./types";
+import { getUserByToken, getOrCreateAgent } from "./auth";
+import { nowIso } from "./lib";
+
+/**
+ * POST /ingest — receives batched events from the SDK.
+ *
+ * 1. Validate API token
+ * 2. Resolve agent (auto-create if first call for this slug)
+ * 3. Write events + tasks to D1 (durable record)
+ * 4. Forward to AgentDO via RPC (ring buffer + WS fan-out)
+ * 5. Bump agent.last_event_at
+ *
+ * Returns 204 No Content — SDK is fire-and-forget.
+ */
+export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const token = c.req.header("X-Bench-Key") ?? "";
+  const user = await getUserByToken(c.env, token);
+  if (!user) return c.json({ error: "invalid api key" }, 401);
+
+  const body = await c.req.json<IngestBody>().catch(() => null);
+  if (!body?.agent_slug || !Array.isArray(body.events) || !body.events.length) {
+    return c.json({ error: "agent_slug and non-empty events required" }, 400);
+  }
+  if (body.events.length > 500) {
+    return c.json({ error: "max 500 events per batch" }, 413);
+  }
+
+  const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug);
+
+  // ── 1. Write events + tasks to D1 ────────────────────────────────
+  await persistEvents(c.env, agent.id, body.events);
+
+  // ── 2. Forward to AgentDO for ring buffer + WS broadcast ─────────
+  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
+  const stub = c.env.AGENT.get(doId);
+  const msg: DOIngestMessage = { type: "ingest", events: body.events };
+  await stub.rpc(msg);
+
+  // ── 3. Bump agent activity timestamp ─────────────────────────────
+  await c.env.DB
+    .prepare("UPDATE agents SET last_event_at = ? WHERE id = ?")
+    .bind(nowIso(), agent.id)
+    .run();
+
+  return new Response(null, { status: 204 });
+}
+
+/**
+ * Map SDK events → D1 tasks + events.
+ *
+ * - task.start  → INSERT tasks (status='running')
+ * - task.end    → UPDATE tasks (status, output, duration, cost)
+ * - all events  → INSERT events
+ */
+async function persistEvents(
+  env: Env,
+  agentId: string,
+  events: IngestEvent[],
+): Promise<void> {
+  const taskInserts: D1PreparedStatement[] = [];
+  const taskUpdates: D1PreparedStatement[] = [];
+  const eventInserts: D1PreparedStatement[] = [];
+
+  for (const e of events) {
+    if (e.kind === "task.start" && e.task_id) {
+      taskInserts.push(
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO tasks
+             (id, agent_id, parent_task_id, name, input, status, started_at)
+           VALUES (?, ?, ?, ?, ?, 'running', ?)`,
+        ).bind(
+          e.task_id,
+          agentId,
+          e.parent_task_id ?? null,
+          e.name ?? "task",
+          e.input != null ? JSON.stringify(e.input) : null,
+          e.ts,
+        ),
+      );
+    }
+
+    if (e.kind === "task.end" && e.task_id) {
+      taskUpdates.push(
+        env.DB.prepare(
+          `UPDATE tasks
+             SET status = ?,
+                 output = ?,
+                 ended_at = ?,
+                 duration_ms = ?,
+                 cost_usd = COALESCE(cost_usd, 0) + ?
+           WHERE id = ?`,
+        ).bind(
+          e.status ?? "success",
+          e.output != null ? JSON.stringify(e.output) : null,
+          e.ts,
+          e.duration_ms ?? null,
+          e.cost_usd ?? 0,
+          e.task_id,
+        ),
+      );
+    }
+
+    eventInserts.push(
+      env.DB.prepare(
+        `INSERT INTO events (id, agent_id, task_id, kind, ts, data)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        e.id,
+        agentId,
+        e.task_id ?? null,
+        e.kind,
+        e.ts,
+        e.data != null ? JSON.stringify(e.data) : null,
+      ),
+    );
+  }
+
+  // Run inserts first (so updates can find their tasks), then updates, then events
+  const all = [...taskInserts, ...taskUpdates, ...eventInserts];
+  if (all.length) await env.DB.batch(all);
+}

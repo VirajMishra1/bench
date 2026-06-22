@@ -10,7 +10,8 @@ import type {
 export interface Env {
   DB: D1Database;
   CACHE: KVNamespace;
-  ARCHIVE: R2Bucket;
+  SESSIONS: KVNamespace;
+  ARCHIVE?: R2Bucket;
   AI: Ai;
   BROWSER: Fetcher;
   ASSETS: Fetcher;
@@ -22,6 +23,7 @@ export interface Env {
   BADGE_CACHE_TTL: string;
   GITHUB_OAUTH_CLIENT_ID: string;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
+  SESSION_SECRET?: string;
 }
 
 export interface Workflow {

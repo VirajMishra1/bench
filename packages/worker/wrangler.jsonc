@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "bench-db",
-      "database_id": "FILL_AFTER: wrangler d1 create bench-db",
+      "database_id": "21a90b7c-ae8c-48b3-9239-a7947925e2c4",
       "migrations_dir": "migrations"
     }
   ],
@@ -24,16 +24,19 @@
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "FILL_AFTER: wrangler kv namespace create CACHE"
+      "id": "04e70b3049404104813f603577c3064b"
+    },
+    {
+      "binding": "SESSIONS",
+      "id": "e81245aa0fdb47ce92e37af4e77c6f40"
     }
   ],
 
-  "r2_buckets": [
-    {
-      "binding": "ARCHIVE",
-      "bucket_name": "bench-archive"
-    }
-  ],
+  // R2 archive — enable R2 via dash.cloudflare.com first, then uncomment + run:
+  //   npx wrangler r2 bucket create bench-archive
+  // "r2_buckets": [
+  //   { "binding": "ARCHIVE", "bucket_name": "bench-archive" }
+  // ],
 
   "ai": { "binding": "AI" },
 
