@@ -14,6 +14,8 @@ One line of code → live dashboard, public profile, README badge.
 ![claude-code-helper](https://bench.virajmishratakehome.workers.dev/badge/lemonade-labs/claude-code-helper.svg)
 ![doc-summarizer](https://bench.virajmishratakehome.workers.dev/badge/fjord-ai/doc-summarizer.svg)
 
+<img src="./assets/hero.svg" alt="Bench dashboard — live event stream, task history, eval scores, README badge" width="100%"/>
+
 </div>
 
 ---

@@ -1,0 +1,172 @@
+<svg viewBox="0 0 900 440" xmlns="http://www.w3.org/2000/svg" role="img" style="border-radius:12px;display:block">
+  <title>Bench — AI agent observability dashboard</title>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', monospace; }
+      @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+      @keyframes fadein { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+      @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+      .live-dot { animation: pulse 2s ease-in-out infinite; }
+      .row1 { animation: fadein 0.4s ease 0.2s both; }
+      .row2 { animation: fadein 0.4s ease 0.7s both; }
+      .row3 { animation: fadein 0.4s ease 1.2s both; }
+      .row4 { animation: fadein 0.4s ease 1.7s both; }
+      .row5 { animation: fadein 0.4s ease 2.2s both; }
+      .cursor { animation: blink 1s step-end infinite; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="900" height="440" fill="#09090b"/>
+
+  <!-- === LEFT CARD: Profile === -->
+  <rect x="18" y="18" width="560" height="404" rx="10" fill="#0f0f12" stroke="#1f1f24" stroke-width="1"/>
+
+  <!-- Card header bar -->
+  <rect x="18" y="18" width="560" height="44" rx="10" fill="#141417"/>
+  <rect x="18" y="50" width="560" height="12" fill="#141417"/>
+  <circle cx="42" cy="40" r="5" fill="#ef4444" opacity="0.8"/>
+  <circle cx="60" cy="40" r="5" fill="#f59e0b" opacity="0.8"/>
+  <circle cx="78" cy="40" r="5" fill="#22c55e" opacity="0.8"/>
+  <rect x="100" y="32" width="300" height="16" rx="4" fill="#1a1a20"/>
+  <text x="250" y="43" text-anchor="middle" fill="#52525b" font-size="9.5" class="mono">bench.dev/u/viraj/claude-code-helper</text>
+
+  <!-- Agent header -->
+  <circle cx="52" cy="96" r="16" fill="#1e1e28"/>
+  <text x="52" y="101" text-anchor="middle" fill="#fb923c" font-size="14" font-weight="700">V</text>
+  <text x="78" y="90" fill="#e4e4e7" font-size="15" font-weight="600">claude-code-helper</text>
+  <text x="78" y="106" fill="#71717a" font-size="11">@viraj · autonomous coding agent</text>
+  <circle cx="532" cy="88" r="5" fill="#10b981" class="live-dot"/>
+  <text x="524" y="108" text-anchor="end" fill="#10b981" font-size="10">live</text>
+
+  <line x1="32" y1="122" x2="564" y2="122" stroke="#1f1f24" stroke-width="1"/>
+
+  <!-- Stats grid -->
+  <rect x="32" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
+  <text x="92" y="152" text-anchor="middle" fill="#71717a" font-size="10">total runs</text>
+  <text x="92" y="174" text-anchor="middle" fill="#e4e4e7" font-size="22" font-weight="700">1,247</text>
+  <text x="92" y="188" text-anchor="middle" fill="#10b981" font-size="9">&#x2191; 34 today</text>
+
+  <rect x="162" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
+  <text x="222" y="152" text-anchor="middle" fill="#71717a" font-size="10">success rate</text>
+  <text x="222" y="174" text-anchor="middle" fill="#10b981" font-size="22" font-weight="700">87%</text>
+  <text x="222" y="188" text-anchor="middle" fill="#52525b" font-size="9">1,085 / 1,247</text>
+
+  <rect x="292" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
+  <text x="352" y="152" text-anchor="middle" fill="#71717a" font-size="10">avg eval score</text>
+  <text x="352" y="174" text-anchor="middle" fill="#fb923c" font-size="22" font-weight="700">0.84</text>
+  <text x="352" y="188" text-anchor="middle" fill="#52525b" font-size="9">Llama 3.3 70B judge</text>
+
+  <rect x="422" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
+  <text x="482" y="152" text-anchor="middle" fill="#71717a" font-size="10">cost / run</text>
+  <text x="482" y="174" text-anchor="middle" fill="#e4e4e7" font-size="22" font-weight="700">$0.004</text>
+  <text x="482" y="188" text-anchor="middle" fill="#52525b" font-size="9">$4.99 total</text>
+
+  <line x1="32" y1="210" x2="564" y2="210" stroke="#1f1f24" stroke-width="1"/>
+  <text x="32" y="226" fill="#52525b" font-size="10" font-weight="600" letter-spacing="0.05em">RECENT TASKS</text>
+
+  <!-- Task rows -->
+  <g class="row1">
+    <rect x="32" y="233" width="520" height="28" rx="4" fill="#141417"/>
+    <circle cx="48" cy="247" r="5" fill="#10b981"/>
+    <text x="62" y="251" fill="#e4e4e7" font-size="11" class="mono">refactor-auth-module</text>
+    <text x="280" y="251" fill="#10b981" font-size="10">success</text>
+    <text x="360" y="251" fill="#fb923c" font-size="10">0.92</text>
+    <text x="420" y="251" fill="#71717a" font-size="10">1.24s</text>
+    <text x="490" y="251" fill="#71717a" font-size="10">$0.0041</text>
+  </g>
+  <g class="row2">
+    <rect x="32" y="265" width="520" height="28" rx="4" fill="#0f0f12"/>
+    <circle cx="48" cy="279" r="5" fill="#10b981"/>
+    <text x="62" y="283" fill="#e4e4e7" font-size="11" class="mono">write-unit-tests</text>
+    <text x="280" y="283" fill="#10b981" font-size="10">success</text>
+    <text x="360" y="283" fill="#fb923c" font-size="10">0.88</text>
+    <text x="420" y="283" fill="#71717a" font-size="10">2.10s</text>
+    <text x="490" y="283" fill="#71717a" font-size="10">$0.0073</text>
+  </g>
+  <g class="row3">
+    <rect x="32" y="297" width="520" height="28" rx="4" fill="#141417"/>
+    <circle cx="48" cy="311" r="5" fill="#ef4444"/>
+    <text x="62" y="315" fill="#e4e4e7" font-size="11" class="mono">fix-typescript-errors</text>
+    <text x="280" y="315" fill="#ef4444" font-size="10">failed</text>
+    <text x="360" y="315" fill="#52525b" font-size="10">&#x2014;</text>
+    <text x="420" y="315" fill="#71717a" font-size="10">0.84s</text>
+    <text x="490" y="315" fill="#71717a" font-size="10">$0.0028</text>
+  </g>
+  <g class="row4">
+    <rect x="32" y="329" width="520" height="28" rx="4" fill="#0f0f12"/>
+    <circle cx="48" cy="343" r="5" fill="#10b981"/>
+    <text x="62" y="347" fill="#e4e4e7" font-size="11" class="mono">generate-api-docs</text>
+    <text x="280" y="347" fill="#10b981" font-size="10">success</text>
+    <text x="360" y="347" fill="#fb923c" font-size="10">0.79</text>
+    <text x="420" y="347" fill="#71717a" font-size="10">3.55s</text>
+    <text x="490" y="347" fill="#71717a" font-size="10">$0.0112</text>
+  </g>
+
+  <line x1="32" y1="370" x2="564" y2="370" stroke="#1f1f24" stroke-width="1"/>
+  <text x="32" y="386" fill="#52525b" font-size="10">README badge</text>
+  <rect x="118" y="375" width="170" height="18" rx="4" fill="#1a1a1a" stroke="#2a2a30" stroke-width="1"/>
+  <rect x="118" y="375" width="52" height="18" rx="4" fill="#1e1e28"/>
+  <text x="144" y="387" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">bench</text>
+  <text x="203" y="387" text-anchor="middle" fill="#10b981" font-size="9">87% &#xB7; 1.2k runs</text>
+  <rect x="310" y="375" width="90" height="18" rx="4" fill="#1a1a20" stroke="#2a2a30" stroke-width="1"/>
+  <text x="355" y="387" text-anchor="middle" fill="#71717a" font-size="9">share profile &#x2197;</text>
+  <rect x="412" y="375" width="128" height="18" rx="4" fill="#1a1a20" stroke="#2a2a30" stroke-width="1"/>
+  <text x="476" y="387" text-anchor="middle" fill="#71717a" font-size="9">compare vs another &#x2192;</text>
+  <rect x="32" y="396" width="520" height="18" rx="4" fill="#0d1117"/>
+  <text x="40" y="408" fill="#52525b" font-size="9" class="mono">eval: "Correctly identified all race conditions and applied idiomatic fixes."</text>
+
+  <!-- === RIGHT CARD: Live event stream === -->
+  <rect x="598" y="18" width="284" height="404" rx="10" fill="#0f0f12" stroke="#1f1f24" stroke-width="1"/>
+  <rect x="598" y="18" width="284" height="40" rx="10" fill="#141417"/>
+  <rect x="598" y="46" width="284" height="12" fill="#141417"/>
+  <circle cx="620" cy="38" r="4" fill="#10b981" class="live-dot"/>
+  <text x="632" y="42" fill="#e4e4e7" font-size="11" font-weight="600">Live events</text>
+  <text x="872" y="42" text-anchor="end" fill="#52525b" font-size="9">WebSocket</text>
+
+  <g class="row1">
+    <rect x="606" y="68" width="268" height="36" rx="6" fill="#141417"/>
+    <text x="618" y="81" fill="#60a5fa" font-size="9" font-weight="600" class="mono">task.start</text>
+    <text x="858" y="81" text-anchor="end" fill="#3f3f46" font-size="8" class="mono">12:04:31</text>
+    <text x="618" y="95" fill="#71717a" font-size="9" class="mono">refactor-auth-module</text>
+  </g>
+  <g class="row2">
+    <rect x="606" y="110" width="268" height="36" rx="6" fill="#0f0f12"/>
+    <text x="618" y="123" fill="#71717a" font-size="9" font-weight="600" class="mono">task.log</text>
+    <text x="858" y="123" text-anchor="end" fill="#3f3f46" font-size="8" class="mono">12:04:32</text>
+    <text x="618" y="137" fill="#52525b" font-size="9" class="mono">analyzing 847 lines</text>
+  </g>
+  <g class="row3">
+    <rect x="606" y="152" width="268" height="36" rx="6" fill="#141417"/>
+    <text x="618" y="165" fill="#a78bfa" font-size="9" font-weight="600" class="mono">llm.call</text>
+    <text x="858" y="165" text-anchor="end" fill="#3f3f46" font-size="8" class="mono">12:04:33</text>
+    <text x="618" y="179" fill="#52525b" font-size="9" class="mono">claude-sonnet-4-6 &#xB7; 2,140 tok</text>
+  </g>
+  <g class="row4">
+    <rect x="606" y="194" width="268" height="36" rx="6" fill="#0f0f12"/>
+    <text x="618" y="207" fill="#f59e0b" font-size="9" font-weight="600" class="mono">cost</text>
+    <text x="858" y="207" text-anchor="end" fill="#3f3f46" font-size="8" class="mono">12:04:33</text>
+    <text x="618" y="221" fill="#52525b" font-size="9" class="mono">+$0.0041</text>
+  </g>
+  <g class="row5">
+    <rect x="606" y="236" width="268" height="36" rx="6" fill="#141417"/>
+    <text x="618" y="249" fill="#10b981" font-size="9" font-weight="600" class="mono">task.end &#x2713;</text>
+    <text x="858" y="249" text-anchor="end" fill="#3f3f46" font-size="8" class="mono">12:04:34</text>
+    <text x="618" y="263" fill="#52525b" font-size="9" class="mono">success &#xB7; 1240ms &#xB7; eval 0.92</text>
+  </g>
+
+  <rect x="606" y="278" width="268" height="24" rx="6" fill="#0d0d10"/>
+  <text x="618" y="294" fill="#3f3f46" font-size="9" class="mono">waiting for events</text>
+  <rect x="736" y="285" width="6" height="11" fill="#fb923c" class="cursor"/>
+
+  <line x1="606" y1="314" x2="874" y2="314" stroke="#1f1f24" stroke-width="1"/>
+  <text x="618" y="330" fill="#52525b" font-size="9">Install</text>
+  <rect x="606" y="336" width="268" height="66" rx="6" fill="#0d0d10"/>
+  <text x="618" y="351" fill="#3f3f46" font-size="9" class="mono">import { observe } from "@bench/sdk";</text>
+  <text x="618" y="379" fill="#3f3f46" font-size="9" class="mono">const agent = observe({</text>
+  <text x="618" y="393" fill="#3f3f46" font-size="9" class="mono">  apiKey: process.env.BENCH_KEY</text>
+
+  <text x="740" y="416" text-anchor="middle" fill="#fb923c" font-size="13" font-weight="700">bench</text>
+  <text x="740" y="430" text-anchor="middle" fill="#3f3f46" font-size="9">the home for your AI agents</text>
+</svg>

@@ -16,7 +16,29 @@ const DEFAULT_BATCH = 50;
  *   });
  */
 export function observe(opts: ObserveOptions): Agent {
-  return new Agent(opts);
+  const agent = new Agent(opts);
+
+  // Node.js: flush before the process exits.
+  // beforeExit fires when the event loop drains — allows async flush.
+  // SIGTERM/SIGINT: flush then re-raise so the process exits cleanly.
+  // Uses duck-typed globalThis.process so @types/node is not required.
+  const proc = typeof globalThis !== "undefined" ? (globalThis as Record<string, any>)["process"] : undefined;
+  if (proc && typeof proc.on === "function") {
+    proc.on("beforeExit", () => { void agent.flush(); });
+
+    const graceful = (sig: string) => {
+      agent.flush().finally(() => {
+        proc.off(sig, graceful);
+        proc.kill(proc.pid, sig);
+      });
+    };
+    proc.on("SIGTERM", graceful);
+    proc.on("SIGINT", graceful);
+  }
+
+  // Browser: keepalive fetch in flush() already handles tab-close.
+
+  return agent;
 }
 
 export class Agent {
