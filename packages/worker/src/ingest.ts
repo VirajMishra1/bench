@@ -61,7 +61,13 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   // ── 4. Report to MetricsDO (global live ticker) ──────────────────
   void recordMetrics(c.env, { tasks: totalDelta, agentId: agent.id });
 
-  // ── 5. Schedule LLM-as-judge eval for each completed task ────────
+  // ── 5. Fire failure webhook if user has one configured ──────────
+  const failedTasks = body.events.filter((e) => e.kind === "task.end" && e.status === "failed");
+  if (failedTasks.length) {
+    void fireWebhookIfConfigured(c.env, user.id, agent.slug, failedTasks);
+  }
+
+  // ── 6. Schedule LLM-as-judge eval for each completed task ────────
   const completedTasks = body.events
     .filter((e) => e.kind === "task.end" && e.task_id)
     .map((e) => e.task_id!);
@@ -78,6 +84,45 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   }
 
   return new Response(null, { status: 204 });
+}
+
+async function fireWebhookIfConfigured(
+  env: Env,
+  userId: string,
+  agentSlug: string,
+  failures: IngestEvent[],
+): Promise<void> {
+  try {
+    const row = await env.DB
+      .prepare("SELECT notify_webhook_url FROM users WHERE id = ?")
+      .bind(userId)
+      .first<{ notify_webhook_url: string | null }>();
+    const url = row?.notify_webhook_url;
+    if (!url) return;
+
+    const count = failures.length;
+    const names = failures.map((e) => e.name ?? "task").slice(0, 3).join(", ");
+    const text = `❌ ${count} task${count > 1 ? "s" : ""} failed on *${agentSlug}*: ${names}`;
+
+    // Slack-compatible payload (also accepted by Discord with "content" fallback)
+    const payload = {
+      text,
+      blocks: [
+        {
+          type: "section",
+          text: { type: "mrkdwn", text },
+        },
+      ],
+    };
+
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Never let webhook errors affect ingest
+  }
 }
 
 /**

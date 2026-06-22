@@ -25,6 +25,8 @@ import {
   rotateKeyHandler,
   getAgentTasksHandler,
   getTaskDetailHandler,
+  getSettingsHandler,
+  saveSettingsHandler,
 } from "./agents_api";
 import { uid, nowIso } from "./lib";
 
@@ -128,6 +130,10 @@ app.get("/api/agents/:slug/task/:taskId", requireUser, getTaskDetailHandler);
 // ── API key management ──────────────────────────────────────────────
 app.get("/api/me/key", requireUser, getKeyHandler);
 app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
+
+// ── Notification settings ───────────────────────────────────────────
+app.get("/api/me/settings", requireUser, getSettingsHandler);
+app.patch("/api/me/settings", requireUser, saveSettingsHandler);
 
 // ── Agents: list user's agents ──────────────────────────────────────
 app.get("/api/agents", requireUser, async (c) => {

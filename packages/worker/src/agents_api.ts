@@ -148,6 +148,42 @@ export async function rotateKeyHandler(c: Context<Ctx>) {
   return c.json({ token });
 }
 
+// ── GET /api/me/settings ─────────────────────────────────────────────────────
+// Returns user-level notification settings.
+
+export async function getSettingsHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  const row = await c.env.DB
+    .prepare("SELECT notify_webhook_url FROM users WHERE id = ?")
+    .bind(user.id)
+    .first<{ notify_webhook_url: string | null }>();
+  return c.json({ notify_webhook_url: row?.notify_webhook_url ?? null });
+}
+
+// ── PATCH /api/me/settings ────────────────────────────────────────────────────
+// Save notification webhook URL (Slack / Discord / any HTTP webhook).
+// Pass null to clear.
+
+export async function saveSettingsHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  let body: { notify_webhook_url?: string | null };
+  try { body = await c.req.json(); } catch { return c.json({ error: "invalid JSON" }, 400); }
+
+  const url = body.notify_webhook_url ?? null;
+  if (url !== null) {
+    if (typeof url !== "string" || url.length > 500) return c.json({ error: "invalid webhook url" }, 400);
+    try { new URL(url); } catch { return c.json({ error: "webhook url must be a valid URL" }, 400); }
+    if (!url.startsWith("https://")) return c.json({ error: "webhook url must be https" }, 400);
+  }
+
+  await c.env.DB
+    .prepare("UPDATE users SET notify_webhook_url = ? WHERE id = ?")
+    .bind(url, user.id)
+    .run();
+
+  return c.json({ notify_webhook_url: url });
+}
+
 // ── GET /api/agents/:slug/tasks ───────────────────────────────────────────────
 // Last 50 tasks for an agent the authenticated user owns.
 
