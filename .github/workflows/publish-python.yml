@@ -1,0 +1,42 @@
+name: Publish Python packages to PyPI
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  publish-python:
+    name: Publish Python packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # for PyPI trusted publishing (OIDC)
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tooling
+        run: pip install hatchling build
+
+      - name: Build bench-sdk
+        working-directory: packages/python-sdk
+        run: python -m build
+
+      - name: Build bench-langchain
+        working-directory: packages/adapters/langchain
+        run: python -m build
+
+      - name: Publish bench-sdk
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/python-sdk/dist/
+
+      - name: Publish bench-langchain
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/adapters/langchain/dist/

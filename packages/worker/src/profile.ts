@@ -164,6 +164,7 @@ function renderProfile(params: {
       <td style="color:var(--text-muted);text-align:right">${duration}</td>
       <td style="color:var(--text-muted);text-align:right">${cost}</td>
       <td style="color:var(--text-dim);text-align:right;white-space:nowrap">${when}</td>
+      <td style="text-align:right"><a href="/replay/${escape(t.id)}" style="font-size:11px;color:var(--text-dim);text-decoration:none;font-family:ui-monospace,monospace" onclick="event.stopPropagation()">replay →</a></td>
     </tr>`;
   }).join("");
 
@@ -333,6 +334,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
               <th style="text-align:right">Duration</th>
               <th style="text-align:right">Cost</th>
               <th style="text-align:right">When</th>
+              <th></th>
             </tr>
           </thead>
           <tbody id="task-tbody">

@@ -16,6 +16,8 @@ import { leaderboardPage } from "./leaderboard";
 import { comparePage } from "./compare";
 import { ogHandler } from "./og";
 import { userProfilePage } from "./user_profile";
+import { replayPage } from "./replay";
+import { followHandler, unfollowHandler, followStatusHandler, feedHandler } from "./follow";
 import { getInsights, recomputeInsights } from "./insights";
 import { sseHandler } from "./sse_route";
 import { statsHandler } from "./stats";
@@ -247,6 +249,15 @@ app.get("/vs/:loginA/:slugA/:loginB/:slugB", comparePage);
 // ── AI failure-cluster insights ─────────────────────────────────────
 app.get("/api/agents/:login/:slug/insights", getInsights);
 app.post("/api/agents/:login/:slug/insights/recompute", recomputeInsights);
+
+// ── Follow / unfollow (authed) ───────────────────────────────────────
+app.post("/api/agents/:login/:slug/follow", requireUser, followHandler);
+app.delete("/api/agents/:login/:slug/follow", requireUser, unfollowHandler);
+app.get("/api/agents/:login/:slug/follow", followStatusHandler);
+app.get("/api/feed", requireUser, feedHandler);
+
+// ── Task replay player ───────────────────────────────────────────────
+app.get("/replay/:taskId", replayPage);
 
 // ── OG share card (SVG, KV-cached) ──────────────────────────────────
 app.get("/og/:login/:slug", ogHandler);

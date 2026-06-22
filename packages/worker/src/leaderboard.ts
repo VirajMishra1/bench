@@ -11,26 +11,26 @@ const SORTS: Record<SortBy, { label: string; sql: string }> = {
   active:  { label: "most recently active", sql: "ORDER BY a.last_event_at DESC NULLS LAST" },
 };
 
-/**
- * GET /leaderboard — discovery page. SEO-friendly server-rendered.
- *
- * Five sort modes. Top 20 each. Public agents only.
- */
+const CATEGORIES = ["coding", "research", "writing", "data", "travel", "finance", "other"] as const;
+type Category = typeof CATEGORIES[number];
+
 export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Response> {
   const sort = (c.req.query("sort") ?? "runs") as SortBy;
+  const cat = c.req.query("cat") as Category | undefined;
   const cfg = SORTS[sort] ?? SORTS.runs;
 
+  const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
   const sql = `SELECT a.*, u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
-    WHERE a.is_public = 1 AND a.total_runs > 0
+    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}
     ${cfg.sql} LIMIT 20`;
 
   const rows = await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
 
-  return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results }));
+  return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results, cat: cat ?? null }));
 }
 
-function render(p: { sort: SortBy; sortLabel: string; rows: any[] }): string {
+function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string | null }): string {
   const tabs: SortBy[] = ["runs", "success", "score", "cost", "active"];
 
   return `<!DOCTYPE html>
@@ -94,8 +94,12 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[] }): string {
         style="flex:1;max-width:280px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);font-family:inherit;font-size:13px;outline:none"
         oninput="filterLb(this.value)" />
     </div>
-    <div class="lb-tabs">
-      ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}">${SORTS[t].label}</a>`).join("")}
+    <div class="lb-tabs" style="margin-top:10px">
+      ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}${p.cat ? `&cat=${p.cat}` : ""}">${SORTS[t].label}</a>`).join("")}
+    </div>
+    <div class="lb-tabs" style="margin-top:6px">
+      <a class="lb-tab ${!p.cat ? "active" : ""}" href="?sort=${p.sort}">all</a>
+      ${["coding","research","writing","data","travel","finance","other"].map(c => `<a class="lb-tab ${p.cat === c ? "active" : ""}" href="?sort=${p.sort}&cat=${c}">${c}</a>`).join("")}
     </div>
 
     <div class="lb-table">
