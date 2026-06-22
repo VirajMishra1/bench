@@ -8,12 +8,16 @@ import {
   clearSessionCookie,
   mintApiToken,
 } from "./auth";
+import { oauthStart, oauthCallback } from "./oauth";
+import { profilePage } from "./profile";
+import { badgeHandler } from "./badge";
 import { uid, nowIso } from "./lib";
 
 export { AgentDO } from "./do/agent";
 export { EvalWorkflow } from "./workflows/eval";
 
-const app = new Hono<{ Bindings: Env; Variables: { user: UserRow } }>();
+type Ctx = { Bindings: Env; Variables: { user: UserRow } };
+const app = new Hono<Ctx>();
 
 app.use("/api/*", cors());
 app.use("/ingest", cors());
@@ -26,9 +30,11 @@ app.get("/api/health", (c) =>
 // ── Ingest (SDK posts events here) ───────────────────────────────────
 app.post("/ingest", ingestHandler);
 
-// ── TEMP dev signup — replace with GitHub OAuth in Phase D ──────────
-// POST /api/dev/signup { handle: "viraj" } → { user, token }
-// Gated: only works while no SESSION_SECRET is set in production.
+// ── GitHub OAuth ────────────────────────────────────────────────────
+app.get("/auth/github", oauthStart);
+app.get("/auth/github/callback", oauthCallback);
+
+// ── TEMP dev signup — used until OAuth credentials are set ───────────
 app.post("/api/dev/signup", async (c) => {
   const body = await c.req.json<{ handle?: string }>().catch(() => ({}));
   const handle = (body.handle ?? "").trim();
@@ -40,21 +46,15 @@ app.post("/api/dev/signup", async (c) => {
     .prepare("SELECT * FROM users WHERE github_login = ?")
     .bind(handle)
     .first<UserRow>();
-
   if (existing) {
-    return c.json({ error: "handle taken — Phase D OAuth will replace this flow" }, 409);
+    return c.json({ error: "handle taken — use GitHub OAuth instead once configured" }, 409);
   }
 
   const { token, hash } = await mintApiToken();
   const id = uid("user");
-  const githubId = `dev_${id}`;
-
   await c.env.DB
-    .prepare(
-      `INSERT INTO users (id, github_id, github_login, api_token)
-       VALUES (?, ?, ?, ?)`,
-    )
-    .bind(id, githubId, handle, hash)
+    .prepare(`INSERT INTO users (id, github_id, github_login, api_token) VALUES (?, ?, ?, ?)`)
+    .bind(id, `dev_${id}`, handle, hash)
     .run();
 
   const cookie = await makeSessionCookie(c.env, id);
@@ -71,7 +71,7 @@ app.post("/api/dev/signup", async (c) => {
   );
 });
 
-// ── Auth middleware for /api routes that need a user ────────────────
+// ── Auth middleware ─────────────────────────────────────────────────
 async function requireUser(c: any, next: any) {
   const user = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
   if (!user) return c.json({ error: "not signed in" }, 401);
@@ -103,23 +103,25 @@ app.get("/api/agents", requireUser, async (c) => {
   const u = c.get("user");
   const rows = await c.env.DB
     .prepare(
-      `SELECT * FROM agents WHERE user_id = ? ORDER BY (last_event_at IS NULL), last_event_at DESC, created_at DESC`,
+      `SELECT * FROM agents WHERE user_id = ?
+       ORDER BY (last_event_at IS NULL), last_event_at DESC, created_at DESC`,
     )
     .bind(u.id)
     .all<AgentRow>();
   return c.json(rows.results);
 });
 
-// ── Agent stats (via AgentDO) ───────────────────────────────────────
+// ── Agent stats (mixed auth — owner sees private; everyone sees public) ──
 app.get("/api/agents/:slug/stats", async (c) => {
   const slug = c.req.param("slug");
   const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
 
-  // Public stats: anyone can view if agent is_public
   const agent = await c.env.DB
-    .prepare(`SELECT * FROM agents WHERE slug = ? AND ${
-      cookieUser ? "(is_public = 1 OR user_id = ?)" : "is_public = 1"
-    }`)
+    .prepare(
+      cookieUser
+        ? `SELECT * FROM agents WHERE slug = ? AND (is_public = 1 OR user_id = ?)`
+        : `SELECT * FROM agents WHERE slug = ? AND is_public = 1`,
+    )
     .bind(...(cookieUser ? [slug, cookieUser.id] : [slug]))
     .first<AgentRow>();
 
@@ -129,6 +131,37 @@ app.get("/api/agents/:slug/stats", async (c) => {
   const stub = c.env.AGENT.get(doId);
   const stats = await stub.stats();
   return c.json({ agent, stats });
+});
+
+// ── Recent activity globally (drives landing-page ticker) ───────────
+app.get("/api/recent", async (c) => {
+  const rows = await c.env.DB
+    .prepare(
+      `SELECT a.id, a.slug, a.display_name, u.github_login, u.avatar_url,
+              a.total_runs, a.success_runs, a.last_event_at
+       FROM agents a JOIN users u ON u.id = a.user_id
+       WHERE a.is_public = 1 AND a.last_event_at IS NOT NULL
+       ORDER BY a.last_event_at DESC LIMIT 12`,
+    )
+    .all<any>();
+  return c.json(rows.results);
+});
+
+// ── Public profile (server-rendered HTML) ───────────────────────────
+// Canonical: /u/:login/:slug   Vanity: /@:login/:slug → redirect to /u/...
+app.get("/u/:login/:slug", profilePage);
+app.get("/@:login/:slug", (c) => c.redirect(`/u/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+
+// ── README badge ────────────────────────────────────────────────────
+// Canonical: /badge/:login/:slug(.svg)   Vanity: /badge/@:login/:slug → redirect
+app.get("/badge/:login/:slug", badgeHandler);
+app.get("/badge/@:login/:slug", (c) => c.redirect(`/badge/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+
+// ── Dashboard route — serve dashboard.html ──────────────────────────
+app.get("/dashboard", async (c) => {
+  const url = new URL(c.req.raw.url);
+  url.pathname = "/dashboard.html";
+  return c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw));
 });
 
 // ── Static assets fallback ──────────────────────────────────────────

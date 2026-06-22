@@ -1,0 +1,137 @@
+import type { Context } from "hono";
+import type { Env, UserRow, AgentRow } from "./types";
+
+/**
+ * GET /badge/@:login/:slug.svg — animated README badge.
+ *
+ * Cached 60s in KV. GitHub camo-friendly (cache headers tuned).
+ */
+export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const login = c.req.param("login");
+  const slugWithExt = c.req.param("slug") ?? "";
+  const slug = slugWithExt.replace(/\.svg$/, "");
+  if (!login || !slug) return svgResponse(renderError("invalid url"), 30);
+  const ttl = parseInt(c.env.BADGE_CACHE_TTL, 10) || 60;
+
+  const cacheKey = `badge:${login}:${slug}`;
+  const cached = await c.env.CACHE.get(cacheKey).catch(() => null);
+  if (cached) return svgResponse(cached, ttl);
+
+  const user = await c.env.DB
+    .prepare("SELECT * FROM users WHERE github_login = ?")
+    .bind(login)
+    .first<UserRow>();
+  if (!user) return svgResponse(renderError("user not found"), 30);
+
+  const agent = await c.env.DB
+    .prepare("SELECT * FROM agents WHERE user_id = ? AND slug = ? AND is_public = 1")
+    .bind(user.id, slug)
+    .first<AgentRow>();
+  if (!agent) return svgResponse(renderError("agent not found"), 30);
+
+  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
+  const stub = c.env.AGENT.get(doId);
+  const stats = await stub.stats();
+
+  const svg = renderBadge({
+    name: agent.slug,
+    runs: stats.total_runs,
+    successRate: stats.success_rate,
+    avgScore: stats.avg_eval_score,
+    cost: stats.total_cost_usd,
+  });
+
+  await c.env.CACHE.put(cacheKey, svg, { expirationTtl: ttl });
+  return svgResponse(svg, ttl);
+}
+
+function svgResponse(svg: string, ttl: number): Response {
+  return new Response(svg, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": `public, max-age=${ttl}, s-maxage=${ttl}`,
+    },
+  });
+}
+
+interface BadgeData {
+  name: string;
+  runs: number;
+  successRate: number;
+  avgScore: number;
+  cost: number;
+}
+
+/**
+ * Render the badge as an inline SVG.
+ * Style: dark, single line, GitHub-readable. ~480x36.
+ */
+function renderBadge(d: BadgeData): string {
+  const rateStr = `${Math.round(d.successRate * 100)}%`;
+  const scoreStr = d.avgScore ? d.avgScore.toFixed(2) : "—";
+  const runsStr = formatNumber(d.runs);
+  const costStr = d.cost < 0.01 ? `$${d.cost.toFixed(4)}` : `$${d.cost.toFixed(2)}`;
+
+  const segments = [
+    { label: "name", value: d.name, color: "#fb923c" },
+    { label: "runs", value: runsStr },
+    { label: "success", value: rateStr, color: rateStr >= "70" ? "#10b981" : "#f59e0b" },
+    { label: "score", value: scoreStr },
+    { label: "cost", value: costStr },
+  ];
+
+  let x = 12;
+  const parts: string[] = [];
+
+  parts.push(
+    `<text x="${x}" y="22" font-size="14">🎯</text>`,
+  );
+  x += 24;
+
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i];
+    const labelW = approxTextWidth(s.label, 10) + 4;
+    const valueW = approxTextWidth(s.value, 11, true) + 4;
+
+    parts.push(
+      `<text x="${x}" y="14" font-size="9" fill="#6b7280" font-family="ui-monospace, monospace">${escape(s.label)}</text>`,
+    );
+    parts.push(
+      `<text x="${x}" y="28" font-size="11" fill="${s.color ?? "#e5e7eb"}" font-family="ui-monospace, monospace" font-weight="700">${escape(s.value)}</text>`,
+    );
+
+    x += Math.max(labelW, valueW) + 14;
+  }
+
+  const w = Math.max(x + 8, 400);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="36" viewBox="0 0 ${w} 36">
+<rect width="${w}" height="36" rx="6" fill="#0a0a0c" stroke="#1f1f23"/>
+${parts.join("\n")}
+</svg>`;
+}
+
+function renderError(msg: string): string {
+  const text = escape(msg);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="36" viewBox="0 0 220 36">
+<rect width="220" height="36" rx="6" fill="#0a0a0c" stroke="#7f1d1d"/>
+<text x="12" y="22" font-size="14">🎯</text>
+<text x="32" y="22" font-size="12" fill="#ef4444" font-family="ui-monospace, monospace">${text}</text>
+</svg>`;
+}
+
+function formatNumber(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
+}
+
+function approxTextWidth(text: string, fontSize: number, bold = false): number {
+  return text.length * fontSize * (bold ? 0.62 : 0.58);
+}
+
+function escape(s: string): string {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}

@@ -3,54 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bench — Observability + public profiles for AI agents</title>
-  <meta name="description" content="One line. Live dashboard, public profile, README badge. The GitHub for your AI agents." />
+  <title>Bench — the home for your AI agents</title>
+  <meta name="description" content="One line of code → live dashboard, public profile, README badge. The home for your AI agents. Free. Built on Cloudflare." />
+  <meta property="og:title" content="Bench — the home for your AI agents" />
+  <meta property="og:description" content="One line. Live dashboard, public profile, README badge. Free." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
-    :root { color-scheme: dark; }
-  </style>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
-<body class="min-h-screen bg-[#0a0a0c] text-zinc-100">
-  <div class="max-w-2xl mx-auto px-4 py-20">
-    <header class="mb-10">
-      <div class="flex items-center gap-2 mb-6">
-        <span class="text-xl">🎯</span>
-        <span class="font-semibold tracking-tight text-lg">Bench</span>
-        <span class="ml-auto text-xs text-zinc-600 font-mono">v0.1 · under construction</span>
-      </div>
-      <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight mb-3">
-        Observability + public profiles<br/>for AI agents.
-      </h1>
-      <p class="text-zinc-400 text-base leading-relaxed max-w-lg">
-        One line of code. Live dashboard, public profile page, embeddable README badge.
-        Like GitHub for the agents you ship.
-      </p>
+<body class="theme-dark">
+
+  <div class="landing-shell">
+
+    <header style="display:flex;justify-content:space-between;align-items:center">
+      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
+        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
+        <a id="nav-cta" href="/auth/github" class="btn btn-primary" style="padding:7px 14px;font-size:13.5px">Sign in with GitHub</a>
+      </nav>
     </header>
 
-    <pre class="bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3 text-sm overflow-x-auto mb-10"><code>import { observe } from "@bench/sdk";
+    <section class="hero" style="margin-top:50px">
+      <h1>The home for your AI&nbsp;agents.</h1>
+      <p>One line of code. You get a live dashboard, a public profile page, and a README badge. Free. Public-by-default. Built on Cloudflare.</p>
 
-const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
+      <div class="cta-row" style="margin-top:14px">
+        <a href="/auth/github" class="btn btn-primary">Sign in &amp; ship →</a>
+        <a href="/dashboard?guest=1" class="btn btn-ghost">Try without signup</a>
+      </div>
 
-await agent.task("search", { query }, async (t) => {
+      <div class="ticker" id="ticker">
+        <span><span class="pulse"></span> live · <span id="t-agents">—</span> agents · <span id="t-tasks">—</span> tasks today</span>
+      </div>
+    </section>
+
+    <section>
+      <pre class="code"><code>import { observe } from "@bench/sdk";
+
+const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "mcpify" });
+
+await agent.task("search", { query }, async (t) =&gt; {
   const result = await doSearch(query);
-  t.log("found", result.length);
+  t.log("found_chunks", result.length);
   return result;
 });</code></pre>
 
-    <p class="text-zinc-500 text-sm mb-2">Coming this week:</p>
-    <ul class="space-y-1.5 text-sm text-zinc-400 mb-12">
-      <li>• Live event stream + task graph dashboard</li>
-      <li>• LLM-as-judge quality scoring (Llama 3 8B on Workers AI)</li>
-      <li>• Public profile pages (bench.dev/@you/agent)</li>
-      <li>• Embeddable README badges</li>
-      <li>• Leaderboard of public agents</li>
-    </ul>
+      <p class="muted" style="font-size:13.5px;margin-top:8px">That's the whole API. Everything else is automatic.</p>
+    </section>
 
-    <footer class="text-xs text-zinc-700">
-      Built on Cloudflare Workers · Durable Objects · D1 · R2 · KV · Workers AI · Workflows · Realtime · Browser Rendering
+    <div class="section-h">Recently active</div>
+    <div id="recent" class="live-feed">
+      <div class="live-row"><span class="muted">Loading…</span></div>
+    </div>
+
+    <div class="section-h">What you get</div>
+    <div class="card">
+      <ul style="margin:0;padding-left:18px;line-height:1.85">
+        <li><strong>Live dashboard</strong> — watch your agent work in real time</li>
+        <li><strong>Public profile</strong> at <code>bench.dev/@you/your-agent</code></li>
+        <li><strong>README badge</strong> — paste one line, live stats appear</li>
+        <li><strong>LLM-as-judge eval</strong> — every task auto-scored 0–1 for usefulness</li>
+        <li><strong>AI failure insights</strong> — find out <em>why</em> your agent fails, not just <em>that</em> it fails</li>
+        <li><strong>Compare agents</strong> via shareable URLs</li>
+      </ul>
+    </div>
+
+    <div class="section-h">Built on Cloudflare</div>
+    <div class="chip-row">
+      <span class="chip">Workers</span>
+      <span class="chip">Durable Objects</span>
+      <span class="chip">Workers AI</span>
+      <span class="chip">D1</span>
+      <span class="chip">KV</span>
+      <span class="chip">Workflows</span>
+      <span class="chip">Browser Rendering</span>
+    </div>
+
+    <footer class="landing-footer">
+      <div>🎯 bench · open source · MIT</div>
+      <div>
+        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
+        ·
+        <a href="https://x.com/virajmishra_" class="link-muted" target="_blank" rel="noopener">@virajmishra_</a>
+      </div>
     </footer>
+
   </div>
+
+  <script src="/app.js" type="module"></script>
 </body>
 </html>
