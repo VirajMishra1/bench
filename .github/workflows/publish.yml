@@ -1,0 +1,56 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  publish:
+    name: Publish packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # for npm provenance
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Build all packages
+        run: |
+          npm run build -w packages/sdk
+          npm run build -w packages/adapters/anthropic
+          npm run build -w packages/adapters/vercel-ai
+          npm run build -w packages/adapters/openai
+
+      - name: Publish @bench/sdk
+        run: npm publish --access public --provenance
+        working-directory: packages/sdk
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @bench/anthropic
+        run: npm publish --access public --provenance
+        working-directory: packages/adapters/anthropic
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @bench/vercel-ai
+        run: npm publish --access public --provenance
+        working-directory: packages/adapters/vercel-ai
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @bench/openai
+        run: npm publish --access public --provenance
+        working-directory: packages/adapters/openai
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

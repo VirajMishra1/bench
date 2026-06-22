@@ -214,6 +214,7 @@ pre.code, .code {
 }
 .stat-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); margin-bottom: 4px; }
 .stat-value { font-size: 22px; font-weight: 600; font-family: ui-monospace, monospace; }
+.stat-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; font-family: ui-monospace, monospace; }
 
 .dash-agent-row {
   display: flex; align-items: center; gap: 12px;

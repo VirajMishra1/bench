@@ -52,6 +52,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     success_runs: agent.success_runs,
     success_rate: agent.total_runs ? agent.success_runs / agent.total_runs : 0,
     total_cost_usd: agent.total_cost_usd,
+    cost_per_run: agent.total_runs ? agent.total_cost_usd / agent.total_runs : 0,
     avg_eval_score: agent.avg_eval_score,
     p50_latency_ms: liveStats.p50_latency_ms,
     p95_latency_ms: liveStats.p95_latency_ms,
@@ -259,8 +260,9 @@ dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
         <div class="stat-value">${stats.avg_eval_score ? stats.avg_eval_score.toFixed(2) : "—"}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">total cost</div>
-        <div class="stat-value">$${stats.total_cost_usd.toFixed(4)}</div>
+        <div class="stat-label">cost / run</div>
+        <div class="stat-value">${stats.cost_per_run < 0.0001 && stats.cost_per_run > 0 ? `$${stats.cost_per_run.toFixed(6)}` : stats.cost_per_run ? `$${stats.cost_per_run.toFixed(4)}` : "—"}</div>
+        <div class="stat-sub">$${stats.total_cost_usd.toFixed(4)} total</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">p50</div>
