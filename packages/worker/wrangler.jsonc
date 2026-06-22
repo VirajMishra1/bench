@@ -61,7 +61,7 @@
   ],
 
   "vars": {
-    "JUDGE_MODEL": "@cf/meta/llama-3-8b-instruct",
+    "JUDGE_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "EVENT_RING_SIZE": "1000",
     "BADGE_CACHE_TTL": "60",
     "GITHUB_OAUTH_CLIENT_ID": "FILL_AFTER_OAUTH_APP_CREATED"

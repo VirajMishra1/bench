@@ -45,6 +45,22 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     .bind(nowIso(), agent.id)
     .run();
 
+  // ── 4. Schedule LLM-as-judge eval for each completed task ────────
+  const completedTasks = body.events
+    .filter((e) => e.kind === "task.end" && e.task_id)
+    .map((e) => e.task_id!);
+
+  for (const taskId of completedTasks) {
+    try {
+      await c.env.EVAL.create({
+        id: `eval_${taskId}`,
+        params: { task_id: taskId, agent_id: agent.id },
+      });
+    } catch {
+      // Workflow already exists for this task — fine, idempotent
+    }
+  }
+
   return new Response(null, { status: 204 });
 }
 
