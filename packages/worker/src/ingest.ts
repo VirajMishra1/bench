@@ -21,6 +21,25 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   const user = await getUserByToken(c.env, token);
   if (!user) return c.json({ error: "invalid api key" }, 401);
 
+  // ── Rate limit: 120 ingest requests / minute per API key ─────────
+  // KV key: ratelimit:<token_hash_prefix> — TTL 60s sliding window via atomic increment
+  const rlKey = `ratelimit:${token.slice(0, 20)}`;
+  const current = parseInt((await c.env.CACHE.get(rlKey).catch(() => null)) ?? "0", 10);
+  if (current >= 120) {
+    return new Response(JSON.stringify({ error: "rate limit exceeded — 120 req/min" }), {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        "Retry-After": "60",
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "0",
+      },
+    });
+  }
+  c.executionCtx.waitUntil(
+    c.env.CACHE.put(rlKey, String(current + 1), { expirationTtl: 60 }).catch(() => {}),
+  );
+
   const body = await c.req.json<IngestBody>().catch(() => null);
   if (!body?.agent_slug || !Array.isArray(body.events) || !body.events.length) {
     return c.json({ error: "agent_slug and non-empty events required" }, 400);

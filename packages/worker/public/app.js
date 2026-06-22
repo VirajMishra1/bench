@@ -596,6 +596,56 @@ function showRotateBanner(token) {
   holder.appendChild(banner);
 }
 
+// ── Notification settings ──────────────────────────────────────────────
+async function loadNotificationSettings() {
+  try {
+    const res = await fetch("/api/me/settings");
+    if (!res.ok) return;
+    const data = await res.json();
+    const input = $("#webhook-url-input");
+    if (input && data.notify_webhook_url) input.value = data.notify_webhook_url;
+  } catch {}
+}
+
+window.saveWebhook = async function () {
+  const input = $("#webhook-url-input");
+  const status = $("#webhook-status");
+  const url = input ? input.value.trim() : "";
+  if (!status) return;
+
+  if (url && !url.startsWith("https://")) {
+    status.textContent = "URL must start with https://";
+    status.style.color = "var(--error, #f87171)";
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/me/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notify_webhook_url: url || null }),
+    });
+    if (res.ok) {
+      status.textContent = url ? "Saved — you'll get a Slack/Discord ping on failures." : "Cleared.";
+      status.style.color = "var(--accent, #fb923c)";
+    } else {
+      const err = await res.json().catch(() => ({}));
+      status.textContent = err.error ?? "Save failed.";
+      status.style.color = "var(--error, #f87171)";
+    }
+  } catch {
+    status.textContent = "Network error.";
+    status.style.color = "var(--error, #f87171)";
+  }
+  setTimeout(() => { if (status) status.textContent = ""; }, 4000);
+};
+
+window.clearWebhook = function () {
+  const input = $("#webhook-url-input");
+  if (input) input.value = "";
+  window.saveWebhook();
+};
+
 // ── Dashboard init ─────────────────────────────────────────────────────
 if (ON_DASHBOARD) {
   (async () => {
@@ -608,6 +658,7 @@ if (ON_DASHBOARD) {
     renderAggStats(agents);
     renderAgents(agents, me);
     await loadMaskedKey();
+    await loadNotificationSettings();
 
     // Personalize install snippet with first agent slug
     const snippet = $("#install-snippet code");
