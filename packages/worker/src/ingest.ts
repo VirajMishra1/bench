@@ -39,10 +39,22 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   const msg: DOIngestMessage = { type: "ingest", events: body.events };
   await stub.rpc(msg);
 
-  // ── 3. Bump agent activity timestamp ─────────────────────────────
+  // ── 3. Bump agent activity counters + timestamp ─────────────────
+  const ends = body.events.filter((e) => e.kind === "task.end");
+  const successDelta = ends.filter((e) => e.status === "success").length;
+  const totalDelta = ends.length;
+  const costDelta = ends.reduce((a, e) => a + (e.cost_usd ?? 0), 0);
+
   await c.env.DB
-    .prepare("UPDATE agents SET last_event_at = ? WHERE id = ?")
-    .bind(nowIso(), agent.id)
+    .prepare(
+      `UPDATE agents
+         SET last_event_at = ?,
+             total_runs    = total_runs + ?,
+             success_runs  = success_runs + ?,
+             total_cost_usd = total_cost_usd + ?
+       WHERE id = ?`,
+    )
+    .bind(nowIso(), totalDelta, successDelta, costDelta, agent.id)
     .run();
 
   // ── 4. Schedule LLM-as-judge eval for each completed task ────────

@@ -29,16 +29,13 @@ export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Respo
     .first<AgentRow>();
   if (!agent) return svgResponse(renderError("agent not found"), 30);
 
-  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId);
-  const stats = await stub.stats();
-
+  // Lifetime stats from D1 (DO ring buffer only has last 1000 events)
   const svg = renderBadge({
     name: agent.slug,
-    runs: stats.total_runs,
-    successRate: stats.success_rate,
-    avgScore: stats.avg_eval_score,
-    cost: stats.total_cost_usd,
+    runs: agent.total_runs,
+    successRate: agent.total_runs ? agent.success_runs / agent.total_runs : 0,
+    avgScore: agent.avg_eval_score,
+    cost: agent.total_cost_usd,
   });
 
   await c.env.CACHE.put(cacheKey, svg, { expirationTtl: ttl });

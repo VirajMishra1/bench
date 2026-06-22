@@ -25,7 +25,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
 
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId);
-  const stats = await stub.stats();
+  const liveStats = await stub.stats();
 
   const recent = await c.env.DB
     .prepare(
@@ -34,6 +34,18 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     )
     .bind(agent.id)
     .all<Pick<TaskRow, "id" | "name" | "status" | "eval_score" | "started_at" | "duration_ms" | "cost_usd">>();
+
+  // Lifetime stats from D1.agents, latency + recent events from DO
+  const stats = {
+    total_runs: agent.total_runs,
+    success_runs: agent.success_runs,
+    success_rate: agent.total_runs ? agent.success_runs / agent.total_runs : 0,
+    total_cost_usd: agent.total_cost_usd,
+    avg_eval_score: agent.avg_eval_score,
+    p50_latency_ms: liveStats.p50_latency_ms,
+    p95_latency_ms: liveStats.p95_latency_ms,
+    recent_events: liveStats.recent_events,
+  };
 
   const html = renderProfile({ user, agent, stats, recent: recent.results });
   return c.html(html);

@@ -1,0 +1,157 @@
+import type { Context } from "hono";
+import type { Env, AgentRow, UserRow } from "./types";
+
+type SortBy = "runs" | "success" | "score" | "cost" | "active";
+
+const SORTS: Record<SortBy, { label: string; sql: string }> = {
+  runs:    { label: "most runs",          sql: "ORDER BY a.total_runs DESC" },
+  success: { label: "highest success",    sql: "ORDER BY (CASE WHEN a.total_runs > 0 THEN CAST(a.success_runs AS REAL) / a.total_runs ELSE 0 END) DESC, a.total_runs DESC" },
+  score:   { label: "highest avg score",  sql: "ORDER BY a.avg_eval_score DESC, a.total_runs DESC" },
+  cost:    { label: "lowest cost / run",  sql: "ORDER BY (CASE WHEN a.total_runs > 0 THEN a.total_cost_usd / a.total_runs ELSE 999 END) ASC" },
+  active:  { label: "most recently active", sql: "ORDER BY a.last_event_at DESC NULLS LAST" },
+};
+
+/**
+ * GET /leaderboard — discovery page. SEO-friendly server-rendered.
+ *
+ * Five sort modes. Top 20 each. Public agents only.
+ */
+export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const sort = (c.req.query("sort") ?? "runs") as SortBy;
+  const cfg = SORTS[sort] ?? SORTS.runs;
+
+  const sql = `SELECT a.*, u.github_login, u.avatar_url
+    FROM agents a JOIN users u ON u.id = a.user_id
+    WHERE a.is_public = 1 AND a.total_runs > 0
+    ${cfg.sql} LIMIT 20`;
+
+  const rows = await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
+
+  return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results }));
+}
+
+function render(p: { sort: SortBy; sortLabel: string; rows: any[] }): string {
+  const tabs: SortBy[] = ["runs", "success", "score", "cost", "active"];
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Leaderboard — Bench</title>
+<meta name="description" content="The most active public AI agents on Bench, ranked by ${p.sortLabel}. Updated live." />
+<meta property="og:title" content="Bench Leaderboard" />
+<meta property="og:description" content="The most active public AI agents on Bench, updated live." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  .lb-shell { max-width: 880px; margin: 0 auto; padding: 50px 24px 80px; }
+  .lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 22px; }
+  .lb-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); font-size: 12.5px; text-decoration: none; transition: border-color 120ms, color 120ms; }
+  .lb-tab:hover { color: var(--text); border-color: var(--border-strong); }
+  .lb-tab.active { background: var(--accent); color: #18181b; border-color: var(--accent); }
+  .lb-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .lb-row { display: grid; grid-template-columns: 40px 1fr 90px 90px 90px 120px; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 13px; }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row:hover { background: rgba(255,255,255,.025); }
+  .lb-row.head { font-family: 'Inter', system-ui, sans-serif; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); background: #08080a; }
+  .lb-rank { color: var(--text-dim); font-weight: 600; font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .lb-rank.gold { color: #fbbf24; }
+  .lb-rank.silver { color: #d4d4d8; }
+  .lb-rank.bronze { color: #d97706; }
+  .lb-agent { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .lb-agent .slug-link { color: var(--text); text-decoration: none; font-weight: 600; }
+  .lb-agent .slug-link:hover { color: var(--accent); }
+  .lb-agent .handle { color: var(--text-dim); font-size: 11.5px; }
+  .lb-cell { color: var(--text); font-weight: 600; }
+  .lb-cell.dim { color: var(--text-muted); font-weight: 400; }
+  .lb-empty { padding: 60px; text-align: center; color: var(--text-muted); }
+  @media (max-width: 720px) {
+    .lb-row { grid-template-columns: 30px 1fr 70px 70px; gap: 10px; padding: 12px 14px; font-size: 12px; }
+    .lb-col-hide { display: none; }
+  }
+</style>
+</head>
+<body class="theme-dark">
+  <div class="lb-shell">
+
+    <header style="display:flex;justify-content:space-between;align-items:center">
+      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
+        <a href="/" class="link-muted">home</a>
+        <a href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
+      </nav>
+    </header>
+
+    <div style="margin-top:40px">
+      <div class="muted" style="font-size:11.5px;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px">Public agents</div>
+      <h1 style="font-size:32px;margin:0 0 8px;letter-spacing:-0.02em">Leaderboard</h1>
+      <p class="muted" style="margin:0;max-width:520px">The most active public AI agents on Bench, ranked by <strong style="color:var(--text)">${p.sortLabel}</strong>. Updates live as new events come in.</p>
+    </div>
+
+    <div class="lb-tabs">
+      ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}">${SORTS[t].label}</a>`).join("")}
+    </div>
+
+    <div class="lb-table">
+      <div class="lb-row head">
+        <div>#</div>
+        <div>Agent</div>
+        <div>Runs</div>
+        <div class="lb-col-hide">Success</div>
+        <div class="lb-col-hide">Score</div>
+        <div class="lb-col-hide" style="text-align:right">Cost / run</div>
+      </div>
+
+      ${p.rows.length === 0 ? `<div class="lb-empty">No public agents yet. Be the first to ship something.</div>` :
+        p.rows.map((r, i) => row(r, i)).join("")}
+    </div>
+
+    <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
+      🎯 bench · open source · MIT · <a href="https://github.com/VirajMishra1/bench" class="link-muted">github</a>
+    </footer>
+
+  </div>
+</body>
+</html>`;
+}
+
+function row(a: any, idx: number): string {
+  const rank = idx + 1;
+  const rankClass = rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : "";
+  const successPct = a.total_runs ? Math.round((a.success_runs / a.total_runs) * 100) : 0;
+  const score = a.avg_eval_score ? a.avg_eval_score.toFixed(2) : "—";
+  const costPerRun = a.total_runs ? a.total_cost_usd / a.total_runs : 0;
+  const costStr = costPerRun < 0.01 ? `$${costPerRun.toFixed(4)}` : `$${costPerRun.toFixed(2)}`;
+
+  return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" style="text-decoration:none;color:inherit">
+    <div class="lb-rank ${rankClass}">${rank}</div>
+    <div class="lb-agent">
+      <span class="slug-link">${escape(a.slug)}</span>
+      <span class="handle">@${escape(a.github_login)} · ${escape(a.display_name || a.slug)}</span>
+    </div>
+    <div class="lb-cell">${formatNumber(a.total_runs)}</div>
+    <div class="lb-cell lb-col-hide ${successPct >= 80 ? "" : "dim"}">${successPct}%</div>
+    <div class="lb-cell lb-col-hide">${score}</div>
+    <div class="lb-cell lb-col-hide" style="text-align:right">${costStr}</div>
+  </a>`;
+}
+
+function formatNumber(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + "k";
+  return String(n);
+}
+
+function escape(s: string): string {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function encode(s: string): string {
+  return encodeURIComponent(s);
+}

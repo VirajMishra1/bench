@@ -11,6 +11,8 @@ import {
 import { oauthStart, oauthCallback } from "./oauth";
 import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
+import { embedHandler } from "./embed";
+import { leaderboardPage } from "./leaderboard";
 import { uid, nowIso } from "./lib";
 
 export { AgentDO } from "./do/agent";
@@ -157,12 +159,21 @@ app.get("/@:login/:slug", (c) => c.redirect(`/u/${c.req.param("login")}/${c.req.
 app.get("/badge/:login/:slug", badgeHandler);
 app.get("/badge/@:login/:slug", (c) => c.redirect(`/badge/${c.req.param("login")}/${c.req.param("slug")}`, 301));
 
-// ── Dashboard route — serve dashboard.html ──────────────────────────
-app.get("/dashboard", async (c) => {
+// ── Embeddable iframe widget ────────────────────────────────────────
+app.get("/embed/:login/:slug", embedHandler);
+app.get("/embed/@:login/:slug", (c) => c.redirect(`/embed/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+
+// ── Leaderboard ─────────────────────────────────────────────────────
+app.get("/leaderboard", leaderboardPage);
+
+// ── Static .html routes (Hono → assets bridge) ──────────────────────
+async function serveHtml(c: any, name: string) {
   const url = new URL(c.req.raw.url);
-  url.pathname = "/dashboard.html";
+  url.pathname = `/${name}.html`;
   return c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw));
-});
+}
+app.get("/dashboard", (c) => serveHtml(c, "dashboard"));
+app.get("/try", (c) => serveHtml(c, "try"));
 
 // ── Static assets fallback ──────────────────────────────────────────
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
