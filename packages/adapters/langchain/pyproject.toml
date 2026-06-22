@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bench-langchain"
+version = "0.1.0"
+description = "Bench adapter for LangChain — auto-instrument every chain, agent, and LLM call."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Viraj Mishra", email = "viraj.mishra.81@gmail.com" }]
+keywords = ["ai", "agents", "langchain", "observability", "bench"]
+requires-python = ">=3.9"
+dependencies = [
+  "bench-sdk>=0.1.0",
+  "langchain-core>=0.2.0",
+]
+
+[project.urls]
+Homepage = "https://bench.virajmishratakehome.workers.dev"
+Repository = "https://github.com/VirajMishra1/bench"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bench_langchain"]

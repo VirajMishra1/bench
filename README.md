@@ -193,7 +193,46 @@ Network errors are swallowed silently — observability must never crash your ap
 
 ---
 
-## Framework adapters
+## Python SDK
+
+```bash
+pip install bench-sdk
+```
+
+```python
+from bench import observe
+
+agent = observe(api_key="bk_xxx", agent="my-agent")
+
+async def run(t):
+    result = await do_search()
+    t.log("found", len(result))
+    t.cost(0.004)
+    return result
+
+await agent.task("search", {"query": q}, run)
+```
+
+### LangChain adapter
+
+```bash
+pip install bench-langchain
+```
+
+```python
+from bench import observe
+from bench_langchain import BenchCallbackHandler
+
+agent = observe(api_key="bk_xxx", agent="my-langchain-agent")
+handler = BenchCallbackHandler(agent)
+
+# Every chain/LLM/tool call → traced Bench task automatically
+chain.invoke({"input": "..."}, config={"callbacks": [handler]})
+```
+
+---
+
+## TypeScript / Framework adapters
 
 ```typescript
 // @bench/anthropic — auto-instruments every messages.create() call
@@ -326,7 +365,12 @@ bench/
 - [x] AI failure insights (/api/agents/:login/:slug/insights)
 - [x] GitHub OAuth + API tokens
 - [x] GitHub Action (post Bench results as PR comments)
-- [x] Framework adapters (@bench/openai)
+- [x] Framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai)
+- [x] Python SDK (bench-sdk on PyPI)
+- [x] LangChain adapter (bench-langchain, auto-instruments chains/agents/tools)
+- [x] User profile pages (/@:login — all public agents for a user)
+- [x] Leaderboard agent search/filter
+- [x] Profile activity sparkline (14-day inline SVG)
 - [ ] Stripe integration (org plans)
 - [x] Slack / Discord notifications (webhook — `PATCH /api/me/settings`)
 

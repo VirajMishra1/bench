@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bench-sdk"
+version = "0.1.0"
+description = "Bench — the home for your AI agents. One line of code → live dashboard, public profile, README badge."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Viraj Mishra", email = "viraj.mishra.81@gmail.com" }]
+keywords = ["ai", "agents", "observability", "llm", "tracing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+requires-python = ">=3.9"
+dependencies = ["httpx>=0.24.0"]
+
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.2.0"]
+
+[project.urls]
+Homepage = "https://bench.virajmishratakehome.workers.dev"
+Repository = "https://github.com/VirajMishra1/bench"
+Documentation = "https://github.com/VirajMishra1/bench#readme"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bench"]

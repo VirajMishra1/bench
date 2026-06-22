@@ -15,6 +15,7 @@ import { embedHandler } from "./embed";
 import { leaderboardPage } from "./leaderboard";
 import { comparePage } from "./compare";
 import { ogHandler } from "./og";
+import { userProfilePage } from "./user_profile";
 import { getInsights, recomputeInsights } from "./insights";
 import { sseHandler } from "./sse_route";
 import { statsHandler } from "./stats";
@@ -218,6 +219,10 @@ app.get("/api/recent", async (c) => {
     .all<any>();
   return c.json(rows.results);
 });
+
+// ── User profile page (all public agents for a user) ────────────────
+app.get("/u/:login", userProfilePage);
+app.get("/@:login", userProfilePage);
 
 // ── Public profile (server-rendered HTML) ───────────────────────────
 // Canonical: /u/:login/:slug   Vanity: /@:login/:slug → redirect to /u/...
