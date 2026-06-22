@@ -328,7 +328,7 @@ bench/
 - [x] GitHub Action (post Bench results as PR comments)
 - [x] Framework adapters (@bench/openai)
 - [ ] Stripe integration (org plans)
-- [ ] Slack / Discord notifications
+- [x] Slack / Discord notifications (webhook — `PATCH /api/me/settings`)
 
 ---
 
