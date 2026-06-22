@@ -6,63 +6,544 @@
   <title>Dashboard — Bench</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    /* ── Dashboard-specific overrides ──────────────────────────────── */
+
+    .dash-main {
+      padding: 28px 32px 72px;
+      max-width: 900px;
+    }
+
+    /* aggregate stats row */
+    .agg-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin: 0 0 22px;
+    }
+
+    /* agent card grid */
+    .agent-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ── Agent card ─────────────────────────────────────────────────── */
+    .agent-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 150ms;
+    }
+    .agent-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .agent-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      cursor: default;
+    }
+
+    .agent-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .agent-status-dot.live  { background: var(--green); animation: pulse 2s ease-in-out infinite; }
+    .agent-status-dot.idle  { background: #3f3f46; }
+    .agent-status-dot.never { background: #27272a; }
+
+    .agent-card-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .agent-card-name {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .agent-card-slug {
+      font-family: ui-monospace, monospace;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .agent-public-badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .agent-public-badge.public  { background: rgba(16,185,129,.12); color: var(--green); }
+    .agent-public-badge.private { background: rgba(113,113,122,.12); color: var(--text-faint); }
+
+    .agent-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+    .agent-metric {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .agent-metric-val {
+      font-size: 15px;
+      font-weight: 600;
+      font-family: ui-monospace, monospace;
+    }
+    .agent-metric-lbl {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+    }
+    .agent-metric-val.green { color: var(--green); }
+    .agent-metric-val.amber { color: var(--amber); }
+    .agent-metric-val.red   { color: var(--red); }
+
+    .agent-last-seen {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-faint);
+      white-space: nowrap;
+    }
+
+    .agent-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px 0 0;
+    }
+    .btn-xs {
+      padding: 5px 11px;
+      font-size: 12.5px;
+      border-radius: 9px;
+      font-weight: 500;
+    }
+    .btn-danger {
+      background: transparent;
+      border: 1px solid rgba(239,68,68,.3);
+      color: var(--red);
+    }
+    .btn-danger:hover {
+      background: rgba(239,68,68,.08);
+      border-color: var(--red);
+    }
+
+    /* chevron toggle */
+    .settings-toggle {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: 9px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 120ms, color 120ms;
+    }
+    .settings-toggle:hover { border-color: var(--border-strong); color: var(--text-muted); }
+    .settings-toggle svg {
+      transition: transform 200ms;
+    }
+    .settings-toggle.open svg { transform: rotate(180deg); }
+
+    /* ── Settings panel ─────────────────────────────────────────────── */
+    .agent-settings-panel {
+      border-top: 1px solid var(--border);
+      padding: 16px;
+      background: rgba(0,0,0,.18);
+      display: none;
+    }
+    .agent-settings-panel.open { display: block; }
+
+    .settings-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .settings-form { grid-template-columns: 1fr; } }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full-width { grid-column: 1 / -1; }
+    .form-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+    .form-input, .form-textarea {
+      background: #0d0d10;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      padding: 8px 11px;
+      outline: none;
+      transition: border-color 120ms;
+    }
+    .form-input:focus, .form-textarea:focus {
+      border-color: var(--accent);
+    }
+    .form-textarea { resize: vertical; min-height: 64px; }
+
+    /* toggle switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+    .toggle-switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: #27272a;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 150ms;
+    }
+    .toggle-switch input:checked + .toggle-track { background: var(--green); }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 150ms;
+    }
+    .toggle-switch input:checked + .toggle-track::after { transform: translateX(16px); }
+    .toggle-label { font-size: 13px; color: var(--text-muted); }
+
+    .settings-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .settings-save-status {
+      font-size: 12px;
+      color: var(--green);
+      opacity: 0;
+      transition: opacity 300ms;
+    }
+    .settings-save-status.visible { opacity: 1; }
+
+    /* ── Tasks panel inside agent card ──────────────────────────────── */
+    .tasks-panel {
+      margin-top: 12px;
+    }
+    .tasks-panel-header {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+    .task-list { display: flex; flex-direction: column; gap: 4px; }
+    .task-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+    }
+    .task-status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .task-status-dot.success { background: var(--green); }
+    .task-status-dot.failed  { background: var(--red); }
+    .task-status-dot.running { background: var(--amber); animation: pulse 1.5s ease-in-out infinite; }
+    .task-name { font-family: ui-monospace, monospace; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task-score {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .task-score.high  { background: rgba(16,185,129,.12); color: var(--green); }
+    .task-score.mid   { background: rgba(245,158,11,.12);  color: var(--amber); }
+    .task-score.low   { background: rgba(239,68,68,.12);   color: var(--red); }
+    .task-score.none  { color: var(--text-faint); }
+    .task-cost  { color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+    .task-dur   { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+    .tasks-empty { color: var(--text-faint); font-size: 12px; padding: 12px 0; }
+    .load-tasks-btn {
+      font-size: 12px;
+      color: var(--accent);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      margin-top: 6px;
+    }
+    .load-tasks-btn:hover { color: var(--accent-hover); }
+
+    /* ── API key section ────────────────────────────────────────────── */
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .key-display {
+      font-family: ui-monospace, monospace;
+      font-size: 13.5px;
+      background: #050507;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 14px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      flex: 1;
+      min-width: 200px;
+    }
+    .rotate-confirm {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    /* ── Install section ────────────────────────────────────────────── */
+    .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .install-step {
+      display: flex;
+      gap: 16px;
+      padding: 12px 0;
+    }
+    .install-step + .install-step {
+      border-top: 1px solid var(--border);
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(251,146,60,.12);
+      border: 1px solid rgba(251,146,60,.25);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step-body { flex: 1; }
+    .step-title { font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
+    .step-body .code { margin: 6px 0 0; }
+
+    /* ── Token rotation banner ──────────────────────────────────────── */
+    .rotate-banner {
+      background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+      border: 1px solid rgba(16,185,129,.3);
+      color: #ecfdf5;
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .rotate-banner-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .rotate-banner-body { flex: 1; }
+    .rotate-banner-title { font-weight: 600; font-size: 13.5px; margin-bottom: 5px; }
+    .rotate-banner code {
+      display: block;
+      background: rgba(0,0,0,.25);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-family: ui-monospace, monospace;
+      font-size: 12.5px;
+      margin-top: 6px;
+      user-select: all;
+      word-break: break-all;
+    }
+    .rotate-banner-close {
+      background: none;
+      border: none;
+      color: #a7f3d0;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    /* ── Section dividers ───────────────────────────────────────────── */
+    .dash-section-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      margin: 26px 0 10px;
+    }
+
+    .dash-h { margin-bottom: 16px; }
+  </style>
 </head>
 <body class="theme-dark">
 
   <div class="dash-shell">
 
+    <!-- ── Sidebar ───────────────────────────────────────────────── -->
     <aside class="dash-side">
       <a href="/" class="brand">🎯 <span>bench</span></a>
       <nav class="dash-nav">
-        <a href="/dashboard" class="active">Overview</a>
-        <a href="/dashboard#agents">Agents</a>
-        <a href="/dashboard#install">Install SDK</a>
+        <a href="/dashboard" class="active" id="nav-overview">Overview</a>
+        <a href="/dashboard#agents" id="nav-agents">Agents</a>
+        <a href="/dashboard#api-key" id="nav-key">API Key</a>
+        <a href="/dashboard#install" id="nav-install">Install SDK</a>
       </nav>
       <div class="dash-user" id="dash-user">
-        <span class="muted">…</span>
+        <span class="muted" style="font-size:12px">…</span>
       </div>
     </aside>
 
+    <!-- ── Main ──────────────────────────────────────────────────── -->
     <main class="dash-main">
 
+      <!-- Token banners (welcome + rotate) -->
       <div id="token-banner-holder"></div>
+      <div id="rotate-banner-holder"></div>
 
+      <!-- Header -->
       <div class="dash-h">
         <div>
-          <div class="muted" style="font-size:11.5px;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px">your dashboard</div>
+          <div class="muted" style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px">your dashboard</div>
           <h1 id="welcome-title">Welcome.</h1>
         </div>
         <div class="cta-row">
-          <a href="/" class="btn btn-ghost">Landing</a>
+          <a href="/leaderboard" class="btn btn-ghost btn-xs">Leaderboard</a>
+          <a href="/" class="btn btn-ghost btn-xs">Home</a>
         </div>
       </div>
 
-      <section class="card" id="agents">
-        <div class="card-header">Your agents</div>
-        <div id="agent-list">
-          <div class="muted">Loading…</div>
+      <!-- Aggregate stats -->
+      <div class="agg-stats" id="agg-stats">
+        <div class="stat-card">
+          <div class="stat-label">Agents</div>
+          <div class="stat-value" id="agg-agents">—</div>
         </div>
-      </section>
+        <div class="stat-card">
+          <div class="stat-label">Total Runs</div>
+          <div class="stat-value" id="agg-runs">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Success Rate</div>
+          <div class="stat-value" id="agg-rate">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Cost</div>
+          <div class="stat-value" id="agg-cost">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg Eval Score</div>
+          <div class="stat-value" id="agg-eval">—</div>
+        </div>
+      </div>
 
-      <section class="card" id="install">
-        <div class="card-header">Install the SDK</div>
-        <p class="muted" style="margin:0 0 8px">npm:</p>
-        <pre class="code"><code>npm install @bench/sdk</code></pre>
-        <p class="muted" style="margin:8px 0 8px">Wrap any agent with one line:</p>
-        <pre class="code"><code>import { observe } from "@bench/sdk";
+      <!-- Agents section -->
+      <div class="dash-section-label" id="agents">Your agents</div>
+      <div class="agent-grid" id="agent-list">
+        <div class="muted" style="padding:12px 0;font-size:13px">Loading…</div>
+      </div>
+
+      <!-- API Key section -->
+      <div class="dash-section-label" id="api-key">API Key</div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-header">Your Bench API key</div>
+        <p class="muted" style="margin:0 0 10px;font-size:13px">Use this key in your SDK configuration. The raw token is only ever shown once — when issued or rotated.</p>
+        <div class="key-row">
+          <div class="key-display" id="key-masked">Loading…</div>
+          <button class="btn btn-ghost btn-xs" id="btn-rotate-key" onclick="handleRotateKey()">Rotate key</button>
+        </div>
+        <div class="rotate-confirm muted" id="rotate-confirm" style="display:none">
+          Type <strong>rotate</strong> to confirm, then click again.
+          <input id="rotate-confirm-input" class="form-input" style="display:inline-block;width:100px;margin:0 8px;padding:4px 8px;font-size:12px" placeholder="rotate" />
+          <button class="btn btn-danger btn-xs" onclick="handleRotateConfirm()">Confirm rotate</button>
+          <button class="btn btn-ghost btn-xs" onclick="cancelRotate()" style="margin-left:4px">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Install section -->
+      <div class="dash-section-label" id="install">Install the SDK</div>
+      <div class="card">
+        <div class="card-header">Quickstart</div>
+        <div class="install-steps">
+          <div class="install-step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">Install</div>
+              <pre class="code"><code>npm install @bench/sdk</code></pre>
+            </div>
+          </div>
+          <div class="install-step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">Set your key</div>
+              <pre class="code"><code>BENCH_KEY=bk_your_token_here</code></pre>
+            </div>
+          </div>
+          <div class="install-step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">Wrap any agent</div>
+              <pre class="code" id="install-snippet"><code>import { observe } from "@bench/sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY,
   agent: "my-agent",
 });
 
-await agent.task("search", { query }, async (t) =&gt; {
+await agent.task("search", { query }, async (t) => {
   const result = await doSearch(query);
   t.log("found", result.length);
   return result;
 });</code></pre>
-        <p class="muted" style="font-size:12.5px">Your API key is shown <strong>once</strong> when you sign up. Save it then. To rotate, contact support (or DM <a href="https://x.com/virajmishra_">@virajmishra_</a>).</p>
-      </section>
+            </div>
+          </div>
+        </div>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">Events appear in the dashboard within seconds. Public agent profiles at <code style="font-size:11.5px">bench.virajmishratakehome.workers.dev/u/&lt;login&gt;/&lt;agent&gt;</code>.</p>
+      </div>
 
     </main>
 

@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { Env, UserRow, AgentRow, TaskRow } from "./types";
+import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
 import { pickPersonality } from "./personality";
 
 /**
@@ -24,16 +24,27 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
   if (!agent) return c.html(notFoundPage(`@${login}/${slug}`), 404);
 
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId);
+  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
   const liveStats = await stub.stats();
 
   const recent = await c.env.DB
     .prepare(
-      `SELECT id, name, status, eval_score, started_at, duration_ms, cost_usd
+      `SELECT id, name, status, eval_score, eval_reasoning, started_at,
+       ended_at, duration_ms, cost_usd, input, output
        FROM tasks WHERE agent_id = ? ORDER BY started_at DESC LIMIT 50`,
     )
     .bind(agent.id)
-    .all<Pick<TaskRow, "id" | "name" | "status" | "eval_score" | "started_at" | "duration_ms" | "cost_usd">>();
+    .all<TaskRow>();
+
+  // Top agent for compare CTA
+  const topAgent = await c.env.DB
+    .prepare(
+      `SELECT a.*, u.github_login FROM agents a JOIN users u ON u.id = a.user_id
+       WHERE a.is_public = 1 AND a.id != ?
+       ORDER BY a.total_runs DESC LIMIT 1`,
+    )
+    .bind(agent.id)
+    .first<AgentRow & { github_login: string }>();
 
   // Lifetime stats from D1.agents, latency + recent events from DO
   const stats = {
@@ -47,8 +58,27 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     recent_events: liveStats.recent_events,
   };
 
-  const html = renderProfile({ user, agent, stats, recent: recent.results });
+  const html = renderProfile({ user, agent, stats, recent: recent.results, topAgent: topAgent ?? null });
   return c.html(html);
+}
+
+const MILESTONES = [100, 500, 1000, 5000, 10000, 50000, 100000];
+
+function isMilestone(n: number): boolean {
+  return MILESTONES.includes(n);
+}
+
+function formatDuration(ms: number | null | undefined): string {
+  if (ms == null) return "—";
+  if (ms < 1000) return `${ms}ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  return `${Math.floor(ms / 60_000)}m ${Math.floor((ms % 60_000) / 1000)}s`;
+}
+
+function formatCost(usd: number | null | undefined): string {
+  if (usd == null || usd === 0) return "—";
+  if (usd < 0.001) return `$${usd.toFixed(6)}`;
+  return `$${usd.toFixed(4)}`;
 }
 
 function renderProfile(params: {
@@ -56,20 +86,74 @@ function renderProfile(params: {
   agent: AgentRow;
   stats: any;
   recent: any[];
+  topAgent: (AgentRow & { github_login: string }) | null;
 }): string {
-  const { user, agent, stats, recent } = params;
+  const { user, agent, stats, recent, topAgent } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
   const personality = pickPersonality(stats, agent.display_name);
 
-  const mcpUrl = `https://bench.virajmishratakehome.workers.dev/u/${user.github_login}/${agent.slug}`;
-  const badgeUrl = `https://bench.virajmishratakehome.workers.dev/badge/${user.github_login}/${agent.slug}.svg`;
-  const embedUrl = `https://bench.virajmishratakehome.workers.dev/embed/${user.github_login}/${agent.slug}`;
+  const baseUrl = `https://bench.virajmishratakehome.workers.dev`;
+  const profileUrl = `${baseUrl}/@${user.github_login}/${agent.slug}`;
+  const badgeUrl = `${baseUrl}/badge/${user.github_login}/${agent.slug}.svg`;
+  const embedUrl = `${baseUrl}/embed/${user.github_login}/${agent.slug}`;
+  const compareUrl = topAgent
+    ? `${baseUrl}/vs/${user.github_login}/${agent.slug}/${topAgent.github_login}/${topAgent.slug}`
+    : null;
+
+  const tweetText = encodeURIComponent(
+    `Check out @${user.github_login}/${agent.slug} on Bench: ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · ${profileUrl}`,
+  );
 
   const dots = recent.slice(0, 50).map((t) => {
     const color = t.status === "success" ? "#10b981" : t.status === "failed" ? "#ef4444" : "#f59e0b";
     return `<span class="task-dot" title="${escape(t.name)} · ${t.status} · ${t.duration_ms ?? "?"}ms" style="background:${color}"></span>`;
   }).join("");
+
+  // Task table rows (last 20)
+  const tableRows = recent.slice(0, 20).map((t, i) => {
+    const statusClass = t.status === "success" ? "success" : t.status === "failed" ? "failed" : "running";
+    const statusLabel = t.status === "success" ? "✓ success" : t.status === "failed" ? "✗ failed" : "⟳ running";
+    const score = t.eval_score != null ? Number(t.eval_score).toFixed(2) : "—";
+    const duration = formatDuration(t.duration_ms);
+    const cost = formatCost(t.cost_usd);
+    const when = t.started_at ? timeAgo(t.started_at) : "—";
+    return `<tr class="task-row" data-idx="${i}" style="cursor:pointer">
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${escape(t.name ?? "(unnamed)")}</td>
+      <td><span class="task-status ${statusClass}">${statusLabel}</span></td>
+      <td style="color:var(--text-muted);text-align:right">${score}</td>
+      <td style="color:var(--text-muted);text-align:right">${duration}</td>
+      <td style="color:var(--text-muted);text-align:right">${cost}</td>
+      <td style="color:var(--text-dim);text-align:right;white-space:nowrap">${when}</td>
+    </tr>`;
+  }).join("");
+
+  // Milestone banner
+  const milestoneBanner = isMilestone(stats.total_runs)
+    ? `<div class="milestone-banner">🎉 ${escape(agent.slug)} just hit ${stats.total_runs.toLocaleString()} runs!</div>`
+    : "";
+
+  const badgeMarkdown = `![${agent.slug}](${badgeUrl})`;
+  const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
+
+  // Task data island — strip to only what the modal needs, cap input/output size
+  const taskDataJson = JSON.stringify(recent.slice(0, 20).map((t) => ({
+    id: t.id,
+    name: t.name,
+    status: t.status,
+    eval_score: t.eval_score,
+    eval_reasoning: t.eval_reasoning,
+    started_at: t.started_at,
+    ended_at: t.ended_at,
+    duration_ms: t.duration_ms,
+    cost_usd: t.cost_usd,
+    input: t.input
+      ? (typeof t.input === "string" ? t.input.slice(0, 1200) : JSON.stringify(t.input).slice(0, 1200))
+      : null,
+    output: t.output
+      ? (typeof t.output === "string" ? t.output.slice(0, 1200) : JSON.stringify(t.output).slice(0, 1200))
+      : null,
+  })));
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -80,10 +164,59 @@ function renderProfile(params: {
 <meta name="description" content="${escape(agent.display_name)} · ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success on Bench" />
 <meta property="og:title" content="@${user.github_login}/${agent.slug}" />
 <meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} cost" />
-<meta property="og:image" content="https://bench.virajmishratakehome.workers.dev/og/${user.github_login}/${agent.slug}.png" />
+<meta property="og:image" content="${baseUrl}/og/${user.github_login}/${agent.slug}.png" />
 <meta property="twitter:card" content="summary_large_image" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
+<style>
+/* Task table */
+.task-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 12.5px; }
+.task-table th { text-align: left; padding: 8px 12px; color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; border-bottom: 1px solid var(--border); }
+.task-table th:not(:first-child) { text-align: right; }
+.task-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.task-table tr:last-child td { border-bottom: none; }
+.task-table tr.task-row:hover td { background: rgba(255,255,255,.02); cursor: pointer; }
+.task-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.task-status.success { background: rgba(16,185,129,.15); color: #10b981; }
+.task-status.failed { background: rgba(239,68,68,.12); color: #ef4444; }
+.task-status.running { background: rgba(245,158,11,.12); color: #f59e0b; }
+/* Milestone banner */
+.milestone-banner { background: linear-gradient(135deg, #f97316, #fb923c); color: #18181b; padding: 14px 20px; border-radius: 12px; margin-bottom: 16px; font-weight: 600; font-size: 15px; text-align: center; }
+/* Copy buttons */
+.copy-btn { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; transition: background 120ms, color 120ms; }
+.copy-btn:hover { background: rgba(255,255,255,.1); color: var(--text); }
+.copy-btn.copied { background: rgba(16,185,129,.15); color: #10b981; border-color: rgba(16,185,129,.3); }
+.share-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.share-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
+.share-block { margin-bottom: 14px; }
+.share-block:last-child { margin-bottom: 0; }
+pre.share-code { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 12px; background: #050507; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 6px 0 0; overflow-x: auto; white-space: pre; color: var(--text-muted); }
+/* Compare section */
+.compare-card { background: linear-gradient(135deg, rgba(251,146,60,.06), rgba(251,146,60,.02)); border-color: rgba(251,146,60,.18); }
+.compare-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+/* Quip animation */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.quip { animation: fade-up 0.5s ease both; animation-delay: 0.1s; opacity: 0; }
+/* Task modal */
+dialog.task-modal { background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 16px; color: var(--text); padding: 0; max-width: 680px; width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); gap: 12px; }
+.modal-header-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.modal-title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-close { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); width: 28px; height: 28px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 120ms; }
+.modal-close:hover { background: rgba(255,255,255,.12); color: var(--text); }
+.modal-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; max-height: 70vh; }
+.modal-section { display: flex; flex-direction: column; gap: 6px; }
+.modal-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
+.modal-content { background: #050507; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; line-height: 1.6; }
+.modal-meta-row { display: flex; gap: 24px; flex-wrap: wrap; }
+.modal-meta-item { display: flex; flex-direction: column; gap: 3px; }
+.modal-score-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+.modal-score-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+</style>
 </head>
 <body class="theme-dark">
 <div class="profile-shell">
@@ -109,6 +242,8 @@ function renderProfile(params: {
     <div class="quip card">
       <span class="quip-text">${escape(personality)}</span>
     </div>
+
+    ${milestoneBanner}
 
     <div class="stats-grid">
       <div class="stat-card">
@@ -139,20 +274,86 @@ function renderProfile(params: {
 
     <section class="card">
       <div class="card-header">Recent tasks <span class="muted">(${recent.length})</span></div>
-      <div class="task-dots">${dots || '<span class="muted">No tasks yet.</span>'}</div>
+      <div class="task-dots" style="margin-bottom:${recent.length ? "18px" : "0"}">${dots || '<span class="muted">No tasks yet.</span>'}</div>
+      ${recent.length ? `<div style="overflow-x:auto">
+        <table class="task-table">
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th style="text-align:right">Status</th>
+              <th style="text-align:right">Score</th>
+              <th style="text-align:right">Duration</th>
+              <th style="text-align:right">Cost</th>
+              <th style="text-align:right">When</th>
+            </tr>
+          </thead>
+          <tbody id="task-tbody">
+            ${tableRows}
+          </tbody>
+        </table>
+      </div>` : ""}
+    </section>
+
+    <section class="card" id="insights-card" style="display:none">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <span>🧠 AI insights · failure patterns</span>
+        <span class="muted" id="insights-meta" style="font-family:ui-monospace,monospace;font-size:11px"></span>
+      </div>
+      <div id="insights-list"></div>
     </section>
 
     <section class="card">
-      <div class="card-header">Embed</div>
-      <p class="muted">Drop a live badge in any README:</p>
-      <pre class="code"><code>![${agent.slug}](${badgeUrl})</code></pre>
-      <p class="muted">Or embed a mini-dashboard:</p>
-      <pre class="code"><code>&lt;iframe src="${embedUrl}" width="500" height="300"&gt;&lt;/iframe&gt;</code></pre>
+      <div class="card-header" style="display:flex;align-items:center;gap:8px">
+        <span>Live event stream</span>
+        <span id="ws-status" class="muted" style="font-family:ui-monospace,monospace;font-size:11px">connecting…</span>
+      </div>
+      <div id="live-ticker" style="background:#050507;border:1px solid var(--border);border-radius:10px;padding:10px;max-height:240px;overflow-y:auto;font-family:ui-monospace,monospace;font-size:12px;display:flex;flex-direction:column;gap:6px">
+        <div class="muted" style="padding:14px;text-align:center">Listening…</div>
+      </div>
+    </section>
+
+    <section class="card compare-card">
+      <div class="card-header">How does ${escape(agent.slug)} stack up?</div>
+      <p class="muted" style="margin:0 0 4px;font-size:14px">See where ${escape(agent.slug)} ranks among all public agents on Bench.</p>
+      <div class="compare-links">
+        <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">🏆 View leaderboard</a>
+        ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">⚔️ Compare vs #1 agent</a>` : ""}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <span>Share</span>
+        <a class="btn btn-ghost" style="font-size:12px;padding:6px 12px" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">𝕏 Share on X</a>
+      </div>
+
+      <div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Badge markdown</span>
+          <button class="copy-btn" data-copy="${escape(badgeMarkdown)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(badgeMarkdown)}</pre>
+      </div>
+
+      <div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Embed iframe</span>
+          <button class="copy-btn" data-copy="${escape(embedCode)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(embedCode)}</pre>
+      </div>
+
+      ${compareUrl ? `<div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Compare URL</span>
+          <button class="copy-btn" data-copy="${escape(compareUrl)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(compareUrl)}</pre>
+      </div>` : ""}
     </section>
 
     <section class="card cta-row">
       <a href="/dashboard" class="btn btn-primary">Get yours →</a>
-      <a class="btn btn-ghost" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out @${user.github_login}/${agent.slug} on Bench: ${stats.total_runs} runs · ${(stats.success_rate*100).toFixed(0)}% success · ${mcpUrl}`)}" target="_blank" rel="noopener">Share on X</a>
     </section>
   </main>
 
@@ -160,6 +361,297 @@ function renderProfile(params: {
     Powered by <a href="/">Bench</a> · Built on Cloudflare
   </footer>
 </div>
+
+<!-- Task detail modal -->
+<dialog class="task-modal" id="task-modal">
+  <div class="modal-header">
+    <div class="modal-header-left">
+      <span class="modal-title" id="modal-task-name"></span>
+      <span id="modal-task-status"></span>
+    </div>
+    <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
+  </div>
+  <div class="modal-body">
+    <div class="modal-meta-row" id="modal-meta-row"></div>
+    <div class="modal-section" id="modal-score-section" style="display:none">
+      <div class="modal-label">Eval score</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span id="modal-score-val" style="font-family:ui-monospace,monospace;font-size:18px;font-weight:600"></span>
+        <div class="modal-score-bar" style="flex:1">
+          <div class="modal-score-fill" id="modal-score-fill"></div>
+        </div>
+      </div>
+      <div class="modal-content" id="modal-reasoning" style="display:none"></div>
+    </div>
+    <div class="modal-section" id="modal-input-section" style="display:none">
+      <div class="modal-label">Input</div>
+      <div class="modal-content" id="modal-input"></div>
+    </div>
+    <div class="modal-section" id="modal-output-section" style="display:none">
+      <div class="modal-label">Output</div>
+      <div class="modal-content" id="modal-output"></div>
+    </div>
+  </div>
+</dialog>
+
+<script id="task-data" type="application/json">${taskDataJson}</script>
+
+<script type="module">
+// Copy buttons
+document.querySelectorAll(".copy-btn[data-copy]").forEach(function(btn) {
+  btn.addEventListener("click", async function() {
+    var text = btn.getAttribute("data-copy");
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      var el = document.createElement("textarea");
+      el.value = text;
+      el.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+    }
+    btn.textContent = "Copied!";
+    btn.classList.add("copied");
+    setTimeout(function() { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 2000);
+  });
+});
+
+// Task detail modal
+var taskData = JSON.parse(document.getElementById("task-data").textContent || "[]");
+var modal = document.getElementById("task-modal");
+var modalClose = document.getElementById("modal-close");
+
+function fmtDuration(ms) {
+  if (ms == null) return "—";
+  if (ms < 1000) return ms + "ms";
+  if (ms < 60000) return (ms / 1000).toFixed(1) + "s";
+  return Math.floor(ms / 60000) + "m " + Math.floor((ms % 60000) / 1000) + "s";
+}
+function fmtCost(usd) {
+  if (usd == null || usd === 0) return "—";
+  if (usd < 0.001) return "$" + Number(usd).toFixed(6);
+  return "$" + Number(usd).toFixed(4);
+}
+function timeAgoClient(iso) {
+  if (!iso) return "—";
+  var d = Date.now() - new Date(iso).getTime();
+  var s = Math.floor(d / 1000);
+  if (s < 60) return s + "s ago";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+function tryFmtJson(raw) {
+  if (!raw) return null;
+  try { return JSON.stringify(JSON.parse(raw), null, 2); } catch (_) { return raw; }
+}
+function truncate(s, max) {
+  if (!s) return null;
+  return s.length > max ? s.slice(0, max) + "\\n\\n[truncated…]" : s;
+}
+function scoreColor(v) {
+  if (v >= 0.8) return "#10b981";
+  if (v >= 0.5) return "#f59e0b";
+  return "#ef4444";
+}
+
+function makeMeta(label, val) {
+  var item = document.createElement("div");
+  item.className = "modal-meta-item";
+  var lbl = document.createElement("span");
+  lbl.className = "modal-label";
+  lbl.textContent = label;
+  var v = document.createElement("span");
+  v.style.cssText = "font-family:ui-monospace,monospace;font-size:13px;color:var(--text-muted)";
+  v.textContent = val;
+  item.appendChild(lbl);
+  item.appendChild(v);
+  return item;
+}
+
+function makeStatusBadge(status) {
+  var span = document.createElement("span");
+  var cls = status === "success" ? "success" : status === "failed" ? "failed" : "running";
+  var label = status === "success" ? "✓ success" : status === "failed" ? "✗ failed" : "⟳ running";
+  span.className = "task-status " + cls;
+  span.textContent = label;
+  return span;
+}
+
+function openTaskModal(idx) {
+  var t = taskData[idx];
+  if (!t) return;
+
+  document.getElementById("modal-task-name").textContent = t.name || "(unnamed)";
+
+  var statusEl = document.getElementById("modal-task-status");
+  while (statusEl.firstChild) statusEl.removeChild(statusEl.firstChild);
+  statusEl.appendChild(makeStatusBadge(t.status));
+
+  var metaRow = document.getElementById("modal-meta-row");
+  while (metaRow.firstChild) metaRow.removeChild(metaRow.firstChild);
+  [["Duration", fmtDuration(t.duration_ms)], ["Cost", fmtCost(t.cost_usd)],
+   ["Started", timeAgoClient(t.started_at)], ["Ended", t.ended_at ? timeAgoClient(t.ended_at) : "—"]
+  ].forEach(function(pair) { metaRow.appendChild(makeMeta(pair[0], pair[1])); });
+
+  var scoreSection = document.getElementById("modal-score-section");
+  if (t.eval_score != null) {
+    scoreSection.style.display = "";
+    var score = Number(t.eval_score);
+    var scoreVal = document.getElementById("modal-score-val");
+    scoreVal.textContent = score.toFixed(2);
+    scoreVal.style.color = scoreColor(score);
+    var fill = document.getElementById("modal-score-fill");
+    fill.style.width = (score * 100) + "%";
+    fill.style.background = scoreColor(score);
+    var reasoningEl = document.getElementById("modal-reasoning");
+    if (t.eval_reasoning) {
+      reasoningEl.style.display = "";
+      reasoningEl.textContent = t.eval_reasoning;
+    } else {
+      reasoningEl.style.display = "none";
+    }
+  } else {
+    scoreSection.style.display = "none";
+  }
+
+  var inputSection = document.getElementById("modal-input-section");
+  var inputEl = document.getElementById("modal-input");
+  var inputStr = truncate(tryFmtJson(t.input) || t.input, 800);
+  if (inputStr) {
+    inputSection.style.display = "";
+    inputEl.textContent = inputStr;
+  } else {
+    inputSection.style.display = "none";
+  }
+
+  var outputSection = document.getElementById("modal-output-section");
+  var outputEl = document.getElementById("modal-output");
+  var outputStr = truncate(tryFmtJson(t.output) || t.output, 800);
+  if (outputStr) {
+    outputSection.style.display = "";
+    outputEl.textContent = outputStr;
+  } else {
+    outputSection.style.display = "none";
+  }
+
+  modal.showModal();
+}
+
+modalClose.addEventListener("click", function() { modal.close(); });
+modal.addEventListener("click", function(e) { if (e.target === modal) modal.close(); });
+
+document.querySelectorAll("tr.task-row").forEach(function(row) {
+  row.addEventListener("click", function() {
+    openTaskModal(parseInt(row.getAttribute("data-idx"), 10));
+  });
+});
+
+// AI insights
+(async function loadInsights() {
+  try {
+    var data = await fetch("/api/agents/${user.github_login}/${agent.slug}/insights").then(function(r) { return r.json(); });
+    if (!data.clusters || data.clusters.length === 0) return;
+    var card = document.getElementById("insights-card");
+    var list = document.getElementById("insights-list");
+    var meta = document.getElementById("insights-meta");
+    meta.textContent = data.total_failures + " failures · " + data.clusters.length + " patterns";
+    data.clusters.forEach(function(c, i) {
+      var row = document.createElement("div");
+      row.style.cssText = "padding:14px;border-radius:10px;background:#08080a;border:1px solid var(--border);margin-bottom:8px";
+      var head = document.createElement("div");
+      head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px";
+      var label = document.createElement("span");
+      label.style.cssText = "color:var(--accent);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:0.08em";
+      label.textContent = "Pattern " + (i + 1);
+      var count = document.createElement("span");
+      count.style.cssText = "color:var(--text-dim);font-family:ui-monospace,monospace;font-size:11.5px";
+      count.textContent = c.failure_count + " failures";
+      head.appendChild(label);
+      head.appendChild(count);
+      var desc = document.createElement("p");
+      desc.style.cssText = "margin:0;color:var(--text);font-size:14px;line-height:1.55";
+      desc.textContent = c.description;
+      row.appendChild(head);
+      row.appendChild(desc);
+      list.appendChild(row);
+    });
+    card.style.display = "block";
+  } catch (_) { /* non-fatal */ }
+})();
+
+// Live event stream
+(function connectLive() {
+  var status = document.getElementById("ws-status");
+  var ticker = document.getElementById("live-ticker");
+  if (!ticker) return;
+
+  var proto = location.protocol === "https:" ? "wss:" : "ws:";
+  var wsUrl = proto + "//" + location.host + "/api/agents/${user.github_login}/${agent.slug}/ws";
+
+  var reconnectMs = 1000;
+  var socket;
+
+  function setStatus(text, color) {
+    if (!status) return;
+    status.textContent = text;
+    status.style.color = color || "";
+  }
+
+  function appendEvent(ev) {
+    var placeholder = ticker.firstChild;
+    if (placeholder && placeholder.classList && placeholder.classList.contains("muted")) {
+      ticker.removeChild(placeholder);
+    }
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;animation:slide-in 0.3s ease;padding:4px 0;border-bottom:1px solid var(--border)";
+    var ts = document.createElement("span");
+    ts.style.cssText = "color:var(--text-dim);flex-shrink:0;font-size:11px";
+    ts.textContent = new Date(ev.ts || Date.now()).toTimeString().slice(0, 8);
+    var kind = document.createElement("span");
+    var kColor = "var(--text-muted)";
+    if (ev.kind === "task.start") kColor = "#60a5fa";
+    else if (ev.kind === "task.end") kColor = ev.status === "failed" ? "var(--red)" : "var(--green)";
+    else if (ev.kind === "llm.call") kColor = "var(--amber)";
+    kind.style.cssText = "font-weight:600;flex-shrink:0;min-width:78px;color:" + kColor;
+    kind.textContent = ev.kind;
+    var body = document.createElement("span");
+    body.style.cssText = "color:var(--text-muted);flex:1;min-width:0;word-break:break-word";
+    var bodyText = ev.name || "";
+    if (ev.kind === "task.end") {
+      bodyText += " · " + (ev.status || "?") + " · " + (ev.duration_ms != null ? ev.duration_ms : "?") + "ms";
+      if (ev.cost_usd) bodyText += " · $" + Number(ev.cost_usd).toFixed(4);
+    }
+    body.textContent = bodyText;
+    row.appendChild(ts);
+    row.appendChild(kind);
+    row.appendChild(body);
+    ticker.insertBefore(row, ticker.firstChild);
+    while (ticker.children.length > 50) ticker.removeChild(ticker.lastChild);
+  }
+
+  function open() {
+    try { socket = new WebSocket(wsUrl); } catch (_) { setStatus("● offline", "var(--red)"); return; }
+    socket.addEventListener("open", function() { setStatus("● live", "var(--green)"); reconnectMs = 1000; });
+    socket.addEventListener("message", function(e) {
+      try {
+        var msg = JSON.parse(e.data);
+        if (msg.type === "events" && Array.isArray(msg.events)) msg.events.forEach(appendEvent);
+      } catch (_) {}
+    });
+    socket.addEventListener("close", function() {
+      setStatus("● reconnecting…", "var(--amber)");
+      setTimeout(open, Math.min(reconnectMs, 30000));
+      reconnectMs = Math.min(reconnectMs * 2, 30000);
+    });
+    socket.addEventListener("error", function() { /* close handles */ });
+  }
+  open();
+})();
+</script>
+
 </body>
 </html>`;
 }

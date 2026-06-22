@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { Env, UserRow, AgentRow } from "./types";
+import type { Env, UserRow, AgentRow, AgentStub } from "./types";
 import { ingestHandler } from "./ingest";
 import {
   getUserFromCookies,
@@ -13,10 +13,25 @@ import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
 import { leaderboardPage } from "./leaderboard";
+import { comparePage } from "./compare";
+import { ogHandler } from "./og";
+import { getInsights, recomputeInsights } from "./insights";
+import { sseHandler } from "./sse_route";
+import { statsHandler } from "./stats";
+import {
+  patchAgentHandler,
+  deleteAgentHandler,
+  getKeyHandler,
+  rotateKeyHandler,
+  getAgentTasksHandler,
+  getTaskDetailHandler,
+} from "./agents_api";
 import { uid, nowIso } from "./lib";
 
 export { AgentDO } from "./do/agent";
+export { MetricsDO } from "./do/metrics";
 export { EvalWorkflow } from "./workflows/eval";
+export { ClusterWorkflow } from "./workflows/cluster";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 const app = new Hono<Ctx>();
@@ -29,6 +44,10 @@ app.get("/api/health", (c) =>
   c.json({ ok: true, service: "bench", ts: nowIso() }),
 );
 
+// ── Global stats + SSE live ticker ──────────────────────────────────
+app.get("/api/stats", statsHandler);
+app.get("/api/sse", sseHandler);
+
 // ── Ingest (SDK posts events here) ───────────────────────────────────
 app.post("/ingest", ingestHandler);
 
@@ -38,7 +57,7 @@ app.get("/auth/github/callback", oauthCallback);
 
 // ── TEMP dev signup — used until OAuth credentials are set ───────────
 app.post("/api/dev/signup", async (c) => {
-  const body = await c.req.json<{ handle?: string }>().catch(() => ({}));
+  const body = await c.req.json<{ handle?: string }>().catch(() => ({} as { handle?: string }));
   const handle = (body.handle ?? "").trim();
   if (!handle || !/^[a-zA-Z0-9_-]{2,30}$/.test(handle)) {
     return c.json({ error: "handle must match /^[a-zA-Z0-9_-]{2,30}$/" }, 400);
@@ -100,6 +119,16 @@ app.post("/auth/signout", (c) =>
   }),
 );
 
+// ── Agent CRUD (authed) ─────────────────────────────────────────────
+app.patch("/api/agents/:slug", requireUser, patchAgentHandler);
+app.delete("/api/agents/:slug", requireUser, deleteAgentHandler);
+app.get("/api/agents/:slug/tasks", requireUser, getAgentTasksHandler);
+app.get("/api/agents/:slug/task/:taskId", requireUser, getTaskDetailHandler);
+
+// ── API key management ──────────────────────────────────────────────
+app.get("/api/me/key", requireUser, getKeyHandler);
+app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
+
 // ── Agents: list user's agents ──────────────────────────────────────
 app.get("/api/agents", requireUser, async (c) => {
   const u = c.get("user");
@@ -111,6 +140,41 @@ app.get("/api/agents", requireUser, async (c) => {
     .bind(u.id)
     .all<AgentRow>();
   return c.json(rows.results);
+});
+
+// ── Live event stream — WebSocket forwarded to AgentDO ──────────────
+// GET /api/agents/:login/:slug/ws  (path-scoped so public agents work)
+app.get("/api/agents/:login/:slug/ws", async (c) => {
+  const upgradeHeader = c.req.header("upgrade")?.toLowerCase();
+  if (upgradeHeader !== "websocket") {
+    return c.json({ error: "expected websocket upgrade" }, 426);
+  }
+
+  const login = c.req.param("login");
+  const slug = c.req.param("slug");
+  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
+
+  const user = await c.env.DB
+    .prepare("SELECT * FROM users WHERE github_login = ?")
+    .bind(login)
+    .first<UserRow>();
+  if (!user) return c.json({ error: "user not found" }, 404);
+
+  const agent = await c.env.DB
+    .prepare(
+      `SELECT * FROM agents WHERE user_id = ? AND slug = ?
+       AND (is_public = 1 OR user_id = ?)`,
+    )
+    .bind(user.id, slug, cookieUser?.id ?? "")
+    .first<AgentRow>();
+  if (!agent) return c.json({ error: "agent not found or not public" }, 404);
+
+  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
+  const stub = c.env.AGENT.get(doId);
+  // Forward to DO's /ws path — DO's fetch handler upgrades the WebSocket
+  const upstream = new URL(c.req.raw.url);
+  upstream.pathname = "/ws";
+  return stub.fetch(new Request(upstream.toString(), c.req.raw));
 });
 
 // ── Agent stats (mixed auth — owner sees private; everyone sees public) ──
@@ -130,7 +194,7 @@ app.get("/api/agents/:slug/stats", async (c) => {
   if (!agent) return c.json({ error: "agent not found" }, 404);
 
   const doId = c.env.AGENT.idFromName(`${agent.user_id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId);
+  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
   const stats = await stub.stats();
   return c.json({ agent, stats });
 });
@@ -165,6 +229,17 @@ app.get("/embed/@:login/:slug", (c) => c.redirect(`/embed/${c.req.param("login")
 
 // ── Leaderboard ─────────────────────────────────────────────────────
 app.get("/leaderboard", leaderboardPage);
+
+// ── Compare two agents head-to-head ─────────────────────────────────
+app.get("/vs/:loginA/:slugA/:loginB/:slugB", comparePage);
+
+// ── AI failure-cluster insights ─────────────────────────────────────
+app.get("/api/agents/:login/:slug/insights", getInsights);
+app.post("/api/agents/:login/:slug/insights/recompute", recomputeInsights);
+
+// ── OG share card (SVG, KV-cached) ──────────────────────────────────
+app.get("/og/:login/:slug", ogHandler);
+app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.req.param("slug")}`, 301));
 
 // ── Static .html routes (Hono → assets bridge) ──────────────────────
 async function serveHtml(c: any, name: string) {

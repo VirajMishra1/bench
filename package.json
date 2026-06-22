@@ -4,14 +4,16 @@
   "private": true,
   "description": "Observability + public profiles for AI agents",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/adapters/*"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@bench/worker",
     "deploy": "npm run deploy --workspace=@bench/worker",
     "db:local": "npm run db:local --workspace=@bench/worker",
     "db:remote": "npm run db:remote --workspace=@bench/worker",
-    "sdk:build": "npm run build --workspace=@bench/sdk"
+    "sdk:build": "npm run build --workspace=@bench/sdk",
+    "typecheck": "npx tsc --noEmit -p packages/worker/tsconfig.json && npx tsc --noEmit -p packages/sdk/tsconfig.json && npx tsc --noEmit -p packages/adapters/anthropic/tsconfig.json && npx tsc --noEmit -p packages/adapters/vercel-ai/tsconfig.json"
   },
   "license": "MIT"
 }

@@ -44,12 +44,14 @@
 
   "durable_objects": {
     "bindings": [
-      { "name": "AGENT", "class_name": "AgentDO" }
+      { "name": "AGENT", "class_name": "AgentDO" },
+      { "name": "METRICS", "class_name": "MetricsDO" }
     ]
   },
 
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["AgentDO"] }
+    { "tag": "v1", "new_sqlite_classes": ["AgentDO"] },
+    { "tag": "v2", "new_sqlite_classes": ["MetricsDO"] }
   ],
 
   "workflows": [
@@ -57,6 +59,11 @@
       "name": "bench-eval",
       "binding": "EVAL",
       "class_name": "EvalWorkflow"
+    },
+    {
+      "name": "bench-cluster",
+      "binding": "CLUSTER",
+      "class_name": "ClusterWorkflow"
     }
   ],
 

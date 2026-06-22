@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  typecheck:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Type-check worker
+        run: npx tsc --noEmit
+        working-directory: packages/worker
+
+      - name: Type-check SDK
+        run: npx tsc --noEmit
+        working-directory: packages/sdk
+
+      - name: Type-check @bench/anthropic
+        run: npx tsc --noEmit
+        working-directory: packages/adapters/anthropic
+
+      - name: Type-check @bench/vercel-ai
+        run: npx tsc --noEmit
+        working-directory: packages/adapters/vercel-ai
+
+  build:
+    name: Build SDK + adapters
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Build @bench/sdk
+        run: npm run build
+        working-directory: packages/sdk
+
+      - name: Build @bench/anthropic
+        run: npm run build
+        working-directory: packages/adapters/anthropic
+
+      - name: Build @bench/vercel-ai
+        run: npm run build
+        working-directory: packages/adapters/vercel-ai

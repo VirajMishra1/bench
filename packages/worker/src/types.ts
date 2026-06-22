@@ -16,7 +16,9 @@ export interface Env {
   BROWSER: Fetcher;
   ASSETS: Fetcher;
   AGENT: DurableObjectNamespace;
+  METRICS: DurableObjectNamespace;
   EVAL: Workflow;
+  CLUSTER: Workflow;
 
   JUDGE_MODEL: string;
   EVENT_RING_SIZE: string;
@@ -116,6 +118,7 @@ export interface IngestEvent {
 
 export interface IngestBody {
   agent_slug: string;
+  display_name?: string;
   events: IngestEvent[];
 }
 
@@ -134,4 +137,18 @@ export interface DOStatsResponse {
   p95_latency_ms: number;
   avg_eval_score: number;
   recent_events: IngestEvent[];
+}
+
+// ── Typed DO stub interfaces (Cloudflare types don't surface RPC methods) ─
+export interface AgentStub {
+  ingest(events: IngestEvent[]): Promise<void>;
+  stats(): Promise<DOStatsResponse>;
+  rpc(msg: DOIngestMessage): Promise<void>;
+  fetch(req: Request): Promise<Response>;
+}
+
+export interface MetricsStubShape {
+  stats(): Promise<{ tasks_today: number; tasks_total: number; agents_live: number; agents_total: number }>;
+  record(delta: { tasks: number; agentId: string }): Promise<void>;
+  fetch(req: Request): Promise<Response>;
 }

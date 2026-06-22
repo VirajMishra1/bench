@@ -10,8 +10,9 @@ const DEFAULT_BATCH = 50;
  * @example
  *   const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "mcpify" });
  *   await agent.task("search", { query }, async (t) => {
- *     t.log("started");
- *     return await doSearch(query);
+ *     t.log("found", result.length);
+ *     t.cost(0.003);
+ *     return result;
  *   });
  */
 export function observe(opts: ObserveOptions): Agent {
@@ -32,7 +33,7 @@ export class Agent {
   }
 
   /**
-   * Wrap an async function as a task. Auto-records start/end/duration/status.
+   * Wrap an async function as a task. Auto-records start/end/duration/status/cost.
    */
   async task<T>(
     name: string,
@@ -64,6 +65,8 @@ export class Agent {
         output,
         status: "success",
         duration_ms: duration,
+        cost_usd: task._totalCost,
+        data: task._metadata ?? undefined,
       });
       return output;
     } catch (err) {
@@ -77,12 +80,14 @@ export class Agent {
         output: String(err),
         status: "failed",
         duration_ms: duration,
+        cost_usd: task._totalCost,
+        data: task._metadata ?? undefined,
       });
       throw err;
     }
   }
 
-  /** Manually fire an event. Use for non-task signals. */
+  /** Manually fire an event. */
   event(kind: BenchEvent["kind"], data: unknown): void {
     this.push({
       id: uid(),
@@ -120,7 +125,11 @@ export class Agent {
           "Content-Type": "application/json",
           "X-Bench-Key": this.opts.apiKey,
         },
-        body: JSON.stringify({ agent_slug: this.opts.agent, events }),
+        body: JSON.stringify({
+          agent_slug: this.opts.agent,
+          display_name: this.opts.displayName,
+          events,
+        }),
         keepalive: true,
       });
     } catch {
@@ -130,16 +139,24 @@ export class Agent {
 }
 
 export class Task {
+  /** @internal — accumulated cost from .cost() calls, included in task.end */
+  _totalCost = 0;
+  /** @internal — metadata from .metadata() calls, included in task.end */
+  _metadata: Record<string, unknown> | null = null;
+
   constructor(
     private agent: Agent,
     private id: string,
     private name: string,
+    private parentId?: string,
   ) {}
 
+  /** Log any key-value pair mid-task. */
   log(label: string, value?: unknown): void {
     this.agent.push({
       id: uid(),
       task_id: this.id,
+      parent_task_id: this.parentId,
       kind: "task.log",
       ts: new Date().toISOString(),
       name: this.name,
@@ -147,15 +164,89 @@ export class Task {
     });
   }
 
+  /** Accumulate LLM spend for this task. Call multiple times — values are summed. */
   cost(usd: number): void {
+    this._totalCost += usd;
     this.agent.push({
       id: uid(),
       task_id: this.id,
+      parent_task_id: this.parentId,
       kind: "task.log",
       ts: new Date().toISOString(),
       name: this.name,
-      data: { cost_usd: usd },
+      data: { label: "cost", cost_usd: usd },
     });
+  }
+
+  /** Attach arbitrary key-value metadata to the task (merged into data on task.end). */
+  metadata(obj: Record<string, unknown>): void {
+    this._metadata = { ...(this._metadata ?? {}), ...obj };
+  }
+
+  /**
+   * Run a nested sub-task. Appears as a child in the trace.
+   *
+   * @example
+   *   await parent.subtask("embed", { text }, async (s) => {
+   *     s.cost(0.0001);
+   *     return embeddings;
+   *   });
+   */
+  async subtask<T>(
+    name: string,
+    input: unknown,
+    fn: (task: Task) => Promise<T>,
+  ): Promise<T> {
+    const subId = uid();
+    const sub = new Task(this.agent, subId, name, this.id);
+    const startedAt = Date.now();
+
+    this.agent.push({
+      id: uid(),
+      task_id: subId,
+      parent_task_id: this.id,
+      kind: "task.start",
+      ts: new Date(startedAt).toISOString(),
+      name,
+      input,
+    });
+
+    try {
+      const output = await fn(sub);
+      const duration = Date.now() - startedAt;
+      this._totalCost += sub._totalCost;
+      this.agent.push({
+        id: uid(),
+        task_id: subId,
+        parent_task_id: this.id,
+        kind: "task.end",
+        ts: new Date().toISOString(),
+        name,
+        output,
+        status: "success",
+        duration_ms: duration,
+        cost_usd: sub._totalCost,
+        data: sub._metadata ?? undefined,
+      });
+      return output;
+    } catch (err) {
+      const duration = Date.now() - startedAt;
+      this._totalCost += sub._totalCost;
+      this.agent.push({
+        id: uid(),
+        task_id: subId,
+        parent_task_id: this.id,
+        kind: "task.end",
+        ts: new Date().toISOString(),
+        name,
+        output: String(err),
+        status: "failed",
+        duration_ms: duration,
+        cost_usd: sub._totalCost,
+        data: sub._metadata ?? undefined,
+      });
+      throw err;
+    }
   }
 }
 

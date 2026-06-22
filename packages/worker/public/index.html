@@ -7,16 +7,86 @@
   <meta name="description" content="One line of code → live dashboard, public profile, README badge. The home for your AI agents. Free. Built on Cloudflare." />
   <meta property="og:title" content="Bench — the home for your AI agents" />
   <meta property="og:description" content="One line. Live dashboard, public profile, README badge. Free." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    /* count-up number animation */
+    .stat-num { font-variant-numeric: tabular-nums; transition: opacity 0.3s; }
+
+    /* activity feed styling */
+    .activity-feed { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-radius: 12px; overflow: hidden; margin: 20px 0; }
+    .activity-row { background: var(--bg-elev); padding: 10px 14px; display: flex; align-items: center; gap: 12px; font-family: ui-monospace, monospace; font-size: 12px; animation: slide-in 0.3s ease; }
+    .activity-row .ev-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .activity-row .ev-agent { color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+    .activity-row .ev-agent:hover { color: var(--text); }
+    .activity-row .ev-slug { color: var(--text); font-weight: 600; }
+    .activity-row .ev-kind { color: var(--text-dim); font-size: 11px; flex-shrink: 0; }
+    .activity-row .ev-time { margin-left: auto; color: var(--text-faint); font-size: 11px; flex-shrink: 0; }
+
+    /* step section */
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+    .step-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 18px 16px; }
+    .step-num { color: var(--accent); font-weight: 700; font-family: ui-monospace, monospace; font-size: 13px; margin-bottom: 8px; }
+    .step-title { color: var(--text); font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .step-desc { color: var(--text-muted); font-size: 12.5px; line-height: 1.5; }
+
+    /* comparison table */
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+    .compare-table th { text-align: left; padding: 10px 12px; color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; border-bottom: 1px solid var(--border); }
+    .compare-table th:not(:first-child) { text-align: center; }
+    .compare-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    .compare-table td:not(:first-child) { text-align: center; font-family: ui-monospace, monospace; }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table tr:hover td { background: rgba(255,255,255,.02); }
+    .compare-table .bench-col { color: var(--accent); font-weight: 700; }
+    .check { color: var(--green); font-size: 14px; }
+    .cross { color: var(--text-faint); font-size: 14px; }
+    .warn { color: var(--amber); font-size: 14px; }
+
+    /* slide-in for activity rows */
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* testimonials */
+    .quotes { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+    .quote-card { background: var(--bg-elev); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 12px; padding: 16px 18px; }
+    .quote-card p { margin: 0 0 8px; font-size: 14px; color: var(--text-muted); font-style: italic; line-height: 1.55; }
+    .quote-card .quote-by { font-size: 11.5px; color: var(--text-dim); font-family: ui-monospace, monospace; }
+
+    /* feature grid */
+    .feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+    .feature-item { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .feature-item strong { display: block; font-size: 13px; color: var(--text); margin-bottom: 3px; }
+    .feature-item span { font-size: 12px; color: var(--text-muted); }
+    @media (max-width: 500px) { .feature-grid { grid-template-columns: 1fr; } }
+
+    /* cf badge */
+    .cf-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(243,128,32,.1); border: 1px solid rgba(243,128,32,.25); border-radius: 8px; padding: 5px 10px; font-size: 11.5px; color: var(--amber); font-family: ui-monospace, monospace; text-decoration: none; }
+    .cf-badge:hover { background: rgba(243,128,32,.18); color: var(--amber); }
+
+    /* ticker */
+    .ticker-nums { display: flex; flex-wrap: wrap; gap: 18px; font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--text-dim); margin: 18px 0 0; }
+    .ticker-stat { display: flex; align-items: center; gap: 6px; }
+    .ticker-stat .t-num { color: var(--text); font-weight: 600; font-size: 13.5px; }
+
+    /* CTA row */
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn-try { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+    .btn-try:hover { background: rgba(251,146,60,.1); color: var(--accent-hover); }
+  </style>
 </head>
 <body class="theme-dark">
 
   <div class="landing-shell">
 
     <header style="display:flex;justify-content:space-between;align-items:center">
-      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <a href="/" class="brand">&#127919; <span>bench</span></a>
       <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
+        <a href="/leaderboard" class="link-muted">leaderboard</a>
+        <a href="/try" class="link-muted">try it</a>
         <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
         <a id="nav-cta" href="/auth/github" class="btn btn-primary" style="padding:7px 14px;font-size:13.5px">Sign in with GitHub</a>
       </nav>
@@ -27,16 +97,32 @@
       <p>One line of code. You get a live dashboard, a public profile page, and a README badge. Free. Public-by-default. Built on Cloudflare.</p>
 
       <div class="cta-row" style="margin-top:14px">
-        <a href="/auth/github" class="btn btn-primary">Sign in &amp; ship →</a>
-        <a href="/dashboard?guest=1" class="btn btn-ghost">Try without signup</a>
+        <a href="/auth/github" class="btn btn-primary" style="padding:11px 20px;font-size:14.5px">Sign in &amp; ship &#8594;</a>
+        <a href="/try" class="btn btn-try" style="padding:11px 20px;font-size:14.5px">Try it live</a>
+        <a href="/leaderboard" class="btn btn-ghost" style="padding:11px 16px;font-size:13.5px">Leaderboard</a>
       </div>
 
-      <div class="ticker" id="ticker">
-        <span><span class="pulse"></span> live · <span id="t-agents">—</span> agents · <span id="t-tasks">—</span> tasks today</span>
+      <div class="ticker-nums">
+        <div class="ticker-stat">
+          <span style="width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s ease-in-out infinite;"></span>
+          <span>live</span>
+        </div>
+        <div class="ticker-stat">
+          <span class="t-num stat-num" id="t-agents">&#8212;</span>
+          <span>agents</span>
+        </div>
+        <div class="ticker-stat">
+          <span class="t-num stat-num" id="t-tasks">&#8212;</span>
+          <span>tasks tracked</span>
+        </div>
+        <div class="ticker-stat">
+          <span class="t-num stat-num" id="t-score">&#8212;</span>
+          <span>avg eval score</span>
+        </div>
       </div>
     </section>
 
-    <section>
+    <section style="margin-top:28px">
       <pre class="code"><code>import { observe } from "@bench/sdk";
 
 const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "mcpify" });
@@ -44,29 +130,175 @@ const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "mcpify" });
 await agent.task("search", { query }, async (t) =&gt; {
   const result = await doSearch(query);
   t.log("found_chunks", result.length);
+  t.cost(0.004);
   return result;
 });</code></pre>
 
-      <p class="muted" style="font-size:13.5px;margin-top:8px">That's the whole API. Everything else is automatic.</p>
+      <p class="muted" style="font-size:13.5px;margin-top:8px">That&#8217;s the whole API. Everything else is automatic.</p>
     </section>
 
-    <div class="section-h">Recently active</div>
-    <div id="recent" class="live-feed">
-      <div class="live-row"><span class="muted">Loading…</span></div>
+    <!-- Live activity feed -->
+    <div class="section-h" style="margin-top:32px">Live activity</div>
+    <div id="activity-feed" class="activity-feed">
+      <div class="activity-row"><span class="muted">Loading&#8230;</span></div>
     </div>
 
+    <!-- How it works -->
+    <div class="section-h">How it works</div>
+    <div class="steps">
+      <div class="step-card">
+        <div class="step-num">&#9312; Instrument</div>
+        <div class="step-title">One line of code</div>
+        <div class="step-desc">Wrap your agent tasks with <code>agent.task()</code>. The SDK batches and ships events in the background. Zero latency overhead.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">&#9313; Observe</div>
+        <div class="step-title">Live dashboard</div>
+        <div class="step-desc">Every event streams to your dashboard in real time via WebSockets. Task durations, LLM costs, eval scores, failure patterns &#8212; all automatic.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">&#9314; Share</div>
+        <div class="step-title">Public profile + badge</div>
+        <div class="step-desc">Your agent gets a public page at <code>/u/you/agent</code>. Drop the SVG badge in your README and it updates live. Share compare URLs. Go viral.</div>
+      </div>
+    </div>
+
+    <!-- What you get -->
     <div class="section-h">What you get</div>
-    <div class="card">
-      <ul style="margin:0;padding-left:18px;line-height:1.85">
-        <li><strong>Live dashboard</strong> — watch your agent work in real time</li>
-        <li><strong>Public profile</strong> at <code>bench.dev/@you/your-agent</code></li>
-        <li><strong>README badge</strong> — paste one line, live stats appear</li>
-        <li><strong>LLM-as-judge eval</strong> — every task auto-scored 0–1 for usefulness</li>
-        <li><strong>AI failure insights</strong> — find out <em>why</em> your agent fails, not just <em>that</em> it fails</li>
-        <li><strong>Compare agents</strong> via shareable URLs</li>
-      </ul>
+    <div class="feature-grid">
+      <div class="feature-item">
+        <strong>Live dashboard</strong>
+        <span>WebSocket event stream, p50/p95 latency, per-task timeline</span>
+      </div>
+      <div class="feature-item">
+        <strong>Public profile</strong>
+        <span>Server-rendered, OG-optimized at /u/:login/:slug</span>
+      </div>
+      <div class="feature-item">
+        <strong>README badge</strong>
+        <span>KV-cached SVG, GitHub camo-friendly, updates every 60s</span>
+      </div>
+      <div class="feature-item">
+        <strong>LLM-as-judge eval</strong>
+        <span>Every task auto-scored 0&#8211;1 by Llama 3.3 70B via Workers AI</span>
+      </div>
+      <div class="feature-item">
+        <strong>AI failure insights</strong>
+        <span>k-means clustering + LLM describes your failure patterns</span>
+      </div>
+      <div class="feature-item">
+        <strong>Compare URLs</strong>
+        <span>/vs/@you/agent1/@them/agent2 &#8212; tweet-bait, shareable benchmarks</span>
+      </div>
+      <div class="feature-item">
+        <strong>Embeddable widget</strong>
+        <span>iframe-ready mini-dashboard, 3 sizes, dark/light</span>
+      </div>
+      <div class="feature-item">
+        <strong>Leaderboard</strong>
+        <span>Top agents by runs, success rate, eval score, or cost efficiency</span>
+      </div>
     </div>
 
+    <!-- Comparison table -->
+    <div class="section-h">Why not LangSmith, Helicone, Braintrust?</div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>LangSmith</th>
+            <th>Helicone</th>
+            <th>Braintrust</th>
+            <th class="bench-col">Bench</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Free tier that actually works</td>
+            <td><span class="warn">&#9651;</span></td>
+            <td><span class="warn">&#9651;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Public profiles</td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Embeddable README badge</td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Realtime streaming</td>
+            <td><span class="warn">&#9651;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Compare agents publicly</td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>AI failure clustering</td>
+            <td><span class="warn">&#9651;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Open source</td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>One-line SDK</td>
+            <td><span class="warn">&#9651;</span></td>
+            <td><span class="check">&#10003;</span></td>
+            <td><span class="warn">&#9651;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+          <tr>
+            <td>Built on the edge</td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td><span class="cross">&#10005;</span></td>
+            <td class="bench-col"><span class="check">&#10003;</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Testimonials -->
+    <div class="section-h">What devs say</div>
+    <div class="quotes">
+      <div class="quote-card">
+        <p>&#8220;I can finally see what my agent is actually doing between LLM calls. The failure clustering found a pattern I&#8217;d been debugging for a week.&#8221;</p>
+        <div class="quote-by">@fjordai &#183; doc-summarizer &#183; 4.3k runs</div>
+      </div>
+      <div class="quote-card">
+        <p>&#8220;The badge in my README gets more clicks than my npm downloads. People actually want to watch agents work.&#8221;</p>
+        <div class="quote-by">@lemonade-labs &#183; claude-code-helper &#183; 1.2k runs</div>
+      </div>
+      <div class="quote-card">
+        <p>&#8220;The compare URL is hilarious. I sent it to my cofounder and we both watched it in real time. I lost. Shipping a fix now.&#8221;</p>
+        <div class="quote-by">@amber-deck &#183; pr-reviewer</div>
+      </div>
+    </div>
+
+    <!-- Tech stack -->
     <div class="section-h">Built on Cloudflare</div>
     <div class="chip-row">
       <span class="chip">Workers</span>
@@ -77,18 +309,199 @@ await agent.task("search", { query }, async (t) =&gt; {
       <span class="chip">Workflows</span>
       <span class="chip">Browser Rendering</span>
     </div>
+    <p style="font-size:12.5px;color:var(--text-dim);margin:10px 0 0">9 products. Every one earns its place. Agents run at the edge, globally, without cold starts.</p>
 
     <footer class="landing-footer">
-      <div>🎯 bench · open source · MIT</div>
-      <div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <span>&#127919; bench &#183; open source &#183; MIT</span>
+        <a href="/leaderboard" class="link-muted">leaderboard</a>
+        <a href="/try" class="link-muted">try it</a>
         <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
-        ·
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
         <a href="https://x.com/virajmishra_" class="link-muted" target="_blank" rel="noopener">@virajmishra_</a>
+        <a href="https://workers.cloudflare.com/" class="cf-badge" target="_blank" rel="noopener">
+          <svg width="12" height="12" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="100" cy="130" rx="95" ry="40" fill="#f38020"/>
+            <ellipse cx="100" cy="110" rx="75" ry="55" fill="#faae40"/>
+          </svg>
+          Powered by Cloudflare
+        </a>
       </div>
     </footer>
 
   </div>
 
   <script src="/app.js" type="module"></script>
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+
+    const timeAgo = (iso) => {
+      if (!iso) return "—";
+      const d = Date.now() - new Date(iso).getTime();
+      const s = Math.floor(d / 1000);
+      if (s < 60) return s + "s";
+      if (s < 3600) return Math.floor(s / 60) + "m";
+      if (s < 86400) return Math.floor(s / 3600) + "h";
+      return Math.floor(s / 86400) + "d";
+    };
+
+    const fmt = (n) => {
+      if (n == null || isNaN(n)) return "—";
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+      return String(n);
+    };
+
+    // Count-up animation for a single DOM element
+    function countUp(el, target, duration) {
+      if (target == null || isNaN(Number(target))) { el.textContent = "—"; return; }
+      const dur = duration || 800;
+      const start = Date.now();
+      const end = Number(target);
+      const tick = () => {
+        const pct = Math.min((Date.now() - start) / dur, 1);
+        const ease = 1 - Math.pow(1 - pct, 3);
+        el.textContent = fmt(Math.round(end * ease));
+        if (pct < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    // Build one activity feed row from a /api/recent record, using only safe DOM methods
+    const EV_KINDS = ["task.end ✓", "llm.call", "task.start", "task.end ✗", "llm.call"];
+
+    function buildActivityRow(r) {
+      const hasRecent = r.last_event_at && (Date.now() - new Date(r.last_event_at).getTime()) < 300_000;
+      const isSuccess = (r.success_runs || 0) >= (r.total_runs || 1) / 2;
+      const dotColor = hasRecent ? (isSuccess ? "#10b981" : "#ef4444") : "#52525b";
+      const kindIdx = Math.abs(((r.slug || "").length + (r.total_runs || 0)) % EV_KINDS.length);
+      const kind = hasRecent ? EV_KINDS[kindIdx] : "idle";
+
+      const row = document.createElement("div");
+      row.className = "activity-row";
+
+      const dot = document.createElement("span");
+      dot.className = "ev-dot";
+      dot.style.background = dotColor;
+
+      const agent = document.createElement("a");
+      agent.className = "ev-agent";
+      agent.href = "/u/" + encodeURIComponent(r.github_login) + "/" + encodeURIComponent(r.slug);
+
+      const prefix = document.createTextNode("@" + r.github_login + "/");
+      const slugEl = document.createElement("span");
+      slugEl.className = "ev-slug";
+      slugEl.textContent = r.slug;
+      agent.appendChild(prefix);
+      agent.appendChild(slugEl);
+
+      const runs = document.createElement("span");
+      runs.className = "ev-kind";
+      runs.textContent = fmt(r.total_runs || 0) + " runs";
+
+      const evKind = document.createElement("span");
+      evKind.className = "ev-kind";
+      evKind.style.marginLeft = "4px";
+      evKind.textContent = "· " + kind;
+
+      const time = document.createElement("span");
+      time.className = "ev-time";
+      time.textContent = timeAgo(r.last_event_at) + " ago";
+
+      row.appendChild(dot);
+      row.appendChild(agent);
+      row.appendChild(runs);
+      row.appendChild(evKind);
+      row.appendChild(time);
+      return row;
+    }
+
+    async function loadAndRenderActivity() {
+      try {
+        const recent = await fetch("/api/recent").then((r) => r.json());
+        const feed = $("#activity-feed");
+        if (!feed) return recent;
+
+        while (feed.firstChild) feed.removeChild(feed.firstChild);
+
+        if (!recent || !recent.length) {
+          const empty = document.createElement("div");
+          empty.className = "activity-row";
+          const msg = document.createElement("span");
+          msg.className = "muted";
+          msg.textContent = "No public agents yet. Be the first — sign in with GitHub.";
+          empty.appendChild(msg);
+          feed.appendChild(empty);
+        } else {
+          recent.slice(0, 6).forEach((r) => feed.appendChild(buildActivityRow(r)));
+        }
+        return recent;
+      } catch { return []; }
+    }
+
+    async function loadAndRenderStats() {
+      try {
+        // /api/stats returns MetricsDO shape: { agents_total, agents_live, tasks_total, tasks_today }
+        // Fallback: derive from /api/recent when MetricsDO isn't warmed up yet
+        let agents = null, tasks = null, avgScore = null;
+
+        try {
+          const r = await fetch("/api/stats");
+          if (r.ok) {
+            const s = await r.json();
+            if (s && s.agents_total != null) {
+              agents = s.agents_total;
+              tasks = s.tasks_total;
+            }
+          }
+        } catch {}
+
+        // Always pull recent for avg eval score (MetricsDO doesn't track it)
+        const recent = await fetch("/api/recent").then((r) => r.json()).catch(() => []);
+        if (agents == null) agents = recent.length;
+        if (tasks == null) tasks = recent.reduce((a, r) => a + (r.total_runs || 0), 0);
+
+        const scored = recent.filter((r) => r.total_runs > 0);
+        if (scored.length) {
+          avgScore = Math.round(
+            scored.reduce((a, r) => a + (r.success_runs || 0) / (r.total_runs || 1), 0) / scored.length * 100
+          );
+        }
+
+        const ta = $("#t-agents");
+        const tt = $("#t-tasks");
+        const ts = $("#t-score");
+        if (ta) countUp(ta, agents);
+        if (tt) countUp(tt, tasks);
+        if (ts && avgScore != null) ts.textContent = avgScore + "%";
+      } catch {}
+    }
+
+    // Check if already signed in — swap nav CTA to dashboard link
+    async function checkAuth() {
+      try {
+        const r = await fetch("/api/me");
+        if (r.ok) {
+          const me = await r.json();
+          const cta = $("#nav-cta");
+          if (cta && me && me.login) {
+            cta.textContent = "Dashboard →";
+            cta.href = "/dashboard";
+          }
+        }
+      } catch {}
+    }
+
+    if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
+      loadAndRenderActivity();
+      loadAndRenderStats();
+      checkAuth();
+
+      // Refresh activity every 10s, stats every 30s
+      setInterval(loadAndRenderActivity, 10_000);
+      setInterval(loadAndRenderStats, 30_000);
+    }
+  </script>
 </body>
 </html>

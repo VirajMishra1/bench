@@ -13,6 +13,21 @@ const fmt = (n) => {
   if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
   return String(n);
 };
+const fmtCost = (n) => {
+  if (n == null || isNaN(n)) return "—";
+  if (n >= 1) return "$" + n.toFixed(2);
+  return "$" + n.toFixed(4);
+};
+const fmtPct = (n) => {
+  if (n == null || isNaN(n)) return "—";
+  return (n * 100).toFixed(1) + "%";
+};
+const fmtMs = (n) => {
+  if (n == null || isNaN(n) || n === 0) return "—";
+  if (n >= 60000) return (n / 60000).toFixed(1) + "m";
+  if (n >= 1000) return (n / 1000).toFixed(1) + "s";
+  return n + "ms";
+};
 const timeAgo = (iso) => {
   if (!iso) return "—";
   const d = Date.now() - new Date(iso).getTime();
@@ -25,6 +40,23 @@ const timeAgo = (iso) => {
 
 const ON_LANDING = window.location.pathname === "/" || window.location.pathname === "/index.html";
 const ON_DASHBOARD = window.location.pathname.startsWith("/dashboard");
+
+// ── SVG chevron (static, no user data) ────────────────────────────────
+function makeChevronSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", "10");
+  svg.setAttribute("height", "10");
+  svg.setAttribute("viewBox", "0 0 10 10");
+  svg.setAttribute("fill", "none");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M2 3.5L5 6.5L8 3.5");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.5");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(path);
+  return svg;
+}
 
 // ── Landing: live ticker + recent feed ────────────────────────────────
 async function loadTicker() {
@@ -106,6 +138,19 @@ function renderUser(me) {
     holder.appendChild(img);
   }
   holder.appendChild(el("span", "", "@" + me.login));
+
+  const sep = el("span", "dim", "·");
+  sep.style.cssText = "margin-left:auto;margin-right:4px";
+  const out = el("a", "dim", "out");
+  out.href = "#";
+  out.style.fontSize = "11px";
+  out.addEventListener("click", async (e) => {
+    e.preventDefault();
+    await fetch("/auth/signout", { method: "POST" });
+    window.location.href = "/";
+  });
+  holder.appendChild(sep);
+  holder.appendChild(out);
 }
 
 async function loadAgents() {
@@ -114,6 +159,46 @@ async function loadAgents() {
   } catch { return []; }
 }
 
+// ── Aggregate stats ────────────────────────────────────────────────────
+function renderAggStats(agents) {
+  const totalRuns = agents.reduce((s, a) => s + (a.total_runs || 0), 0);
+  const totalSuccess = agents.reduce((s, a) => s + (a.success_runs || 0), 0);
+  const totalCost = agents.reduce((s, a) => s + (a.total_cost_usd || 0), 0);
+  const successRate = totalRuns > 0 ? totalSuccess / totalRuns : null;
+  const scoresWithData = agents.filter(a => a.avg_eval_score > 0);
+  const avgEval = scoresWithData.length
+    ? scoresWithData.reduce((s, a) => s + a.avg_eval_score, 0) / scoresWithData.length
+    : null;
+
+  setText("#agg-agents", fmt(agents.length));
+  setText("#agg-runs", fmt(totalRuns));
+  setText("#agg-rate", successRate != null ? fmtPct(successRate) : "—");
+  setText("#agg-cost", totalCost > 0 ? fmtCost(totalCost) : "$0.00");
+  setText("#agg-eval", avgEval != null ? (avgEval * 100).toFixed(0) + "%" : "—");
+}
+
+function setText(sel, val) {
+  const n = $(sel);
+  if (n) n.textContent = val;
+}
+
+// ── Score color helper ─────────────────────────────────────────────────
+function scoreClass(rate) {
+  if (rate == null || isNaN(rate)) return "";
+  if (rate >= 0.85) return "green";
+  if (rate >= 0.65) return "amber";
+  return "red";
+}
+
+// ── Status dot class ───────────────────────────────────────────────────
+function statusDotClass(lastEventAt) {
+  if (!lastEventAt) return "never";
+  const age = Date.now() - new Date(lastEventAt).getTime();
+  if (age < 5 * 60 * 1000) return "live";
+  return "idle";
+}
+
+// ── Agent cards ────────────────────────────────────────────────────────
 function renderAgents(agents, me) {
   const list = $("#agent-list");
   if (!list) return;
@@ -128,28 +213,292 @@ function renderAgents(agents, me) {
   }
 
   agents.forEach((a) => {
-    const row = el("div", "dash-agent-row");
-    row.onclick = () => { window.location.href = "/u/" + me.login + "/" + a.slug; };
-
-    const dot = el("span", "row-dot");
-    dot.style.cssText = "width:8px;height:8px;border-radius:50%;background:" +
-      (a.last_event_at && Date.now() - new Date(a.last_event_at).getTime() < 60000 ? "#10b981" : "#52525b");
-
-    const slug = el("span", "ar-slug", a.slug);
-    const dn = el("span", "muted", " · " + (a.display_name || a.slug));
-    dn.style.fontSize = "11.5px";
-
-    const meta = el("span", "ar-meta",
-      a.total_runs + " runs · " + (a.last_event_at ? timeAgo(a.last_event_at) + " ago" : "no events"));
-
-    row.appendChild(dot);
-    row.appendChild(slug);
-    row.appendChild(dn);
-    row.appendChild(meta);
-    list.appendChild(row);
+    list.appendChild(buildAgentCard(a, me));
   });
 }
 
+function buildAgentCard(a, me) {
+  const card = el("div", "agent-card");
+  card.dataset.slug = a.slug;
+
+  // ── Top row ──────────────────────────────────────────────────────
+  const top = el("div", "agent-card-top");
+
+  // status dot
+  top.appendChild(el("span", "agent-status-dot " + statusDotClass(a.last_event_at)));
+
+  // info block
+  const info = el("div", "agent-card-info");
+
+  const nameLine = el("div", "agent-card-name");
+  nameLine.appendChild(el("span", "", a.display_name || a.slug));
+  nameLine.appendChild(el("span", "agent-card-slug", a.slug));
+  nameLine.appendChild(el("span",
+    "agent-public-badge " + (a.is_public ? "public" : "private"),
+    a.is_public ? "public" : "private"));
+  info.appendChild(nameLine);
+
+  const meta = el("div", "agent-card-meta");
+
+  // runs
+  const mRuns = el("div", "agent-metric");
+  mRuns.appendChild(el("span", "agent-metric-val", fmt(a.total_runs)));
+  mRuns.appendChild(el("span", "agent-metric-lbl", "runs"));
+  meta.appendChild(mRuns);
+
+  // success rate
+  if (a.total_runs > 0) {
+    const rate = a.success_runs / a.total_runs;
+    const mRate = el("div", "agent-metric");
+    mRate.appendChild(el("span", "agent-metric-val " + scoreClass(rate), fmtPct(rate)));
+    mRate.appendChild(el("span", "agent-metric-lbl", "success"));
+    meta.appendChild(mRate);
+  }
+
+  // cost
+  if (a.total_cost_usd > 0) {
+    const mCost = el("div", "agent-metric");
+    mCost.appendChild(el("span", "agent-metric-val", fmtCost(a.total_cost_usd)));
+    mCost.appendChild(el("span", "agent-metric-lbl", "cost"));
+    meta.appendChild(mCost);
+  }
+
+  // eval score
+  if (a.avg_eval_score > 0) {
+    const mEval = el("div", "agent-metric");
+    mEval.appendChild(el("span", "agent-metric-val " + scoreClass(a.avg_eval_score),
+      (a.avg_eval_score * 100).toFixed(0) + "%"));
+    mEval.appendChild(el("span", "agent-metric-lbl", "eval"));
+    meta.appendChild(mEval);
+  }
+
+  // last seen
+  meta.appendChild(el("span", "agent-last-seen",
+    a.last_event_at ? timeAgo(a.last_event_at) + " ago" : "no events"));
+
+  info.appendChild(meta);
+  top.appendChild(info);
+
+  // ── Action buttons ──────────────────────────────────────────────
+  const actions = el("div", "agent-card-actions");
+
+  const viewLink = document.createElement("a");
+  viewLink.className = "btn btn-ghost btn-xs";
+  viewLink.href = "/u/" + me.login + "/" + a.slug;
+  viewLink.textContent = "Profile →";
+  actions.appendChild(viewLink);
+
+  const toggle = el("button", "settings-toggle", "Settings ");
+  toggle.appendChild(makeChevronSvg());
+  toggle.addEventListener("click", () => toggleSettingsPanel(card, toggle));
+  actions.appendChild(toggle);
+
+  top.appendChild(actions);
+  card.appendChild(top);
+
+  // ── Settings panel (hidden by default) ─────────────────────────
+  card.appendChild(buildSettingsPanel(a, me, card));
+
+  return card;
+}
+
+// ── Settings panel builder ─────────────────────────────────────────────
+function buildSettingsPanel(a, me, card) {
+  const panel = el("div", "agent-settings-panel");
+  panel.dataset.panelFor = a.slug;
+
+  const form = el("div", "settings-form");
+
+  // display_name
+  const gName = el("div", "form-group");
+  gName.appendChild(el("label", "form-label", "Display name"));
+  const inputName = document.createElement("input");
+  inputName.className = "form-input";
+  inputName.type = "text";
+  inputName.value = a.display_name || "";
+  inputName.maxLength = 100;
+  inputName.dataset.field = "display_name";
+  gName.appendChild(inputName);
+  form.appendChild(gName);
+
+  // description
+  const gDesc = el("div", "form-group");
+  gDesc.appendChild(el("label", "form-label", "Description"));
+  const inputDesc = document.createElement("textarea");
+  inputDesc.className = "form-textarea";
+  inputDesc.value = a.description || "";
+  inputDesc.maxLength = 500;
+  inputDesc.dataset.field = "description";
+  gDesc.appendChild(inputDesc);
+  form.appendChild(gDesc);
+
+  // is_public toggle — full width
+  const gPub = el("div", "form-group full-width");
+  const toggleRow = el("div", "toggle-row");
+  const toggleWrap = el("label", "toggle-switch");
+  const toggleInput = document.createElement("input");
+  toggleInput.type = "checkbox";
+  toggleInput.checked = !!a.is_public;
+  toggleInput.dataset.field = "is_public";
+  const toggleTrack = el("span", "toggle-track");
+  toggleWrap.appendChild(toggleInput);
+  toggleWrap.appendChild(toggleTrack);
+  toggleRow.appendChild(toggleWrap);
+  toggleRow.appendChild(el("span", "toggle-label", "Public profile (visible on leaderboard + shareable URL)"));
+  gPub.appendChild(toggleRow);
+  form.appendChild(gPub);
+
+  panel.appendChild(form);
+
+  // Tasks mini-panel
+  panel.appendChild(buildTasksPanel(a));
+
+  // Footer
+  const footer = el("div", "settings-footer");
+  const saveBtn = el("button", "btn btn-primary btn-xs", "Save changes");
+  const deleteBtn = el("button", "btn btn-danger btn-xs", "Delete agent");
+  const saveStatus = el("span", "settings-save-status", "Saved");
+
+  saveBtn.addEventListener("click", () => saveAgentSettings(a.slug, panel, saveStatus, card));
+  deleteBtn.addEventListener("click", () => deleteAgent(a.slug, card));
+
+  footer.appendChild(saveBtn);
+  footer.appendChild(deleteBtn);
+  footer.appendChild(saveStatus);
+  panel.appendChild(footer);
+
+  return panel;
+}
+
+// ── Tasks mini-panel ───────────────────────────────────────────────────
+function buildTasksPanel(a) {
+  const wrap = el("div", "tasks-panel");
+  wrap.appendChild(el("div", "tasks-panel-header", "Recent tasks"));
+
+  const listEl = el("div", "task-list");
+  listEl.dataset.taskListFor = a.slug;
+  listEl.appendChild(el("span", "tasks-empty", "—"));
+
+  const loadBtn = el("button", "load-tasks-btn", "Load tasks");
+  loadBtn.addEventListener("click", async () => {
+    loadBtn.textContent = "Loading…";
+    loadBtn.disabled = true;
+    try {
+      const tasks = await fetch("/api/agents/" + a.slug + "/tasks").then(r => r.ok ? r.json() : []);
+      renderTaskList(listEl, tasks);
+    } catch {
+      while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+      listEl.appendChild(el("span", "tasks-empty", "Failed to load."));
+    }
+    loadBtn.remove();
+  });
+
+  wrap.appendChild(listEl);
+  wrap.appendChild(loadBtn);
+  return wrap;
+}
+
+function renderTaskList(listEl, tasks) {
+  while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+  if (!tasks.length) {
+    listEl.appendChild(el("span", "tasks-empty", "No tasks recorded yet."));
+    return;
+  }
+  tasks.slice(0, 15).forEach((t) => {
+    const row = el("div", "task-row");
+    row.appendChild(el("span", "task-status-dot " + (t.status || "running")));
+    row.appendChild(el("span", "task-name", t.name));
+
+    if (t.eval_score != null) {
+      const sc = t.eval_score;
+      const scClass = sc >= 0.85 ? "high" : sc >= 0.65 ? "mid" : "low";
+      row.appendChild(el("span", "task-score " + scClass, (sc * 100).toFixed(0) + "%"));
+    } else {
+      row.appendChild(el("span", "task-score none", "—"));
+    }
+
+    if (t.cost_usd > 0) {
+      row.appendChild(el("span", "task-cost", fmtCost(t.cost_usd)));
+    }
+    if (t.duration_ms) {
+      row.appendChild(el("span", "task-dur", fmtMs(t.duration_ms)));
+    }
+
+    listEl.appendChild(row);
+  });
+}
+
+// ── Toggle settings panel ──────────────────────────────────────────────
+function toggleSettingsPanel(card, toggleBtn) {
+  const panel = $(".agent-settings-panel", card);
+  const isOpen = panel.classList.contains("open");
+  panel.classList.toggle("open", !isOpen);
+  toggleBtn.classList.toggle("open", !isOpen);
+}
+
+// ── Save agent settings ────────────────────────────────────────────────
+async function saveAgentSettings(slug, panel, statusEl, card) {
+  const displayName = ($('[data-field="display_name"]', panel) || {}).value;
+  const description = (($('[data-field="description"]', panel) || {}).value || "").trim() || null;
+  const isPublicEl = $('[data-field="is_public"]', panel);
+  const isPublic = isPublicEl ? isPublicEl.checked : true;
+
+  const body = { is_public: isPublic, description };
+  if (displayName != null) body.display_name = displayName.trim();
+
+  try {
+    const res = await fetch("/api/agents/" + slug, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert("Save failed: " + (err.error || res.status));
+      return;
+    }
+    const { agent: updated } = await res.json();
+
+    // Reflect updates in the card header
+    const pubBadge = card.querySelector(".agent-public-badge");
+    if (pubBadge) {
+      pubBadge.textContent = updated.is_public ? "public" : "private";
+      pubBadge.className = "agent-public-badge " + (updated.is_public ? "public" : "private");
+    }
+    const nameEl = card.querySelector(".agent-card-name > span:first-child");
+    if (nameEl && updated.display_name) nameEl.textContent = updated.display_name;
+
+    statusEl.classList.add("visible");
+    setTimeout(() => statusEl.classList.remove("visible"), 2200);
+  } catch {
+    alert("Network error — try again.");
+  }
+}
+
+// ── Delete agent ───────────────────────────────────────────────────────
+async function deleteAgent(slug, card) {
+  const confirmed = window.confirm(
+    "Delete agent \"" + slug + "\"?\n\nThis will permanently remove all tasks and events. This cannot be undone."
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch("/api/agents/" + slug, { method: "DELETE" });
+    if (!res.ok && res.status !== 204) {
+      const err = await res.json().catch(() => ({}));
+      alert("Delete failed: " + (err.error || res.status));
+      return;
+    }
+    card.style.transition = "opacity 200ms, transform 200ms";
+    card.style.opacity = "0";
+    card.style.transform = "translateX(-8px)";
+    setTimeout(() => { card.remove(); }, 220);
+  } catch {
+    alert("Network error — try again.");
+  }
+}
+
+// ── Welcome token banner (on signup redirect) ──────────────────────────
 function showTokenBannerIfNew() {
   const url = new URL(window.location.href);
   if (url.searchParams.get("welcome") !== "1") return;
@@ -159,7 +508,7 @@ function showTokenBannerIfNew() {
   if (!holder) return;
 
   const banner = el("div", "token-banner");
-  banner.appendChild(el("div", "", "Your Bench API key — save it now, it won't be shown again:"));
+  banner.appendChild(el("div", "", "Your Bench API key — save it now, it won’t be shown again:"));
   const codeWrap = el("div", "");
   codeWrap.style.marginTop = "10px";
   const code = document.createElement("code");
@@ -173,14 +522,97 @@ function showTokenBannerIfNew() {
   window.history.replaceState({}, "", url.pathname + (url.search || ""));
 }
 
+// ── API Key management ─────────────────────────────────────────────────
+async function loadMaskedKey() {
+  try {
+    const res = await fetch("/api/me/key");
+    if (!res.ok) return;
+    const { masked } = await res.json();
+    const keyEl = $("#key-masked");
+    if (keyEl) keyEl.textContent = masked;
+  } catch {}
+}
+
+// Step 1: reveal confirm input
+window.handleRotateKey = function () {
+  const btn = $("#btn-rotate-key");
+  const confirm = $("#rotate-confirm");
+  if (!confirm) return;
+  confirm.style.display = "block";
+  if (btn) btn.style.display = "none";
+  const input = $("#rotate-confirm-input");
+  if (input) { input.value = ""; input.focus(); }
+};
+
+// Step 2: perform rotation
+window.handleRotateConfirm = async function () {
+  const input = $("#rotate-confirm-input");
+  if (!input || input.value.trim() !== "rotate") {
+    if (input) input.focus();
+    return;
+  }
+  try {
+    const res = await fetch("/api/me/key/rotate", { method: "POST" });
+    if (!res.ok) { alert("Rotation failed."); return; }
+    const { token } = await res.json();
+
+    cancelRotate();
+    showRotateBanner(token);
+
+    const suffix = token.slice(-4);
+    const keyEl = $("#key-masked");
+    if (keyEl) keyEl.textContent = "bk_•••••••••••" + suffix;
+  } catch {
+    alert("Network error — try again.");
+  }
+};
+
+window.cancelRotate = function () {
+  const confirm = $("#rotate-confirm");
+  const btn = $("#btn-rotate-key");
+  if (confirm) confirm.style.display = "none";
+  if (btn) btn.style.display = "";
+};
+
+function showRotateBanner(token) {
+  const holder = $("#rotate-banner-holder");
+  if (!holder) return;
+  while (holder.firstChild) holder.removeChild(holder.firstChild);
+
+  const banner = el("div", "rotate-banner");
+  const icon = el("span", "rotate-banner-icon", "🔑");
+  const body = el("div", "rotate-banner-body");
+  body.appendChild(el("div", "rotate-banner-title",
+    "New API key — copy it now, it won’t be shown again."));
+  const code = document.createElement("code");
+  code.textContent = token;
+  body.appendChild(code);
+  const closeBtn = el("button", "rotate-banner-close", "×");
+  closeBtn.addEventListener("click", () => banner.remove());
+
+  banner.appendChild(icon);
+  banner.appendChild(body);
+  banner.appendChild(closeBtn);
+  holder.appendChild(banner);
+}
+
+// ── Dashboard init ─────────────────────────────────────────────────────
 if (ON_DASHBOARD) {
   (async () => {
     showTokenBannerIfNew();
     const me = await loadMe();
     if (!me) return;
     renderUser(me);
-    $("#welcome-title").textContent = "Welcome, " + me.login + ".";
+    setText("#welcome-title", "Welcome, " + me.login + ".");
     const agents = await loadAgents();
+    renderAggStats(agents);
     renderAgents(agents, me);
+    await loadMaskedKey();
+
+    // Personalize install snippet with first agent slug
+    const snippet = $("#install-snippet code");
+    if (snippet && agents.length) {
+      snippet.textContent = snippet.textContent.replace("my-agent", agents[0].slug);
+    }
   })();
 }

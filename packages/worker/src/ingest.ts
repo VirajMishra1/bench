@@ -1,8 +1,9 @@
 import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import type { Env, IngestBody, IngestEvent, DOIngestMessage } from "./types";
+import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub } from "./types";
 import { getUserByToken, getOrCreateAgent } from "./auth";
 import { nowIso } from "./lib";
+import { recordMetrics } from "./sse_route";
 
 /**
  * POST /ingest — receives batched events from the SDK.
@@ -28,14 +29,14 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     return c.json({ error: "max 500 events per batch" }, 413);
   }
 
-  const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug);
+  const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name);
 
   // ── 1. Write events + tasks to D1 ────────────────────────────────
   await persistEvents(c.env, agent.id, body.events);
 
   // ── 2. Forward to AgentDO for ring buffer + WS broadcast ─────────
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId);
+  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
   const msg: DOIngestMessage = { type: "ingest", events: body.events };
   await stub.rpc(msg);
 
@@ -57,7 +58,10 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     .bind(nowIso(), totalDelta, successDelta, costDelta, agent.id)
     .run();
 
-  // ── 4. Schedule LLM-as-judge eval for each completed task ────────
+  // ── 4. Report to MetricsDO (global live ticker) ──────────────────
+  void recordMetrics(c.env, { tasks: totalDelta, agentId: agent.id });
+
+  // ── 5. Schedule LLM-as-judge eval for each completed task ────────
   const completedTasks = body.events
     .filter((e) => e.kind === "task.end" && e.task_id)
     .map((e) => e.task_id!);

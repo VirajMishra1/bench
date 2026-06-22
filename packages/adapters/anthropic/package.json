@@ -1,0 +1,29 @@
+{
+  "name": "@bench/anthropic",
+  "version": "0.1.0",
+  "description": "Auto-instrument the Anthropic SDK with @bench/sdk. One line: wrapAnthropic(client, bench).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "@bench/sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "keywords": ["anthropic", "claude", "ai", "agents", "observability", "bench"],
+  "license": "MIT"
+}

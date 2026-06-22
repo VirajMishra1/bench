@@ -1,0 +1,29 @@
+{
+  "name": "@bench/vercel-ai",
+  "version": "0.1.0",
+  "description": "Auto-instrument the Vercel AI SDK with @bench/sdk.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "peerDependencies": {
+    "ai": "^4.0.0",
+    "@bench/sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "keywords": ["vercel", "ai-sdk", "ai", "agents", "observability", "bench"],
+  "license": "MIT"
+}
