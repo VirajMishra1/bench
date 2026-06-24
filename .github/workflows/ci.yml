@@ -40,6 +40,10 @@ jobs:
         run: npx tsc --noEmit
         working-directory: packages/adapters/openai
 
+      - name: Type-check @bench/mastra
+        run: npx tsc --noEmit
+        working-directory: packages/adapters/mastra
+
   build:
     name: Build SDK + adapters
     runs-on: ubuntu-latest
@@ -68,3 +72,7 @@ jobs:
       - name: Build @bench/openai
         run: npm run build
         working-directory: packages/adapters/openai
+
+      - name: Build @bench/mastra
+        run: npm run build
+        working-directory: packages/adapters/mastra

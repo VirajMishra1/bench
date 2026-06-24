@@ -365,14 +365,27 @@ bench/
 - [x] AI failure insights (/api/agents/:login/:slug/insights)
 - [x] GitHub OAuth + API tokens
 - [x] GitHub Action (post Bench results as PR comments)
-- [x] Framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai)
+- [x] Framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai, @bench/mastra)
 - [x] Python SDK (bench-sdk on PyPI)
 - [x] LangChain adapter (bench-langchain, auto-instruments chains/agents/tools)
 - [x] User profile pages (/@:login — all public agents for a user)
 - [x] Leaderboard agent search/filter
 - [x] Profile activity sparkline (14-day inline SVG)
-- [ ] Stripe integration (org plans)
 - [x] Slack / Discord notifications (webhook — `PATCH /api/me/settings`)
+- [x] Milestone detection + shareable share card (`/milestone/:login/:slug/:n`)
+- [x] Weekly recap page (`/recap/:login`) — no email infra required
+- [x] OTLP export (`/api/agents/:login/:slug/otel`) — drop into Datadog / Honeycomb
+- [x] Per-agent privacy controls (`hide_inputs`, `hide_outputs`, `private_by_default`)
+- [x] Hourly cluster recompute via Cron Trigger
+- [x] JSON leaderboard API + category routes (`/leaderboard/coding`, etc.)
+- [x] Compare JSON API (`/api/compare/:loginA/:slugA/:loginB/:slugB`)
+- [x] Test webhook button (dashboard sends sample payload)
+- [x] SEO: `sitemap.xml` + `robots.txt` (dynamic, auto-includes public agents)
+- [x] Dashboard privacy settings (`private_by_default` toggle)
+- [x] User profile fields (`bio`, `x_handle`) on `/@login` page
+- [x] Agent privacy controls in dashboard (hide inputs/outputs toggles, category selector)
+- [x] Cost forecast card in dashboard (monthly projection)
+- [ ] Stripe integration (org plans)
 
 ---
 

@@ -72,5 +72,9 @@
     "EVENT_RING_SIZE": "1000",
     "BADGE_CACHE_TTL": "60",
     "GITHUB_OAUTH_CLIENT_ID": "FILL_AFTER_OAUTH_APP_CREATED"
+  },
+
+  "triggers": {
+    "crons": ["0 * * * *"]
   }
 }

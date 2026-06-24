@@ -176,7 +176,10 @@ function renderProfile(params: {
   const badgeMarkdown = `![${agent.slug}](${badgeUrl})`;
   const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
 
-  // Task data island — strip to only what the modal needs, cap input/output size
+  // Task data island — strip to only what the modal needs, cap input/output size.
+  // Per-agent privacy: hide_inputs / hide_outputs scrub fields on public view.
+  const hideIn = !!agent.hide_inputs;
+  const hideOut = !!agent.hide_outputs;
   const taskDataJson = JSON.stringify(recent.slice(0, 20).map((t) => ({
     id: t.id,
     name: t.name,
@@ -187,12 +190,12 @@ function renderProfile(params: {
     ended_at: t.ended_at,
     duration_ms: t.duration_ms,
     cost_usd: t.cost_usd,
-    input: t.input
+    input: hideIn ? null : (t.input
       ? (typeof t.input === "string" ? t.input.slice(0, 1200) : JSON.stringify(t.input).slice(0, 1200))
-      : null,
-    output: t.output
+      : null),
+    output: hideOut ? null : (t.output
       ? (typeof t.output === "string" ? t.output.slice(0, 1200) : JSON.stringify(t.output).slice(0, 1200))
-      : null,
+      : null),
   })));
 
   return `<!DOCTYPE html>

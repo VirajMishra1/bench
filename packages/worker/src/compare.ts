@@ -260,3 +260,58 @@ function escape(s: string): string {
 function encode(s: string): string {
   return encodeURIComponent(s);
 }
+
+export async function compareApi(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const loginA = c.req.param("loginA") ?? "";
+  const slugA = c.req.param("slugA") ?? "";
+  const loginB = c.req.param("loginB") ?? "";
+  const slugB = c.req.param("slugB") ?? "";
+
+  const [pairA, pairB] = await Promise.all([
+    loadAgent(c.env, loginA, slugA),
+    loadAgent(c.env, loginB, slugB),
+  ]);
+
+  if (!pairA) return c.json({ error: `agent @${loginA}/${slugA} not found` }, 404);
+  if (!pairB) return c.json({ error: `agent @${loginB}/${slugB} not found` }, 404);
+
+  const metrics = buildMetrics(pairA.agent, pairB.agent);
+  const verdict = buildVerdict(pairA.agent, pairB.agent);
+
+  return c.json(
+    {
+      a: {
+        login: pairA.user.github_login,
+        slug: pairA.agent.slug,
+        display_name: pairA.agent.display_name,
+        total_runs: pairA.agent.total_runs,
+        success_runs: pairA.agent.success_runs,
+        avg_eval_score: pairA.agent.avg_eval_score,
+        p50_latency_ms: pairA.agent.p50_latency_ms,
+        p95_latency_ms: pairA.agent.p95_latency_ms,
+        total_cost_usd: pairA.agent.total_cost_usd,
+      },
+      b: {
+        login: pairB.user.github_login,
+        slug: pairB.agent.slug,
+        display_name: pairB.agent.display_name,
+        total_runs: pairB.agent.total_runs,
+        success_runs: pairB.agent.success_runs,
+        avg_eval_score: pairB.agent.avg_eval_score,
+        p50_latency_ms: pairB.agent.p50_latency_ms,
+        p95_latency_ms: pairB.agent.p95_latency_ms,
+        total_cost_usd: pairB.agent.total_cost_usd,
+      },
+      metrics: metrics.map((m) => ({
+        label: m.label,
+        value_a: m.vA,
+        value_b: m.vB,
+        winner: m.winner,
+      })),
+      verdict,
+      url: `https://bench.virajmishratakehome.workers.dev/vs/${loginA}/${slugA}/${loginB}/${slugB}`,
+    },
+    200,
+    { "Cache-Control": "public, max-age=60" },
+  );
+}

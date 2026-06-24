@@ -1,0 +1,29 @@
+{
+  "name": "@bench/mastra",
+  "version": "0.1.0",
+  "description": "Auto-instrument Mastra agents with @bench/sdk. One line: wrapAgent(agent, bench).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "peerDependencies": {
+    "@mastra/core": ">=0.1.0",
+    "@bench/sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "keywords": ["mastra", "ai", "agents", "observability", "bench"],
+  "license": "MIT"
+}

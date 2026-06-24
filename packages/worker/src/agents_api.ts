@@ -82,6 +82,22 @@ export async function patchAgentHandler(c: Context<Ctx>) {
     bindings.push(pub);
   }
 
+  if ("hide_inputs" in body) {
+    setClauses.push("hide_inputs = ?");
+    bindings.push(body.hide_inputs ? 1 : 0);
+  }
+
+  if ("hide_outputs" in body) {
+    setClauses.push("hide_outputs = ?");
+    bindings.push(body.hide_outputs ? 1 : 0);
+  }
+
+  if ("category" in body) {
+    const cat = body.category == null ? null : String(body.category).trim().toLowerCase().slice(0, 32) || null;
+    setClauses.push("category = ?");
+    bindings.push(cat);
+  }
+
   if (!setClauses.length) return c.json({ error: "nothing to update" }, 400);
 
   bindings.push(user.id, slug);
@@ -154,10 +170,15 @@ export async function rotateKeyHandler(c: Context<Ctx>) {
 export async function getSettingsHandler(c: Context<Ctx>) {
   const user = getUser(c);
   const row = await c.env.DB
-    .prepare("SELECT notify_webhook_url FROM users WHERE id = ?")
+    .prepare("SELECT notify_webhook_url, private_by_default, bio, x_handle FROM users WHERE id = ?")
     .bind(user.id)
-    .first<{ notify_webhook_url: string | null }>();
-  return c.json({ notify_webhook_url: row?.notify_webhook_url ?? null });
+    .first<{ notify_webhook_url: string | null; private_by_default: number | null; bio: string | null; x_handle: string | null }>();
+  return c.json({
+    notify_webhook_url: row?.notify_webhook_url ?? null,
+    private_by_default: !!row?.private_by_default,
+    bio: row?.bio ?? null,
+    x_handle: row?.x_handle ?? null,
+  });
 }
 
 // ── PATCH /api/me/settings ────────────────────────────────────────────────────
@@ -166,22 +187,92 @@ export async function getSettingsHandler(c: Context<Ctx>) {
 
 export async function saveSettingsHandler(c: Context<Ctx>) {
   const user = getUser(c);
-  let body: { notify_webhook_url?: string | null };
+  let body: { notify_webhook_url?: string | null; private_by_default?: boolean; bio?: string | null; x_handle?: string | null };
   try { body = await c.req.json(); } catch { return c.json({ error: "invalid JSON" }, 400); }
 
-  const url = body.notify_webhook_url ?? null;
-  if (url !== null) {
-    if (typeof url !== "string" || url.length > 500) return c.json({ error: "invalid webhook url" }, 400);
-    try { new URL(url); } catch { return c.json({ error: "webhook url must be a valid URL" }, 400); }
-    if (!url.startsWith("https://")) return c.json({ error: "webhook url must be https" }, 400);
+  const setClauses: string[] = [];
+  const bindings: unknown[] = [];
+
+  if ("notify_webhook_url" in body) {
+    const url = body.notify_webhook_url ?? null;
+    if (url !== null) {
+      if (typeof url !== "string" || url.length > 500) return c.json({ error: "invalid webhook url" }, 400);
+      try { new URL(url); } catch { return c.json({ error: "webhook url must be a valid URL" }, 400); }
+      if (!url.startsWith("https://")) return c.json({ error: "webhook url must be https" }, 400);
+    }
+    setClauses.push("notify_webhook_url = ?");
+    bindings.push(url);
   }
 
+  if ("private_by_default" in body) {
+    setClauses.push("private_by_default = ?");
+    bindings.push(body.private_by_default ? 1 : 0);
+  }
+
+  if ("bio" in body) {
+    const bio = body.bio == null ? null : String(body.bio).trim().slice(0, 280) || null;
+    setClauses.push("bio = ?");
+    bindings.push(bio);
+  }
+
+  if ("x_handle" in body) {
+    const handle = body.x_handle == null ? null : String(body.x_handle).trim().replace(/^@/, "").slice(0, 30) || null;
+    setClauses.push("x_handle = ?");
+    bindings.push(handle);
+  }
+
+  if (!setClauses.length) return c.json({ error: "nothing to update" }, 400);
+
+  bindings.push(user.id);
   await c.env.DB
-    .prepare("UPDATE users SET notify_webhook_url = ? WHERE id = ?")
-    .bind(url, user.id)
+    .prepare(`UPDATE users SET ${setClauses.join(", ")} WHERE id = ?`)
+    .bind(...bindings)
     .run();
 
-  return c.json({ notify_webhook_url: url });
+  return getSettingsHandler(c);
+}
+
+// ── POST /api/me/settings/test-webhook ────────────────────────────────────────
+
+export async function testWebhookHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  const row = await c.env.DB
+    .prepare("SELECT notify_webhook_url FROM users WHERE id = ?")
+    .bind(user.id)
+    .first<{ notify_webhook_url: string | null }>();
+
+  const url = row?.notify_webhook_url;
+  if (!url) return c.json({ error: "no webhook URL configured" }, 400);
+
+  const payload = {
+    text: "🎯 Bench test notification — your webhook is working!",
+    username: "Bench",
+    icon_emoji: ":dart:",
+    blocks: [
+      {
+        type: "section",
+        text: {
+          type: "mrkdwn",
+          text: "*🎯 Bench — Test Notification*\nYour webhook is connected and working. You'll receive alerts here when tasks fail or milestones are hit.",
+        },
+      },
+    ],
+  };
+
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) {
+      const body = await resp.text().catch(() => "");
+      return c.json({ error: "webhook returned non-2xx", status: resp.status, body }, 502);
+    }
+    return c.json({ ok: true, message: "test notification sent" });
+  } catch (err: any) {
+    return c.json({ error: "webhook request failed", detail: err?.message ?? "unknown" }, 502);
+  }
 }
 
 // ── GET /api/agents/:slug/tasks ───────────────────────────────────────────────

@@ -175,6 +175,19 @@ function renderAggStats(agents) {
   setText("#agg-rate", successRate != null ? fmtPct(successRate) : "—");
   setText("#agg-cost", totalCost > 0 ? fmtCost(totalCost) : "$0.00");
   setText("#agg-eval", avgEval != null ? (avgEval * 100).toFixed(0) + "%" : "—");
+
+  const forecast = $("#agg-forecast");
+  if (forecast && totalCost > 0) {
+    const activeAgents = agents.filter(a => a.last_event_at && (Date.now() - new Date(a.last_event_at).getTime()) < 7 * 86400000);
+    const recentCost = activeAgents.reduce((s, a) => s + (a.total_cost_usd || 0), 0);
+    const daysSinceFirst = agents.reduce((min, a) => {
+      const d = (Date.now() - new Date(a.created_at).getTime()) / 86400000;
+      return d < min ? d : min;
+    }, 365);
+    const dailyRate = daysSinceFirst > 0 ? recentCost / Math.max(daysSinceFirst, 1) : 0;
+    const monthlyEst = dailyRate * 30;
+    forecast.textContent = monthlyEst > 0 ? fmtCost(monthlyEst) + "/mo" : "—";
+  }
 }
 
 function setText(sel, val) {
@@ -332,6 +345,23 @@ function buildSettingsPanel(a, me, card) {
   gDesc.appendChild(inputDesc);
   form.appendChild(gDesc);
 
+  // category
+  const gCat = el("div", "form-group");
+  gCat.appendChild(el("label", "form-label", "Category"));
+  const selectCat = document.createElement("select");
+  selectCat.className = "form-input";
+  selectCat.dataset.field = "category";
+  const cats = ["", "coding", "research", "writing", "data", "travel", "finance", "other"];
+  cats.forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c || "— none —";
+    if ((a.category || "") === c) opt.selected = true;
+    selectCat.appendChild(opt);
+  });
+  gCat.appendChild(selectCat);
+  form.appendChild(gCat);
+
   // is_public toggle — full width
   const gPub = el("div", "form-group full-width");
   const toggleRow = el("div", "toggle-row");
@@ -347,6 +377,36 @@ function buildSettingsPanel(a, me, card) {
   toggleRow.appendChild(el("span", "toggle-label", "Public profile (visible on leaderboard + shareable URL)"));
   gPub.appendChild(toggleRow);
   form.appendChild(gPub);
+
+  // hide_inputs toggle
+  const gHI = el("div", "form-group full-width");
+  const hiRow = el("div", "toggle-row");
+  const hiWrap = el("label", "toggle-switch");
+  const hiInput = document.createElement("input");
+  hiInput.type = "checkbox";
+  hiInput.checked = !!a.hide_inputs;
+  hiInput.dataset.field = "hide_inputs";
+  hiWrap.appendChild(hiInput);
+  hiWrap.appendChild(el("span", "toggle-track"));
+  hiRow.appendChild(hiWrap);
+  hiRow.appendChild(el("span", "toggle-label", "Hide task inputs on public profile"));
+  gHI.appendChild(hiRow);
+  form.appendChild(gHI);
+
+  // hide_outputs toggle
+  const gHO = el("div", "form-group full-width");
+  const hoRow = el("div", "toggle-row");
+  const hoWrap = el("label", "toggle-switch");
+  const hoInput = document.createElement("input");
+  hoInput.type = "checkbox";
+  hoInput.checked = !!a.hide_outputs;
+  hoInput.dataset.field = "hide_outputs";
+  hoWrap.appendChild(hoInput);
+  hoWrap.appendChild(el("span", "toggle-track"));
+  hoRow.appendChild(hoWrap);
+  hoRow.appendChild(el("span", "toggle-label", "Hide task outputs on public profile"));
+  gHO.appendChild(hoRow);
+  form.appendChild(gHO);
 
   panel.appendChild(form);
 
@@ -443,8 +503,15 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   const isPublicEl = $('[data-field="is_public"]', panel);
   const isPublic = isPublicEl ? isPublicEl.checked : true;
 
+  const hideInputsEl = $('[data-field="hide_inputs"]', panel);
+  const hideOutputsEl = $('[data-field="hide_outputs"]', panel);
+  const categoryEl = $('[data-field="category"]', panel);
+
   const body = { is_public: isPublic, description };
   if (displayName != null) body.display_name = displayName.trim();
+  if (hideInputsEl) body.hide_inputs = hideInputsEl.checked;
+  if (hideOutputsEl) body.hide_outputs = hideOutputsEl.checked;
+  if (categoryEl) body.category = categoryEl.value || null;
 
   try {
     const res = await fetch("/api/agents/" + slug, {
@@ -607,6 +674,43 @@ async function loadNotificationSettings() {
   } catch {}
 }
 
+async function loadPrivacySettings() {
+  try {
+    const res = await fetch("/api/me/settings");
+    if (!res.ok) return;
+    const data = await res.json();
+    const toggle = $("#private-by-default-toggle");
+    const label = $("#privacy-label");
+    if (toggle) toggle.checked = !!data.private_by_default;
+    if (label) label.textContent = data.private_by_default ? "private" : "public";
+    const bio = $("#profile-bio");
+    const xh = $("#profile-x-handle");
+    if (bio && data.bio) bio.value = data.bio;
+    if (xh && data.x_handle) xh.value = data.x_handle;
+  } catch {}
+}
+
+window.saveProfile = async function () {
+  const bio = ($("#profile-bio") || {}).value || null;
+  const x_handle = ($("#profile-x-handle") || {}).value || null;
+  const status = $("#profile-status");
+  try {
+    const res = await fetch("/api/me/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bio, x_handle }),
+    });
+    if (res.ok) {
+      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #fb923c)"; }
+    } else {
+      if (status) { status.textContent = "Save failed."; status.style.color = "var(--error, #f87171)"; }
+    }
+  } catch {
+    if (status) { status.textContent = "Network error."; status.style.color = "var(--error, #f87171)"; }
+  }
+  setTimeout(() => { if (status) status.textContent = ""; }, 3000);
+};
+
 window.saveWebhook = async function () {
   const input = $("#webhook-url-input");
   const status = $("#webhook-status");
@@ -646,6 +750,46 @@ window.clearWebhook = function () {
   window.saveWebhook();
 };
 
+window.testWebhook = async function () {
+  const status = $("#test-webhook-status");
+  const btn = $("#btn-test-webhook");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  try {
+    const res = await fetch("/api/me/settings/test-webhook", { method: "POST" });
+    const data = await res.json();
+    if (res.ok) {
+      if (status) { status.textContent = "Sent! Check your channel."; status.style.color = "var(--green, #10b981)"; }
+    } else {
+      if (status) { status.textContent = data.error || "Failed"; status.style.color = "var(--error, #f87171)"; }
+    }
+  } catch {
+    if (status) { status.textContent = "Network error."; status.style.color = "var(--error, #f87171)"; }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = "Send test"; }
+  setTimeout(() => { if (status) status.textContent = ""; }, 4000);
+};
+
+window.savePrivacy = async function (checked) {
+  const status = $("#privacy-status");
+  const label = $("#privacy-label");
+  try {
+    const res = await fetch("/api/me/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ private_by_default: checked }),
+    });
+    if (res.ok) {
+      if (label) label.textContent = checked ? "private" : "public";
+      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #fb923c)"; }
+    } else {
+      if (status) { status.textContent = "Save failed."; status.style.color = "var(--error, #f87171)"; }
+    }
+  } catch {
+    if (status) { status.textContent = "Network error."; status.style.color = "var(--error, #f87171)"; }
+  }
+  setTimeout(() => { if (status) status.textContent = ""; }, 3000);
+};
+
 // ── Dashboard init ─────────────────────────────────────────────────────
 if (ON_DASHBOARD) {
   (async () => {
@@ -659,6 +803,7 @@ if (ON_DASHBOARD) {
     renderAgents(agents, me);
     await loadMaskedKey();
     await loadNotificationSettings();
+    await loadPrivacySettings();
 
     // Personalize install snippet with first agent slug
     const snippet = $("#install-snippet code");

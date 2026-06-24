@@ -16,7 +16,8 @@ type Category = typeof CATEGORIES[number];
 
 export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Response> {
   const sort = (c.req.query("sort") ?? "runs") as SortBy;
-  const cat = c.req.query("cat") as Category | undefined;
+  const pathCat = c.req.param("category");
+  const cat = (pathCat ?? c.req.query("cat")) as Category | undefined;
   const cfg = SORTS[sort] ?? SORTS.runs;
 
   const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
@@ -28,6 +29,53 @@ export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Re
   const rows = await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
 
   return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results, cat: cat ?? null }));
+}
+
+/**
+ * GET /api/leaderboard?sort=runs&cat=coding&limit=20
+ *
+ * JSON version of the leaderboard. Public, cache-friendly (5 min CDN cache).
+ */
+export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const sort = (c.req.query("sort") ?? "runs") as SortBy;
+  const cat = c.req.query("cat") as Category | undefined;
+  const limit = Math.min(parseInt(c.req.query("limit") ?? "20", 10) || 20, 100);
+  const cfg = SORTS[sort] ?? SORTS.runs;
+
+  const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
+  const sql = `SELECT a.slug, a.display_name, a.description, a.category,
+                      a.total_runs, a.success_runs, a.total_cost_usd,
+                      a.avg_eval_score, a.p50_latency_ms, a.last_event_at,
+                      u.github_login, u.avatar_url
+    FROM agents a JOIN users u ON u.id = a.user_id
+    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}
+    ${cfg.sql} LIMIT ?`;
+
+  const rows = await c.env.DB.prepare(sql).bind(limit).all<any>();
+
+  return c.json(
+    {
+      sort,
+      category: cat ?? null,
+      count: rows.results.length,
+      agents: rows.results.map((a) => ({
+        login: a.github_login,
+        slug: a.slug,
+        display_name: a.display_name,
+        description: a.description,
+        category: a.category,
+        total_runs: a.total_runs,
+        success_rate: a.total_runs ? a.success_runs / a.total_runs : 0,
+        avg_eval_score: a.avg_eval_score,
+        cost_per_run: a.total_runs ? a.total_cost_usd / a.total_runs : 0,
+        p50_latency_ms: a.p50_latency_ms,
+        last_event_at: a.last_event_at,
+        url: `https://bench.virajmishratakehome.workers.dev/u/${a.github_login}/${a.slug}`,
+      })),
+    },
+    200,
+    { "Cache-Control": "public, max-age=300" },
+  );
 }
 
 function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string | null }): string {

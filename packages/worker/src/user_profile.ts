@@ -84,7 +84,11 @@ function render(user: UserRow, agents: AgentRow[]): string {
     ${user.avatar_url ? `<img class="up-avatar" src="${esc(user.avatar_url)}" alt="@${esc(user.github_login)}" />` : `<div class="up-avatar" style="background:var(--bg-elev);display:flex;align-items:center;justify-content:center;font-size:28px">🤖</div>`}
     <div>
       <div class="up-name">@${esc(user.github_login)}</div>
-      <div class="up-handle">bench.virajmishratakehome.workers.dev/@${esc(user.github_login)}</div>
+      ${user.bio ? `<div style="font-size:14px;color:var(--text-muted);margin:4px 0 2px;max-width:420px;line-height:1.5">${esc(user.bio)}</div>` : ""}
+      <div class="up-handle">
+        bench.virajmishratakehome.workers.dev/@${esc(user.github_login)}
+        ${user.x_handle ? ` · <a href="https://x.com/${enc(user.x_handle)}" style="color:var(--text-muted);text-decoration:none" target="_blank" rel="noopener">@${esc(user.x_handle)}</a>` : ""}
+      </div>
       <div class="up-meta">
         <span><strong>${agents.length}</strong> agent${agents.length !== 1 ? "s" : ""}</span>
         <span><strong>${fmt(agents.reduce((s, a) => s + a.total_runs, 0))}</strong> total runs</span>

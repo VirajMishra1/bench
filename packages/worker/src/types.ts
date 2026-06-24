@@ -45,6 +45,10 @@ export interface UserRow {
   avatar_url: string | null;
   api_token: string;
   created_at: string;
+  private_by_default?: number;
+  notify_webhook_url?: string | null;
+  bio?: string | null;
+  x_handle?: string | null;
 }
 
 export interface AgentRow {
@@ -62,6 +66,10 @@ export interface AgentRow {
   avg_eval_score: number;
   created_at: string;
   last_event_at: string | null;
+  hide_inputs?: number;
+  hide_outputs?: number;
+  category?: string | null;
+  follower_count?: number;
 }
 
 export type TaskStatus = "running" | "success" | "failed";

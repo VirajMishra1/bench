@@ -12,11 +12,14 @@ import { oauthStart, oauthCallback } from "./oauth";
 import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
-import { leaderboardPage } from "./leaderboard";
-import { comparePage } from "./compare";
+import { leaderboardPage, leaderboardApi } from "./leaderboard";
+import { comparePage, compareApi } from "./compare";
 import { ogHandler } from "./og";
 import { userProfilePage } from "./user_profile";
 import { replayPage } from "./replay";
+import { recapPage } from "./recap";
+import { otelExportHandler } from "./otel";
+import { milestoneCard } from "./milestone";
 import { followHandler, unfollowHandler, followStatusHandler, feedHandler } from "./follow";
 import { getInsights, recomputeInsights } from "./insights";
 import { sseHandler } from "./sse_route";
@@ -30,6 +33,7 @@ import {
   getTaskDetailHandler,
   getSettingsHandler,
   saveSettingsHandler,
+  testWebhookHandler,
 } from "./agents_api";
 import { uid, nowIso } from "./lib";
 
@@ -137,6 +141,7 @@ app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
 // ── Notification settings ───────────────────────────────────────────
 app.get("/api/me/settings", requireUser, getSettingsHandler);
 app.patch("/api/me/settings", requireUser, saveSettingsHandler);
+app.post("/api/me/settings/test-webhook", requireUser, testWebhookHandler);
 
 // ── Agents: list user's agents ──────────────────────────────────────
 app.get("/api/agents", requireUser, async (c) => {
@@ -242,9 +247,12 @@ app.get("/embed/@:login/:slug", (c) => c.redirect(`/embed/${c.req.param("login")
 
 // ── Leaderboard ─────────────────────────────────────────────────────
 app.get("/leaderboard", leaderboardPage);
+app.get("/leaderboard/:category", leaderboardPage);
+app.get("/api/leaderboard", leaderboardApi);
 
 // ── Compare two agents head-to-head ─────────────────────────────────
 app.get("/vs/:loginA/:slugA/:loginB/:slugB", comparePage);
+app.get("/api/compare/:loginA/:slugA/:loginB/:slugB", compareApi);
 
 // ── AI failure-cluster insights ─────────────────────────────────────
 app.get("/api/agents/:login/:slug/insights", getInsights);
@@ -259,9 +267,63 @@ app.get("/api/feed", requireUser, feedHandler);
 // ── Task replay player ───────────────────────────────────────────────
 app.get("/replay/:taskId", replayPage);
 
+// ── Weekly recap (shareable, no email required) ──────────────────────
+app.get("/recap/:login", recapPage);
+
+// ── OTLP export — Datadog / Honeycomb / Grafana integration ──────────
+app.get("/api/agents/:login/:slug/otel", otelExportHandler);
+
+// ── Milestone share card (SVG) ───────────────────────────────────────
+app.get("/milestone/:login/:slug/:kind", milestoneCard);
+
 // ── OG share card (SVG, KV-cached) ──────────────────────────────────
 app.get("/og/:login/:slug", ogHandler);
 app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+
+// ── SEO: sitemap.xml + robots.txt ───────────────────────────────────
+app.get("/sitemap.xml", async (c) => {
+  const base = "https://bench.virajmishratakehome.workers.dev";
+  const agents = await c.env.DB
+    .prepare(
+      `SELECT a.slug, u.github_login, a.last_event_at
+       FROM agents a JOIN users u ON u.id = a.user_id
+       WHERE a.is_public = 1 AND a.total_runs > 0
+       ORDER BY a.last_event_at DESC LIMIT 500`,
+    )
+    .all<{ slug: string; github_login: string; last_event_at: string | null }>();
+
+  const urls = [
+    `<url><loc>${base}/</loc><priority>1.0</priority></url>`,
+    `<url><loc>${base}/leaderboard</loc><changefreq>hourly</changefreq><priority>0.9</priority></url>`,
+    `<url><loc>${base}/try</loc><priority>0.7</priority></url>`,
+    ...agents.results.map((a) => {
+      const lastmod = a.last_event_at ? `<lastmod>${a.last_event_at.split("T")[0]}</lastmod>` : "";
+      return `<url><loc>${base}/u/${encodeURIComponent(a.github_login)}/${encodeURIComponent(a.slug)}</loc>${lastmod}<priority>0.6</priority></url>`;
+    }),
+  ];
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join("\n")}
+</urlset>`;
+
+  return new Response(xml, {
+    headers: { "Content-Type": "application/xml", "Cache-Control": "public, max-age=3600" },
+  });
+});
+
+app.get("/robots.txt", (c) => {
+  const body = `User-agent: *
+Allow: /
+Sitemap: https://bench.virajmishratakehome.workers.dev/sitemap.xml
+
+User-agent: GPTBot
+Disallow: /api/
+`;
+  return new Response(body, {
+    headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=86400" },
+  });
+});
 
 // ── Static .html routes (Hono → assets bridge) ──────────────────────
 async function serveHtml(c: any, name: string) {
@@ -275,4 +337,30 @@ app.get("/try", (c) => serveHtml(c, "try"));
 // ── Static assets fallback ──────────────────────────────────────────
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-export default { fetch: app.fetch };
+/**
+ * Hourly cron — re-cluster failure patterns for agents that have been
+ * active in the last 24h. Skips agents under the cluster floor; the
+ * workflow itself handles that gate.
+ */
+async function scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+  const active = await env.DB
+    .prepare(
+      `SELECT id FROM agents
+       WHERE last_event_at >= datetime('now', '-24 hours')
+       ORDER BY last_event_at DESC LIMIT 200`,
+    )
+    .all<{ id: string }>();
+
+  for (const row of active.results) {
+    ctx.waitUntil(
+      env.CLUSTER.create({
+        id: `cluster_${row.id}_${Math.floor(Date.now() / 3_600_000)}`,
+        params: { agent_id: row.id },
+      }).catch(() => {
+        // Workflow already exists for this hour bucket — idempotent skip.
+      }),
+    );
+  }
+}
+
+export default { fetch: app.fetch, scheduled };

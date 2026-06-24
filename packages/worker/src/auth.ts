@@ -54,13 +54,20 @@ export async function getOrCreateAgent(
 
   if (existing) return existing;
 
+  // Honor per-user `private_by_default` toggle.
+  const owner = await env.DB
+    .prepare("SELECT private_by_default FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ private_by_default: number | null }>();
+  const defaultPublic = owner?.private_by_default ? 0 : 1;
+
   const id = uid("agent");
   await env.DB
     .prepare(
       `INSERT INTO agents (id, user_id, slug, display_name, is_public)
-       VALUES (?, ?, ?, ?, 1)`,
+       VALUES (?, ?, ?, ?, ?)`,
     )
-    .bind(id, userId, slug, displayName ?? slug)
+    .bind(id, userId, slug, displayName ?? slug, defaultPublic)
     .run();
 
   const fresh = await env.DB

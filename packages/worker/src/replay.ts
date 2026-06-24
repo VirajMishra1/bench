@@ -6,7 +6,7 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
 
   const task = await c.env.DB
     .prepare(
-      `SELECT t.*, a.slug, a.display_name, u.github_login
+      `SELECT t.*, a.slug, a.display_name, a.hide_inputs, a.hide_outputs, u.github_login
        FROM tasks t
        JOIN agents a ON a.id = t.agent_id
        JOIN users u ON u.id = a.user_id
@@ -16,6 +16,9 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
     .first<any>();
 
   if (!task) return c.html(notFound(taskId), 404);
+
+  if (task.hide_inputs) task.input = null;
+  if (task.hide_outputs) task.output = null;
 
   const events = await c.env.DB
     .prepare(

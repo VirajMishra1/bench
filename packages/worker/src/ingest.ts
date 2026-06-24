@@ -86,6 +86,13 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     void fireWebhookIfConfigured(c.env, user.id, agent.slug, failedTasks);
   }
 
+  // ── 5b. Milestone crossing — fire one-shot webhook + cache ───────
+  if (totalDelta > 0) {
+    const prevTotal = agent.total_runs;
+    const newTotal = prevTotal + totalDelta;
+    void fireMilestoneIfCrossed(c.env, user.id, agent.slug, prevTotal, newTotal);
+  }
+
   // ── 6. Schedule LLM-as-judge eval for each completed task ────────
   const completedTasks = body.events
     .filter((e) => e.kind === "task.end" && e.task_id)
@@ -141,6 +148,53 @@ async function fireWebhookIfConfigured(
     });
   } catch {
     // Never let webhook errors affect ingest
+  }
+}
+
+const MILESTONES = [100, 500, 1000, 5000, 10000, 50000, 100000, 1000000];
+
+async function fireMilestoneIfCrossed(
+  env: Env,
+  userId: string,
+  agentSlug: string,
+  prevTotal: number,
+  newTotal: number,
+): Promise<void> {
+  const crossed = MILESTONES.find((m) => prevTotal < m && newTotal >= m);
+  if (!crossed) return;
+  try {
+    const row = await env.DB
+      .prepare("SELECT github_login, notify_webhook_url FROM users WHERE id = ?")
+      .bind(userId)
+      .first<{ github_login: string; notify_webhook_url: string | null }>();
+    if (!row) return;
+
+    // Cache the milestone so the share card route can render the "just hit" badge
+    await env.CACHE.put(
+      `milestone:${row.github_login}:${agentSlug}:${crossed}`,
+      String(Date.now()),
+      { expirationTtl: 60 * 60 * 24 * 30 },
+    ).catch(() => {});
+
+    const url = row.notify_webhook_url;
+    if (!url) return;
+
+    const label = crossed >= 1000 ? `${crossed / 1000}k` : String(crossed);
+    const text = `🎯 *${agentSlug}* just hit *${label} runs* on Bench!`;
+    const cardUrl = `https://bench.virajmishratakehome.workers.dev/milestone/${row.github_login}/${agentSlug}/${crossed}`;
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: `${text} ${cardUrl}`,
+        blocks: [
+          { type: "section", text: { type: "mrkdwn", text } },
+          { type: "section", text: { type: "mrkdwn", text: `<${cardUrl}|Share card>` } },
+        ],
+      }),
+    });
+  } catch {
+    // Never let milestone webhook errors affect ingest
   }
 }
 
