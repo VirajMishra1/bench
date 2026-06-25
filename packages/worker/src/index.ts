@@ -327,8 +327,11 @@ Disallow: /api/
 
 // ── Static .html routes (Hono → assets bridge) ──────────────────────
 async function serveHtml(c: any, name: string) {
+  // Fetch the extensionless path: Cloudflare asset html_handling serves
+  // /dashboard as 200 (dashboard.html content). Requesting /dashboard.html
+  // instead 307-redirects to /dashboard, which would loop back here.
   const url = new URL(c.req.raw.url);
-  url.pathname = `/${name}.html`;
+  url.pathname = `/${name}`;
   return c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw));
 }
 app.get("/dashboard", (c) => serveHtml(c, "dashboard"));
