@@ -1,3 +1,13 @@
+import type { Env } from "./types";
+
+export function baseUrl(env: Env): string {
+  return env.BASE_URL || "https://bench.virajmishratakehome.workers.dev";
+}
+
+export function jsonForScript(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+}
+
 export function uid(prefix = ""): string {
   const r = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
   return prefix ? `${prefix}_${r}` : r;

@@ -23,9 +23,10 @@ export interface Env {
   JUDGE_MODEL: string;
   EVENT_RING_SIZE: string;
   BADGE_CACHE_TTL: string;
+  BASE_URL: string;
   GITHUB_OAUTH_CLIENT_ID: string;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
-  SESSION_SECRET?: string;
+  SESSION_SECRET: string;
 }
 
 export interface Workflow {

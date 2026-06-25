@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow } from "./types";
+import { baseUrl } from "./lib";
 
 export async function userProfilePage(c: Context<{ Bindings: Env }>): Promise<Response> {
   const login = c.req.param("login") ?? "";
@@ -18,11 +19,11 @@ export async function userProfilePage(c: Context<{ Bindings: Env }>): Promise<Re
     .bind(user.id)
     .all<AgentRow>();
 
-  return c.html(render(user, agents.results));
+  return c.html(render(c.env, user, agents.results));
 }
 
-function render(user: UserRow, agents: AgentRow[]): string {
-  const base = "https://bench.virajmishratakehome.workers.dev";
+function render(env: Env, user: UserRow, agents: AgentRow[]): string {
+  const base = baseUrl(env);
 
   const cards = agents.length === 0
     ? `<div style="padding:48px;text-align:center;color:var(--text-muted)">No public agents yet.</div>`
@@ -86,7 +87,7 @@ function render(user: UserRow, agents: AgentRow[]): string {
       <div class="up-name">@${esc(user.github_login)}</div>
       ${user.bio ? `<div style="font-size:14px;color:var(--text-muted);margin:4px 0 2px;max-width:420px;line-height:1.5">${esc(user.bio)}</div>` : ""}
       <div class="up-handle">
-        bench.virajmishratakehome.workers.dev/@${esc(user.github_login)}
+        ${base.replace(/^https?:\/\//, "")}/@${esc(user.github_login)}
         ${user.x_handle ? ` · <a href="https://x.com/${enc(user.x_handle)}" style="color:var(--text-muted);text-decoration:none" target="_blank" rel="noopener">@${esc(user.x_handle)}</a>` : ""}
       </div>
       <div class="up-meta">

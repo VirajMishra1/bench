@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, AgentStub } from "./types";
+import { baseUrl } from "./lib";
 
 /**
  * GET /vs/:loginA/:slugA/:loginB/:slugB — side-by-side comparison page.
@@ -22,7 +23,7 @@ export async function comparePage(c: Context<{ Bindings: Env }>): Promise<Respon
 
   const verdict = buildVerdict(pairA.agent, pairB.agent);
 
-  return c.html(render({ a: pairA, b: pairB, verdict }));
+  return c.html(render({ env: c.env, a: pairA, b: pairB, verdict }));
 }
 
 async function loadAgent(env: Env, login: string, slug: string): Promise<{ user: UserRow; agent: AgentRow } | null> {
@@ -124,13 +125,14 @@ function buildVerdict(a: AgentRow, b: AgentRow): string {
 }
 
 function render(p: {
+  env: Env;
   a: { user: UserRow; agent: AgentRow };
   b: { user: UserRow; agent: AgentRow };
   verdict: string;
 }): string {
   const metrics = buildMetrics(p.a.agent, p.b.agent);
   const tweetText = `${p.a.user.github_login}/${p.a.agent.slug} vs ${p.b.user.github_login}/${p.b.agent.slug} — ${p.verdict} via @bench`;
-  const shareUrl = `https://bench.virajmishratakehome.workers.dev/vs/${p.a.user.github_login}/${p.a.agent.slug}/${p.b.user.github_login}/${p.b.agent.slug}`;
+  const shareUrl = `${baseUrl(p.env)}/vs/${p.a.user.github_login}/${p.a.agent.slug}/${p.b.user.github_login}/${p.b.agent.slug}`;
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`;
 
   return `<!DOCTYPE html>
@@ -309,7 +311,7 @@ export async function compareApi(c: Context<{ Bindings: Env }>): Promise<Respons
         winner: m.winner,
       })),
       verdict,
-      url: `https://bench.virajmishratakehome.workers.dev/vs/${loginA}/${slugA}/${loginB}/${slugB}`,
+      url: `${baseUrl(c.env)}/vs/${loginA}/${slugA}/${loginB}/${slugB}`,
     },
     200,
     { "Cache-Control": "public, max-age=60" },

@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub } from "./types";
 import { getUserByToken, getOrCreateAgent } from "./auth";
-import { nowIso } from "./lib";
+import { nowIso, baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
 
 /**
@@ -40,12 +40,31 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     c.env.CACHE.put(rlKey, String(current + 1), { expirationTtl: 60 }).catch(() => {}),
   );
 
+  // ── Body size guard ──────────────────────────────────────────────
+  const cl = c.req.header("content-length");
+  if (cl && parseInt(cl, 10) > 1_000_000) {
+    return c.json({ error: "payload too large — 1 MB max" }, 413);
+  }
+
   const body = await c.req.json<IngestBody>().catch(() => null);
   if (!body?.agent_slug || !Array.isArray(body.events) || !body.events.length) {
     return c.json({ error: "agent_slug and non-empty events required" }, 400);
   }
   if (body.events.length > 500) {
     return c.json({ error: "max 500 events per batch" }, 413);
+  }
+
+  // ── Validate agent_slug + event shape ──────────────────────────
+  if (!/^[a-zA-Z0-9_-]{1,60}$/.test(body.agent_slug)) {
+    return c.json({ error: "agent_slug must match /^[a-zA-Z0-9_-]{1,60}$/" }, 400);
+  }
+  for (const e of body.events) {
+    if (typeof e.id !== "string" || !e.id || e.id.length > 64) {
+      return c.json({ error: "each event must have a string id (max 64 chars)" }, 400);
+    }
+    if (typeof e.kind !== "string" || !e.kind) {
+      return c.json({ error: "each event must have a string kind" }, 400);
+    }
   }
 
   const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name);
@@ -78,19 +97,19 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     .run();
 
   // ── 4. Report to MetricsDO (global live ticker) ──────────────────
-  void recordMetrics(c.env, { tasks: totalDelta, agentId: agent.id });
+  c.executionCtx.waitUntil(recordMetrics(c.env, { tasks: totalDelta, agentId: agent.id }));
 
   // ── 5. Fire failure webhook if user has one configured ──────────
   const failedTasks = body.events.filter((e) => e.kind === "task.end" && e.status === "failed");
   if (failedTasks.length) {
-    void fireWebhookIfConfigured(c.env, user.id, agent.slug, failedTasks);
+    c.executionCtx.waitUntil(fireWebhookIfConfigured(c.env, user.id, agent.slug, failedTasks));
   }
 
   // ── 5b. Milestone crossing — fire one-shot webhook + cache ───────
   if (totalDelta > 0) {
     const prevTotal = agent.total_runs;
     const newTotal = prevTotal + totalDelta;
-    void fireMilestoneIfCrossed(c.env, user.id, agent.slug, prevTotal, newTotal);
+    c.executionCtx.waitUntil(fireMilestoneIfCrossed(c.env, user.id, agent.slug, prevTotal, newTotal));
   }
 
   // ── 6. Schedule LLM-as-judge eval for each completed task ────────
@@ -181,7 +200,7 @@ async function fireMilestoneIfCrossed(
 
     const label = crossed >= 1000 ? `${crossed / 1000}k` : String(crossed);
     const text = `🎯 *${agentSlug}* just hit *${label} runs* on Bench!`;
-    const cardUrl = `https://bench.virajmishratakehome.workers.dev/milestone/${row.github_login}/${agentSlug}/${crossed}`;
+    const cardUrl = `${baseUrl(env)}/milestone/${row.github_login}/${agentSlug}/${crossed}`;
     await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -255,7 +274,7 @@ async function persistEvents(
 
     eventInserts.push(
       env.DB.prepare(
-        `INSERT INTO events (id, agent_id, task_id, kind, ts, data)
+        `INSERT OR IGNORE INTO events (id, agent_id, task_id, kind, ts, data)
          VALUES (?, ?, ?, ?, ?, ?)`,
       ).bind(
         e.id,

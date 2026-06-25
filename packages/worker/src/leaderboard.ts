@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, AgentRow, UserRow } from "./types";
+import { baseUrl } from "./lib";
 
 type SortBy = "runs" | "success" | "score" | "cost" | "active";
 
@@ -70,7 +71,7 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
         cost_per_run: a.total_runs ? a.total_cost_usd / a.total_runs : 0,
         p50_latency_ms: a.p50_latency_ms,
         last_event_at: a.last_event_at,
-        url: `https://bench.virajmishratakehome.workers.dev/u/${a.github_login}/${a.slug}`,
+        url: `${baseUrl(c.env)}/u/${a.github_login}/${a.slug}`,
       })),
     },
     200,

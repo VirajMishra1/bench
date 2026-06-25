@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
+import { baseUrl, jsonForScript } from "./lib";
 import { pickPersonality } from "./personality";
 
 /**
@@ -68,7 +69,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     .bind(agent.id)
     .all<{ day: string; runs: number }>();
 
-  const html = renderProfile({ user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results });
+  const html = renderProfile({ env: c.env, user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results });
   return c.html(html);
 }
 
@@ -120,6 +121,7 @@ function sparklineSvg(activity: { day: string; runs: number }[]): string {
 }
 
 function renderProfile(params: {
+  env: Env;
   user: UserRow;
   agent: AgentRow;
   stats: any;
@@ -127,17 +129,17 @@ function renderProfile(params: {
   topAgent: (AgentRow & { github_login: string }) | null;
   activity: { day: string; runs: number }[];
 }): string {
-  const { user, agent, stats, recent, topAgent, activity } = params;
+  const { env, user, agent, stats, recent, topAgent, activity } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
   const personality = pickPersonality(stats, agent.display_name);
 
-  const baseUrl = `https://bench.virajmishratakehome.workers.dev`;
-  const profileUrl = `${baseUrl}/@${user.github_login}/${agent.slug}`;
-  const badgeUrl = `${baseUrl}/badge/${user.github_login}/${agent.slug}.svg`;
-  const embedUrl = `${baseUrl}/embed/${user.github_login}/${agent.slug}`;
+  const base = baseUrl(env);
+  const profileUrl = `${base}/@${user.github_login}/${agent.slug}`;
+  const badgeUrl = `${base}/badge/${user.github_login}/${agent.slug}.svg`;
+  const embedUrl = `${base}/embed/${user.github_login}/${agent.slug}`;
   const compareUrl = topAgent
-    ? `${baseUrl}/vs/${user.github_login}/${agent.slug}/${topAgent.github_login}/${topAgent.slug}`
+    ? `${base}/vs/${user.github_login}/${agent.slug}/${topAgent.github_login}/${topAgent.slug}`
     : null;
 
   const tweetText = encodeURIComponent(
@@ -180,7 +182,7 @@ function renderProfile(params: {
   // Per-agent privacy: hide_inputs / hide_outputs scrub fields on public view.
   const hideIn = !!agent.hide_inputs;
   const hideOut = !!agent.hide_outputs;
-  const taskDataJson = JSON.stringify(recent.slice(0, 20).map((t) => ({
+  const taskDataJson = jsonForScript(recent.slice(0, 20).map((t) => ({
     id: t.id,
     name: t.name,
     status: t.status,
@@ -207,7 +209,7 @@ function renderProfile(params: {
 <meta name="description" content="${escape(agent.display_name)} · ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success on Bench" />
 <meta property="og:title" content="@${user.github_login}/${agent.slug}" />
 <meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} cost" />
-<meta property="og:image" content="${baseUrl}/og/${user.github_login}/${agent.slug}.png" />
+<meta property="og:image" content="${base}/og/${user.github_login}/${agent.slug}.png" />
 <meta property="twitter:card" content="summary_large_image" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />

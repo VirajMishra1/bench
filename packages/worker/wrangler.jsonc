@@ -69,6 +69,7 @@
   ],
 
   "vars": {
+    "BASE_URL": "https://bench.virajmishratakehome.workers.dev",
     "JUDGE_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "EVENT_RING_SIZE": "1000",
     "BADGE_CACHE_TTL": "60",

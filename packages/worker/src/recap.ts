@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, TaskRow } from "./types";
+import { baseUrl } from "./lib";
 
 /**
  * GET /recap/:login — shareable weekly recap for a user.
@@ -81,7 +82,7 @@ export async function recapPage(c: Context<{ Bindings: Env }>): Promise<Response
     }),
   );
 
-  return c.html(render(user, perAgent));
+  return c.html(render(c.env, user, perAgent));
 }
 
 
@@ -98,14 +99,14 @@ type AgentRecap = {
   worst: Pick<TaskRow, "id" | "name" | "eval_score" | "eval_reasoning"> | null;
 };
 
-function render(user: UserRow, agents: AgentRecap[]): string {
+function render(env: Env, user: UserRow, agents: AgentRecap[]): string {
   const totalRuns = agents.reduce((s, a) => s + a.runs, 0);
   const totalWins = agents.reduce((s, a) => s + a.wins, 0);
   const totalCost = agents.reduce((s, a) => s + a.cost, 0);
   const week = weekVibe(totalRuns, totalWins);
 
   const shareText = `My agents had a ${week.toLowerCase()} week on Bench — ${totalRuns} runs, ${totalWins} wins, ${formatCost(totalCost)} spent.`;
-  const shareUrl = `https://bench.virajmishratakehome.workers.dev/recap/${enc(user.github_login)}`;
+  const shareUrl = `${baseUrl(env)}/recap/${enc(user.github_login)}`;
 
   return `<!DOCTYPE html>
 <html lang="en">
