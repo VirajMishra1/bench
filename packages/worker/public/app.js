@@ -701,7 +701,7 @@ window.saveProfile = async function () {
       body: JSON.stringify({ bio, x_handle }),
     });
     if (res.ok) {
-      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #fb923c)"; }
+      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #e50914)"; }
     } else {
       if (status) { status.textContent = "Save failed."; status.style.color = "var(--error, #f87171)"; }
     }
@@ -731,7 +731,7 @@ window.saveWebhook = async function () {
     });
     if (res.ok) {
       status.textContent = url ? "Saved — you'll get a Slack/Discord ping on failures." : "Cleared.";
-      status.style.color = "var(--accent, #fb923c)";
+      status.style.color = "var(--accent, #e50914)";
     } else {
       const err = await res.json().catch(() => ({}));
       status.textContent = err.error ?? "Save failed.";
@@ -780,7 +780,7 @@ window.savePrivacy = async function (checked) {
     });
     if (res.ok) {
       if (label) label.textContent = checked ? "private" : "public";
-      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #fb923c)"; }
+      if (status) { status.textContent = "Saved."; status.style.color = "var(--accent, #e50914)"; }
     } else {
       if (status) { status.textContent = "Save failed."; status.style.color = "var(--error, #f87171)"; }
     }

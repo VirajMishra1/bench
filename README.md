@@ -7,7 +7,7 @@
 One line of code → live dashboard, public profile, README badge.
 
 [![CI](https://github.com/VirajMishra1/bench/actions/workflows/ci.yml/badge.svg)](https://github.com/VirajMishra1/bench/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-fb923c?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
+[![Live demo](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](./LICENSE)
 [![Built on](https://img.shields.io/badge/built_on-Cloudflare-f38020?style=for-the-badge)](https://workers.cloudflare.com/)
 

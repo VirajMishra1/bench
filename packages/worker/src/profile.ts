@@ -112,7 +112,7 @@ function sparklineSvg(activity: { day: string; runs: number }[]): string {
     const bh = Math.max(2, Math.round((v / max) * h));
     const x = i * (barW + gap);
     const y = h - bh;
-    const fill = v > 0 ? "#fb923c" : "#27272a";
+    const fill = v > 0 ? "#e50914" : "#27272a";
     return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="1" fill="${fill}" opacity="${v > 0 ? 1 : 0.5}"/>`;
   }).join("");
 
@@ -224,7 +224,7 @@ function renderProfile(params: {
 .task-status.failed { background: rgba(239,68,68,.12); color: #ef4444; }
 .task-status.running { background: rgba(245,158,11,.12); color: #f59e0b; }
 /* Milestone banner */
-.milestone-banner { background: linear-gradient(135deg, #f97316, #fb923c); color: #18181b; padding: 14px 20px; border-radius: 12px; margin-bottom: 16px; font-weight: 600; font-size: 15px; text-align: center; }
+.milestone-banner { background: linear-gradient(135deg, #b20710, #e50914); color: #fff; padding: 14px 20px; border-radius: 12px; margin-bottom: 16px; font-weight: 600; font-size: 15px; text-align: center; }
 /* Copy buttons */
 .copy-btn { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; transition: background 120ms, color 120ms; }
 .copy-btn:hover { background: rgba(255,255,255,.1); color: var(--text); }

@@ -70,7 +70,7 @@ function renderBadge(d: BadgeData): string {
   const costStr = d.cost < 0.01 ? `$${d.cost.toFixed(4)}` : `$${d.cost.toFixed(2)}`;
 
   const segments = [
-    { label: "name", value: d.name, color: "#fb923c" },
+    { label: "name", value: d.name, color: "#e50914" },
     { label: "runs", value: runsStr },
     { label: "success", value: rateStr, color: rateStr >= "70" ? "#10b981" : "#f59e0b" },
     { label: "score", value: scoreStr },

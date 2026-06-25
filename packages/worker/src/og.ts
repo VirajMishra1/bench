@@ -85,8 +85,8 @@ function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: strin
       <stop offset="100%" stop-color="#111114"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fb923c"/>
-      <stop offset="100%" stop-color="#f97316"/>
+      <stop offset="0%" stop-color="#e50914"/>
+      <stop offset="100%" stop-color="#b20710"/>
     </linearGradient>
   </defs>
 
@@ -100,7 +100,7 @@ function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: strin
 
   <!-- agent name -->
   <text x="80" y="220" font-size="22" font-family="ui-monospace, monospace" fill="#a1a1aa">@${escape(user.github_login)} /</text>
-  <text x="80" y="295" font-size="64" font-family="ui-sans-serif, system-ui" fill="#fb923c" font-weight="700">${escape(agent.slug)}</text>
+  <text x="80" y="295" font-size="64" font-family="ui-sans-serif, system-ui" fill="#e50914" font-weight="700">${escape(agent.slug)}</text>
   <text x="80" y="335" font-size="20" font-family="ui-sans-serif, system-ui" fill="#a1a1aa">${escape(truncate(agent.display_name, 60))}</text>
 
   <!-- stats row -->

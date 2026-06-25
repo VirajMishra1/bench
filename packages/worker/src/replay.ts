@@ -43,7 +43,7 @@ function kindColor(kind: string): string {
   if (kind === "task.start") return "#60a5fa";
   if (kind === "task.end") return "#4ade80";
   if (kind === "task.log") return "#a78bfa";
-  if (kind.startsWith("llm")) return "#fb923c";
+  if (kind.startsWith("llm")) return "#e50914";
   if (kind.startsWith("tool")) return "#fbbf24";
   return "#71717a";
 }

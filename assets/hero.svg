@@ -34,7 +34,7 @@
 
   <!-- Agent header -->
   <circle cx="52" cy="96" r="16" fill="#1e1e28"/>
-  <text x="52" y="101" text-anchor="middle" fill="#fb923c" font-size="14" font-weight="700">V</text>
+  <text x="52" y="101" text-anchor="middle" fill="#e50914" font-size="14" font-weight="700">V</text>
   <text x="78" y="90" fill="#e4e4e7" font-size="15" font-weight="600">claude-code-helper</text>
   <text x="78" y="106" fill="#71717a" font-size="11">@viraj · autonomous coding agent</text>
   <circle cx="532" cy="88" r="5" fill="#10b981" class="live-dot"/>
@@ -55,7 +55,7 @@
 
   <rect x="292" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
   <text x="352" y="152" text-anchor="middle" fill="#71717a" font-size="10">avg eval score</text>
-  <text x="352" y="174" text-anchor="middle" fill="#fb923c" font-size="22" font-weight="700">0.84</text>
+  <text x="352" y="174" text-anchor="middle" fill="#e50914" font-size="22" font-weight="700">0.84</text>
   <text x="352" y="188" text-anchor="middle" fill="#52525b" font-size="9">Llama 3.3 70B judge</text>
 
   <rect x="422" y="132" width="120" height="64" rx="8" fill="#141417" stroke="#1f1f24" stroke-width="1"/>
@@ -72,7 +72,7 @@
     <circle cx="48" cy="247" r="5" fill="#10b981"/>
     <text x="62" y="251" fill="#e4e4e7" font-size="11" class="mono">refactor-auth-module</text>
     <text x="280" y="251" fill="#10b981" font-size="10">success</text>
-    <text x="360" y="251" fill="#fb923c" font-size="10">0.92</text>
+    <text x="360" y="251" fill="#e50914" font-size="10">0.92</text>
     <text x="420" y="251" fill="#71717a" font-size="10">1.24s</text>
     <text x="490" y="251" fill="#71717a" font-size="10">$0.0041</text>
   </g>
@@ -81,7 +81,7 @@
     <circle cx="48" cy="279" r="5" fill="#10b981"/>
     <text x="62" y="283" fill="#e4e4e7" font-size="11" class="mono">write-unit-tests</text>
     <text x="280" y="283" fill="#10b981" font-size="10">success</text>
-    <text x="360" y="283" fill="#fb923c" font-size="10">0.88</text>
+    <text x="360" y="283" fill="#e50914" font-size="10">0.88</text>
     <text x="420" y="283" fill="#71717a" font-size="10">2.10s</text>
     <text x="490" y="283" fill="#71717a" font-size="10">$0.0073</text>
   </g>
@@ -99,7 +99,7 @@
     <circle cx="48" cy="343" r="5" fill="#10b981"/>
     <text x="62" y="347" fill="#e4e4e7" font-size="11" class="mono">generate-api-docs</text>
     <text x="280" y="347" fill="#10b981" font-size="10">success</text>
-    <text x="360" y="347" fill="#fb923c" font-size="10">0.79</text>
+    <text x="360" y="347" fill="#e50914" font-size="10">0.79</text>
     <text x="420" y="347" fill="#71717a" font-size="10">3.55s</text>
     <text x="490" y="347" fill="#71717a" font-size="10">$0.0112</text>
   </g>
@@ -108,7 +108,7 @@
   <text x="32" y="386" fill="#52525b" font-size="10">README badge</text>
   <rect x="118" y="375" width="170" height="18" rx="4" fill="#1a1a1a" stroke="#2a2a30" stroke-width="1"/>
   <rect x="118" y="375" width="52" height="18" rx="4" fill="#1e1e28"/>
-  <text x="144" y="387" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">bench</text>
+  <text x="144" y="387" text-anchor="middle" fill="#e50914" font-size="9" font-weight="600">bench</text>
   <text x="203" y="387" text-anchor="middle" fill="#10b981" font-size="9">87% &#xB7; 1.2k runs</text>
   <rect x="310" y="375" width="90" height="18" rx="4" fill="#1a1a20" stroke="#2a2a30" stroke-width="1"/>
   <text x="355" y="387" text-anchor="middle" fill="#71717a" font-size="9">share profile &#x2197;</text>
@@ -158,7 +158,7 @@
 
   <rect x="606" y="278" width="268" height="24" rx="6" fill="#0d0d10"/>
   <text x="618" y="294" fill="#3f3f46" font-size="9" class="mono">waiting for events</text>
-  <rect x="736" y="285" width="6" height="11" fill="#fb923c" class="cursor"/>
+  <rect x="736" y="285" width="6" height="11" fill="#e50914" class="cursor"/>
 
   <line x1="606" y1="314" x2="874" y2="314" stroke="#1f1f24" stroke-width="1"/>
   <text x="618" y="330" fill="#52525b" font-size="9">Install</text>
@@ -167,6 +167,6 @@
   <text x="618" y="379" fill="#3f3f46" font-size="9" class="mono">const agent = observe({</text>
   <text x="618" y="393" fill="#3f3f46" font-size="9" class="mono">  apiKey: process.env.BENCH_KEY</text>
 
-  <text x="740" y="416" text-anchor="middle" fill="#fb923c" font-size="13" font-weight="700">bench</text>
+  <text x="740" y="416" text-anchor="middle" fill="#e50914" font-size="13" font-weight="700">bench</text>
   <text x="740" y="430" text-anchor="middle" fill="#3f3f46" font-size="9">the home for your AI agents</text>
 </svg>

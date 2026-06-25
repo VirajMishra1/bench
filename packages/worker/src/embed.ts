@@ -64,8 +64,8 @@ function renderEmbed(p: {
   const { agent, user, profileUrl, successRate, isActive, size, theme } = p;
 
   const tokens = theme === "light"
-    ? { bg: "#ffffff", elev: "#f4f4f5", border: "#e4e4e7", text: "#18181b", muted: "#71717a", accent: "#ea580c", green: "#10b981", faint: "#a1a1aa" }
-    : { bg: "#0a0a0c", elev: "#111114", border: "rgba(255,255,255,.08)", text: "#f4f4f5", muted: "#a1a1aa", accent: "#fb923c", green: "#10b981", faint: "#52525b" };
+    ? { bg: "#ffffff", elev: "#f4f4f5", border: "#e4e4e7", text: "#18181b", muted: "#71717a", accent: "#831010", green: "#10b981", faint: "#a1a1aa" }
+    : { bg: "#0a0a0c", elev: "#111114", border: "rgba(255,255,255,.08)", text: "#f4f4f5", muted: "#a1a1aa", accent: "#e50914", green: "#10b981", faint: "#52525b" };
 
   const cost = agent.total_cost_usd;
   const costStr = cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`;

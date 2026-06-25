@@ -85,7 +85,7 @@ function renderCard(opts: {
       <stop offset="100%" stop-color="#1a1a1a"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="0%" stop-color="#e50914"/>
       <stop offset="100%" stop-color="#fbbf24"/>
     </linearGradient>
   </defs>
@@ -127,7 +127,7 @@ function renderCard(opts: {
 
     <g transform="translate(28, 130)">
       <text font-family="ui-monospace, monospace" font-size="12" fill="#666" letter-spacing="0.18em">AVG EVAL SCORE</text>
-      <text y="40" font-family="-apple-system, sans-serif" font-size="42" font-weight="800" fill="#fb923c">${opts.avgScore ? opts.avgScore.toFixed(2) : "—"}</text>
+      <text y="40" font-family="-apple-system, sans-serif" font-size="42" font-weight="800" fill="#e50914">${opts.avgScore ? opts.avgScore.toFixed(2) : "—"}</text>
     </g>
 
     <g transform="translate(28, 210)">
