@@ -98,52 +98,52 @@ function render(task: any, events: any[], subtasks: any[]): string {
 <meta name="description" content="Task replay for ${esc(task.name)} by @${esc(task.github_login)}/${esc(task.slug)} on Bench."/>
 <meta property="og:title" content="Bench replay: ${esc(task.name)}"/>
 <meta property="og:description" content="${events.length} events · ${fmtDur(task.duration_ms)} · ${task.status}"/>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E"/>
 <link rel="stylesheet" href="/styles.css"/>
 <style>
   .rp-shell { max-width: 840px; margin: 0 auto; padding: 44px 24px 80px; }
   .rp-hero { margin: 28px 0 24px; }
   .rp-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; }
-  .rp-meta { display: flex; gap: 18px; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-dim); flex-wrap: wrap; }
+  .rp-meta { display: flex; gap: 18px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); flex-wrap: wrap; }
   .rp-meta .val { color: var(--text); font-weight: 600; }
-  .status-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .status-pill { display: inline-block; padding: 2px 8px; border-radius: var(--radius); font-size: 11px; font-weight: 600; font-family: var(--mono); }
   .status-pill.success { background: rgba(74,222,128,.15); color: #4ade80; }
   .status-pill.failed { background: rgba(248,113,113,.15); color: #f87171; }
   .status-pill.running { background: rgba(96,165,250,.15); color: #60a5fa; }
 
-  .scrubber-wrap { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-  .scrubber-bar { position: relative; height: 36px; background: #0a0a0d; border-radius: 8px; overflow: hidden; cursor: pointer; margin-bottom: 12px; }
-  .scrubber-progress { position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(90deg, rgba(251,146,60,.25), rgba(251,146,60,.08)); transition: width 0.1s; pointer-events: none; }
+  .scrubber-wrap { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .scrubber-bar { position: relative; height: 36px; background: #0a0a0d; border-radius: var(--radius); overflow: hidden; cursor: pointer; margin-bottom: 12px; }
+  .scrubber-progress { position: absolute; left: 0; top: 0; height: 100%; background: rgba(229,9,20,.2); transition: width 0.1s; pointer-events: none; }
   .scrubber-tick { position: absolute; top: 0; width: 2px; height: 100%; border-radius: 1px; transform: translateX(-50%); cursor: pointer; transition: opacity 80ms; }
   .scrubber-tick:hover { opacity: 0.8 !important; }
   .scrubber-controls { display: flex; align-items: center; gap: 10px; }
-  .scrubber-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); font-family: ui-monospace, monospace; font-size: 12px; cursor: pointer; transition: border-color 100ms; }
+  .scrubber-btn { padding: 6px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); font-family: var(--mono); font-size: 12px; cursor: pointer; transition: border-color 100ms; }
   .scrubber-btn:hover { border-color: var(--accent); }
-  .scrubber-time { font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted); flex: 1; }
+  .scrubber-time { font-family: var(--mono); font-size: 12px; color: var(--text-muted); flex: 1; }
 
-  .event-stream { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-  .event-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 12.5px; opacity: 0.25; transition: opacity 0.15s, background 0.1s; }
+  .event-stream { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .event-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; opacity: 0.25; transition: opacity 0.15s, background 0.1s; }
   .event-row.visible { opacity: 1; }
-  .event-row.active { background: rgba(251,146,60,.06); }
+  .event-row.active { background: rgba(229,9,20,.06); }
   .event-row:last-child { border-bottom: none; }
   .ev-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
-  .ev-kind { font-size: 10.5px; font-weight: 700; min-width: 48px; color: var(--text-dim); }
-  .ev-ts { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
+  .ev-kind { font-size: 10px; font-weight: 700; min-width: 48px; color: var(--text-dim); }
+  .ev-ts { font-size: 10px; color: var(--text-faint); flex-shrink: 0; }
   .ev-data { color: var(--text-muted); flex: 1; min-width: 0; word-break: break-word; }
 
-  .subtask-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .subtask-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; }
   .subtask-row:last-child { border-bottom: none; }
   .subtask-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--text-dim); }
   .subtask-dot.green { background: #4ade80; }
   .subtask-dot.red { background: #f87171; }
   .subtask-name { flex: 1; color: var(--text); }
   .subtask-dur { color: var(--text-dim); }
-  .subtask-score { background: rgba(251,146,60,.15); color: var(--accent); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .subtask-score { background: rgba(229,9,20,.15); color: var(--accent); padding: 1px 6px; border-radius: var(--radius); font-size: 11px; }
 
   .io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-  .io-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-  .io-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin-bottom: 8px; }
-  .io-body { font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow-y: auto; }
+  .io-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .io-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); margin-bottom: 8px; }
+  .io-body { font-family: var(--mono); font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow-y: auto; }
   @media (max-width: 600px) { .io-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -151,7 +151,7 @@ function render(task: any, events: any[], subtasks: any[]): string {
 <div class="rp-shell">
 
   <header style="display:flex;justify-content:space-between;align-items:center">
-    <a href="/" class="brand">🎯 <span>bench</span></a>
+    <a href="/" class="brand">bench</a>
     <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
       <a href="/u/${esc(task.github_login)}/${esc(task.slug)}" class="link-muted">@${esc(task.github_login)}/${esc(task.slug)}</a>
     </nav>
@@ -215,7 +215,7 @@ function render(task: any, events: any[], subtasks: any[]): string {
   </div>
 
   <footer style="margin-top:48px;text-align:center;color:var(--text-faint);font-size:12px">
-    🎯 bench · <a href="/u/${esc(task.github_login)}/${esc(task.slug)}" class="link-muted">@${esc(task.github_login)}/${esc(task.slug)}</a>
+    bench · <a href="/u/${esc(task.github_login)}/${esc(task.slug)}" class="link-muted">@${esc(task.github_login)}/${esc(task.slug)}</a>
   </footer>
 
 </div>
@@ -291,6 +291,7 @@ function scrubClick(e) {
   });
 })();
 </script>
+<script src="/visuals.js" type="module"></script>
 </body>
 </html>`;
 }
@@ -298,7 +299,7 @@ function scrubClick(e) {
 function notFound(taskId: string): string {
   return `<!DOCTYPE html><html><head><title>Not found — Bench</title><link rel="stylesheet" href="/styles.css"/></head>
 <body class="theme-dark" style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:12px">
-<a href="/" class="brand" style="margin-bottom:20px">🎯 <span>bench</span></a>
+<a href="/" class="brand" style="margin-bottom:20px">bench</a>
 <div style="font-size:22px;font-weight:700">Task not found</div>
 <div style="font-family:ui-monospace,monospace;font-size:12px;color:var(--text-dim)">${esc(taskId)}</div>
 <a href="/" class="link-muted" style="font-size:13px;margin-top:8px">← back to bench</a>

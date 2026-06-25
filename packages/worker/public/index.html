@@ -3,66 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bench — the home for your AI agents</title>
-  <meta name="description" content="One line of code → live dashboard, public profile, README badge. The home for your AI agents. Free. Built on Cloudflare." />
-  <meta property="og:title" content="Bench — the home for your AI agents" />
+  <title>bench — instrument your AI agents</title>
+  <meta name="description" content="One line of code. Live dashboard, public profile, README badge. The observability layer for AI agents. Free. Open source. Built on Cloudflare." />
+  <meta property="og:title" content="bench — instrument your AI agents" />
   <meta property="og:description" content="One line. Live dashboard, public profile, README badge. Free." />
   <meta property="og:type" content="website" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
-    /* count-up number animation */
     .stat-num { font-variant-numeric: tabular-nums; transition: opacity 0.3s; }
-
-    /* activity feed styling — kept for JS buildActivityRow compat */
-    .activity-feed { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-radius: 14px; overflow: hidden; margin: 16px 0; }
-    .activity-row { background: var(--bg-elev); padding: 11px 16px; display: flex; align-items: center; gap: 12px; font-family: ui-monospace, monospace; font-size: 12px; animation: slide-in 0.3s ease; border-left: 2px solid transparent; transition: background 200ms, border-color 200ms; }
-    .activity-row:hover { background: rgba(255,255,255,0.02); border-left-color: var(--accent); }
-    .activity-row .ev-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-    .activity-row .ev-agent { color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-    .activity-row .ev-agent:hover { color: var(--text); }
-    .activity-row .ev-slug { color: var(--text); font-weight: 600; }
-    .activity-row .ev-kind { color: var(--text-dim); font-size: 11px; flex-shrink: 0; }
-    .activity-row .ev-time { margin-left: auto; color: var(--text-faint); font-size: 11px; flex-shrink: 0; }
-
-    /* slide-in for activity rows */
-    @keyframes slide-in {
-      from { opacity: 0; transform: translateY(-4px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
   </style>
 </head>
-<body class="theme-dark">
-
-  <!-- Background layers -->
-  <div class="landing-dotgrid"></div>
-  <div class="landing-noise"></div>
+<body>
 
   <div class="landing-shell">
 
-    <!-- Header -->
-    <header class="landing-header-v2">
-      <a href="/" class="brand">&#127919; <span>bench</span></a>
+    <header class="landing-header">
+      <a href="/" class="brand">bench</a>
       <nav>
         <a href="/leaderboard" class="link-muted">leaderboard</a>
-        <a href="/try" class="link-muted">try it</a>
-        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
-        <a id="nav-cta" href="/auth/github" class="btn btn-primary" style="padding:7px 14px;font-size:13.5px">Sign in with GitHub</a>
+        <a href="/try" class="link-muted">try</a>
+        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">source</a>
+        <a id="nav-cta" href="/auth/github" class="btn btn-primary">sign in</a>
       </nav>
     </header>
 
-    <!-- Hero -->
-    <section class="hero-v2">
-      <div class="hero-gradient-mesh"></div>
-      <canvas id="hero-particles"></canvas>
+    <section class="hero">
+      <h1>Instrument your<br>AI&nbsp;agents.</h1>
+      <p class="hero-sub">One line of code. You get a live dashboard, public profile, and README badge. Free, open source, built on Cloudflare.</p>
 
-      <h1>The home for your<br>AI&nbsp;agents.</h1>
-      <p class="hero-sub">One line of code. You get a live dashboard, a public profile page, and a README badge. Free. Public-by-default. Built on Cloudflare.</p>
-
-      <div class="cta-row" style="margin-top:4px">
-        <a href="/auth/github" class="btn btn-primary glow-red-sm" style="padding:12px 22px;font-size:15px">Sign in &amp; ship &#8594;</a>
-        <a href="/try" class="btn btn-try-v2" style="padding:12px 22px;font-size:15px">Try it live</a>
-        <a href="/leaderboard" class="btn btn-ghost" style="padding:12px 18px;font-size:13.5px">Leaderboard</a>
+      <div class="cta-row">
+        <a href="/auth/github" class="btn btn-primary btn-lg">Sign in with GitHub</a>
+        <a href="/try" class="btn btn-ghost btn-lg">Try it live</a>
       </div>
 
       <div class="stats-row-v2">
@@ -76,25 +48,25 @@
         </div>
         <div class="stat-item-v2">
           <span class="stat-num-v2 stat-num" id="t-tasks">&#8212;</span>
-          <span class="stat-label-v2">tasks tracked</span>
+          <span class="stat-label-v2">tasks</span>
         </div>
         <div class="stat-item-v2">
           <span class="stat-num-v2 stat-num" id="t-score">&#8212;</span>
-          <span class="stat-label-v2">avg eval score</span>
+          <span class="stat-label-v2">avg score</span>
         </div>
       </div>
     </section>
 
-    <!-- Code block with syntax highlighting -->
-    <section class="fade-in-section" style="margin-top:32px">
-      <div class="code-editor glow-red">
-        <div class="code-editor-bar">
-          <span class="code-editor-dot"></span>
-          <span class="code-editor-dot"></span>
-          <span class="code-editor-dot"></span>
-          <span class="code-editor-filename">instrument.ts</span>
-        </div>
-        <pre><code><span class="syn-kw">import</span> { <span class="syn-fn">observe</span> } <span class="syn-kw">from</span> <span class="syn-str">"@bench/sdk"</span>;
+    <!-- SDK -->
+    <div class="section-label fade-in-section" style="margin-top:32px">SDK</div>
+    <div class="code-editor fade-in-section">
+      <div class="code-editor-bar">
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-filename">instrument.ts</span>
+      </div>
+      <pre><code><span class="syn-kw">import</span> { <span class="syn-fn">observe</span> } <span class="syn-kw">from</span> <span class="syn-str">"@bench/sdk"</span>;
 
 <span class="syn-kw">const</span> <span class="syn-var">agent</span> <span class="syn-op">=</span> <span class="syn-fn">observe</span>({ <span class="syn-prop">apiKey</span>: <span class="syn-var">process</span>.<span class="syn-prop">env</span>.<span class="syn-var">BENCH_KEY</span>, <span class="syn-prop">agent</span>: <span class="syn-str">"mcpify"</span> });
 
@@ -104,266 +76,129 @@
   <span class="syn-var">t</span>.<span class="syn-fn">cost</span>(<span class="syn-num">0.004</span>);
   <span class="syn-kw">return</span> <span class="syn-var">result</span>;
 });</code></pre>
-      </div>
-      <p class="muted" style="font-size:13.5px;margin-top:6px">That&#8217;s the whole API. Everything else is automatic.</p>
-    </section>
+    </div>
+    <p class="muted fade-in-section" style="font-size:12px;font-family:var(--mono);margin-top:-8px">That's the whole API. Everything else is automatic.</p>
 
-    <!-- Live activity feed -->
-    <div class="fade-in-section">
-      <div class="section-h-v2" style="margin-top:48px">Live activity</div>
-      <div id="activity-feed" class="activity-feed">
-        <div class="activity-row"><span class="muted">Loading&#8230;</span></div>
-      </div>
+    <!-- Live activity -->
+    <div class="section-label fade-in-section">Live</div>
+    <div id="activity-feed" class="activity-feed fade-in-section">
+      <div class="activity-row"><span class="muted">Loading&#8230;</span></div>
     </div>
 
     <!-- How it works -->
-    <div class="fade-in-section">
-      <div class="section-h-v2">How it works</div>
-      <div class="steps-v2">
-        <div class="step-card-v2">
-          <div class="step-num-v2">01 &mdash; INSTRUMENT</div>
-          <div class="step-title-v2">One line of code</div>
-          <div class="step-desc-v2">Wrap your agent tasks with <code>agent.task()</code>. The SDK batches and ships events in the background. Zero latency overhead.</div>
-        </div>
-        <div class="step-card-v2">
-          <div class="step-num-v2">02 &mdash; OBSERVE</div>
-          <div class="step-title-v2">Live dashboard</div>
-          <div class="step-desc-v2">Every event streams to your dashboard in real time via WebSockets. Task durations, LLM costs, eval scores, failure patterns &#8212; all automatic.</div>
-        </div>
-        <div class="step-card-v2">
-          <div class="step-num-v2">03 &mdash; SHARE</div>
-          <div class="step-title-v2">Public profile + badge</div>
-          <div class="step-desc-v2">Your agent gets a public page at <code>/u/you/agent</code>. Drop the SVG badge in your README and it updates live. Share compare URLs. Go viral.</div>
-        </div>
+    <div class="section-label fade-in-section">How it works</div>
+    <div class="steps-v2 fade-in-section">
+      <div class="step-card-v2">
+        <div class="step-num-v2">01</div>
+        <div class="step-title-v2">Instrument</div>
+        <div class="step-desc-v2">Wrap agent tasks with <code style="font-size:11px">agent.task()</code>. SDK batches events in the background. Zero latency overhead.</div>
+      </div>
+      <div class="step-card-v2">
+        <div class="step-num-v2">02</div>
+        <div class="step-title-v2">Observe</div>
+        <div class="step-desc-v2">Events stream to your dashboard in real time. Task durations, LLM costs, eval scores, failure patterns.</div>
+      </div>
+      <div class="step-card-v2">
+        <div class="step-num-v2">03</div>
+        <div class="step-title-v2">Share</div>
+        <div class="step-desc-v2">Public profile at <code style="font-size:11px">/u/you/agent</code>. SVG badge for your README. Compare URLs. Go viral.</div>
       </div>
     </div>
 
     <!-- What you get -->
-    <div class="fade-in-section">
-      <div class="section-h-v2">What you get</div>
-      <div class="feature-grid-v2">
-        <div class="feature-card-v2">
-          <strong>Live dashboard</strong>
-          <span>WebSocket event stream, p50/p95 latency, per-task timeline</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>Public profile</strong>
-          <span>Server-rendered, OG-optimized at /u/:login/:slug</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>README badge</strong>
-          <span>KV-cached SVG, GitHub camo-friendly, updates every 60s</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>LLM-as-judge eval</strong>
-          <span>Every task auto-scored 0&#8211;1 by Llama 3.3 70B via Workers AI</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>AI failure insights</strong>
-          <span>k-means clustering + LLM describes your failure patterns</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>Compare URLs</strong>
-          <span>/vs/@you/agent1/@them/agent2 &#8212; tweet-bait, shareable benchmarks</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>Embeddable widget</strong>
-          <span>iframe-ready mini-dashboard, 3 sizes, dark/light</span>
-        </div>
-        <div class="feature-card-v2">
-          <strong>Leaderboard</strong>
-          <span>Top agents by runs, success rate, eval score, or cost efficiency</span>
-        </div>
+    <div class="section-label fade-in-section">What you get</div>
+    <div class="feature-grid-v2 fade-in-section">
+      <div class="feature-card-v2">
+        <strong>Live dashboard</strong>
+        <span>WebSocket event stream, p50/p95 latency, per-task timeline</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>Public profile</strong>
+        <span>Server-rendered, OG-optimized at /u/:login/:slug</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>README badge</strong>
+        <span>KV-cached SVG, GitHub camo-friendly, updates every 60s</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>LLM-as-judge eval</strong>
+        <span>Every task auto-scored 0&#8211;1 by Llama 3.3 70B via Workers AI</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>Failure clustering</strong>
+        <span>k-means clustering + LLM describes your failure patterns</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>Compare URLs</strong>
+        <span>/vs/@you/agent1/@them/agent2 &#8212; shareable benchmarks</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>Embeddable widget</strong>
+        <span>iframe-ready mini-dashboard, 3 sizes, dark/light</span>
+      </div>
+      <div class="feature-card-v2">
+        <strong>Leaderboard</strong>
+        <span>Top agents by runs, success rate, eval score, or cost</span>
       </div>
     </div>
 
-    <!-- Comparison table -->
-    <div class="fade-in-section">
-      <div class="section-h-v2">Why not LangSmith, Helicone, Braintrust?</div>
-      <div class="compare-wrap-v2">
-        <table class="compare-table-v2">
-          <thead>
-            <tr>
-              <th></th>
-              <th>LangSmith</th>
-              <th>Helicone</th>
-              <th>Braintrust</th>
-              <th class="bench-col">Bench</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Free tier that actually works</td>
-              <td><span class="warn">&#9651;</span></td>
-              <td><span class="warn">&#9651;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Public profiles</td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Embeddable README badge</td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Realtime streaming</td>
-              <td><span class="warn">&#9651;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Compare agents publicly</td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>AI failure clustering</td>
-              <td><span class="warn">&#9651;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Open source</td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>One-line SDK</td>
-              <td><span class="warn">&#9651;</span></td>
-              <td><span class="check">&#10003;</span></td>
-              <td><span class="warn">&#9651;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-            <tr>
-              <td>Built on the edge</td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td><span class="cross">&#10005;</span></td>
-              <td class="bench-col"><span class="check">&#10003;</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <!-- Comparison -->
+    <div class="section-label fade-in-section">vs. the rest</div>
+    <div class="compare-wrap-v2 fade-in-section">
+      <table class="compare-table-v2">
+        <thead>
+          <tr>
+            <th></th>
+            <th>LangSmith</th>
+            <th>Helicone</th>
+            <th>Braintrust</th>
+            <th class="bench-col">Bench</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Free tier</td><td><span class="warn">&#9651;</span></td><td><span class="warn">&#9651;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Public profiles</td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>README badge</td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Realtime streaming</td><td><span class="warn">&#9651;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Compare agents</td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Failure clustering</td><td><span class="warn">&#9651;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Open source</td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>One-line SDK</td><td><span class="warn">&#9651;</span></td><td><span class="check">&#10003;</span></td><td><span class="warn">&#9651;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+          <tr><td>Edge-native</td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td><span class="cross">&#10005;</span></td><td class="bench-col"><span class="check">&#10003;</span></td></tr>
+        </tbody>
+      </table>
     </div>
 
-    <!-- Testimonials -->
-    <div class="fade-in-section">
-      <div class="section-h-v2">What devs say</div>
-      <div class="quotes-v2">
-        <div class="quote-card-v2">
-          <p>&#8220;I can finally see what my agent is actually doing between LLM calls. The failure clustering found a pattern I&#8217;d been debugging for a week.&#8221;</p>
-          <div class="quote-by">@fjordai &#183; doc-summarizer &#183; 4.3k runs</div>
-        </div>
-        <div class="quote-card-v2">
-          <p>&#8220;The badge in my README gets more clicks than my npm downloads. People actually want to watch agents work.&#8221;</p>
-          <div class="quote-by">@lemonade-labs &#183; claude-code-helper &#183; 1.2k runs</div>
-        </div>
-        <div class="quote-card-v2">
-          <p>&#8220;The compare URL is hilarious. I sent it to my cofounder and we both watched it in real time. I lost. Shipping a fix now.&#8221;</p>
-          <div class="quote-by">@amber-deck &#183; pr-reviewer</div>
-        </div>
-      </div>
+    <!-- Stack -->
+    <div class="section-label fade-in-section">Stack</div>
+    <div class="chip-row fade-in-section">
+      <span class="chip">Workers</span>
+      <span class="chip">Durable Objects</span>
+      <span class="chip">Workers AI</span>
+      <span class="chip">D1</span>
+      <span class="chip">KV</span>
+      <span class="chip">Workflows</span>
+      <span class="chip">Browser Rendering</span>
     </div>
+    <p class="fade-in-section" style="font-size:12px;color:var(--text-dim);font-family:var(--mono);margin:4px 0 0">9 Cloudflare products. Every one earns its place.</p>
 
-    <!-- Tech stack -->
-    <div class="fade-in-section">
-      <div class="section-h-v2">Built on Cloudflare</div>
-      <div class="chip-row">
-        <span class="chip-v2">Workers</span>
-        <span class="chip-v2">Durable Objects</span>
-        <span class="chip-v2">Workers AI</span>
-        <span class="chip-v2">D1</span>
-        <span class="chip-v2">KV</span>
-        <span class="chip-v2">Workflows</span>
-        <span class="chip-v2">Browser Rendering</span>
-      </div>
-      <p style="font-size:12.5px;color:var(--text-dim);margin:10px 0 0">9 products. Every one earns its place. Agents run at the edge, globally, without cold starts.</p>
-    </div>
-
-    <!-- Footer -->
-    <footer class="landing-footer-v2">
+    <footer class="landing-footer">
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-        <span>&#127919; bench &#183; open source &#183; MIT</span>
+        <span>bench · open source · MIT</span>
         <a href="/leaderboard" class="link-muted">leaderboard</a>
-        <a href="/try" class="link-muted">try it</a>
-        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">github</a>
+        <a href="/try" class="link-muted">try</a>
+        <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">source</a>
       </div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
         <a href="https://x.com/virajmishra_" class="link-muted" target="_blank" rel="noopener">@virajmishra_</a>
-        <a href="https://workers.cloudflare.com/" class="cf-badge-v2" target="_blank" rel="noopener">
-          <svg width="12" height="12" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <ellipse cx="100" cy="130" rx="95" ry="40" fill="#e50914"/>
-            <ellipse cx="100" cy="110" rx="75" ry="55" fill="#faae40"/>
-          </svg>
-          Powered by Cloudflare
-        </a>
+        <a href="https://workers.cloudflare.com/" class="cf-badge-v2" target="_blank" rel="noopener">Cloudflare Workers</a>
       </div>
     </footer>
 
   </div>
 
-  <!-- Floating particle system -->
-  <script>
-    (function() {
-      const c = document.getElementById('hero-particles');
-      if (!c) return;
-      const ctx = c.getContext('2d');
-      let w, h, particles = [];
-      function resize() {
-        const r = window.devicePixelRatio || 1;
-        const rect = c.getBoundingClientRect();
-        w = rect.width; h = rect.height;
-        c.width = w * r; c.height = h * r;
-        ctx.scale(r, r);
-      }
-      function init() {
-        resize();
-        particles = [];
-        const count = Math.min(40, Math.floor(w / 20));
-        for (let i = 0; i < count; i++) {
-          particles.push({
-            x: Math.random() * w, y: Math.random() * h,
-            vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.2,
-            r: Math.random() * 1.5 + 0.5,
-            color: Math.random() > 0.7 ? 'rgba(229,9,20,' : 'rgba(255,255,255,',
-            alpha: Math.random() * 0.5 + 0.15
-          });
-        }
-      }
-      function draw() {
-        ctx.clearRect(0, 0, w, h);
-        for (const p of particles) {
-          p.x += p.vx; p.y += p.vy;
-          if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
-          if (p.y < 0) p.y = h; if (p.y > h) p.y = 0;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = p.color + p.alpha + ')';
-          ctx.fill();
-        }
-        requestAnimationFrame(draw);
-      }
-      init();
-      window.addEventListener('resize', init);
-      draw();
-    })();
-  </script>
-
   <script src="/app.js" type="module"></script>
+  <script src="/visuals.js" type="module"></script>
   <script type="module">
     const $ = (s) => document.querySelector(s);
 
@@ -384,7 +219,6 @@
       return String(n);
     };
 
-    // Count-up animation for a single DOM element
     function countUp(el, target, duration) {
       if (target == null || isNaN(Number(target))) { el.textContent = "—"; return; }
       const dur = duration || 800;
@@ -399,13 +233,12 @@
       requestAnimationFrame(tick);
     }
 
-    // Build one activity feed row from a /api/recent record, using only safe DOM methods
     const EV_KINDS = ["task.end ✓", "llm.call", "task.start", "task.end ✗", "llm.call"];
 
     function buildActivityRow(r) {
       const hasRecent = r.last_event_at && (Date.now() - new Date(r.last_event_at).getTime()) < 300_000;
       const isSuccess = (r.success_runs || 0) >= (r.total_runs || 1) / 2;
-      const dotColor = hasRecent ? (isSuccess ? "#10b981" : "#ef4444") : "#52525b";
+      const dotColor = hasRecent ? (isSuccess ? "#10b981" : "#ef4444") : "#3f3f46";
       const kindIdx = Math.abs(((r.slug || "").length + (r.total_runs || 0)) % EV_KINDS.length);
       const kind = hasRecent ? EV_KINDS[kindIdx] : "idle";
 
@@ -461,7 +294,7 @@
           empty.className = "activity-row";
           const msg = document.createElement("span");
           msg.className = "muted";
-          msg.textContent = "No public agents yet. Be the first — sign in with GitHub.";
+          msg.textContent = "No public agents yet. Be the first.";
           empty.appendChild(msg);
           feed.appendChild(empty);
         } else {
@@ -473,8 +306,6 @@
 
     async function loadAndRenderStats() {
       try {
-        // /api/stats returns MetricsDO shape: { agents_total, agents_live, tasks_total, tasks_today }
-        // Fallback: derive from /api/recent when MetricsDO isn't warmed up yet
         let agents = null, tasks = null, avgScore = null;
 
         try {
@@ -488,7 +319,6 @@
           }
         } catch {}
 
-        // Always pull recent for avg eval score (MetricsDO doesn't track it)
         const recent = await fetch("/api/recent").then((r) => r.json()).catch(() => []);
         if (agents == null) agents = recent.length;
         if (tasks == null) tasks = recent.reduce((a, r) => a + (r.total_runs || 0), 0);
@@ -509,7 +339,6 @@
       } catch {}
     }
 
-    // Check if already signed in — swap nav CTA to dashboard link
     async function checkAuth() {
       try {
         const r = await fetch("/api/me");
@@ -517,7 +346,7 @@
           const me = await r.json();
           const cta = $("#nav-cta");
           if (cta && me && me.login) {
-            cta.textContent = "Dashboard →";
+            cta.textContent = "dashboard";
             cta.href = "/dashboard";
           }
         }
@@ -528,8 +357,6 @@
       loadAndRenderActivity();
       loadAndRenderStats();
       checkAuth();
-
-      // Refresh activity every 10s, stats every 30s
       setInterval(loadAndRenderActivity, 10_000);
       setInterval(loadAndRenderStats, 30_000);
     }

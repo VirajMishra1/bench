@@ -94,7 +94,7 @@ function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: strin
   <rect x="0" y="0" width="1200" height="6" fill="url(#accent)"/>
 
   <!-- brand -->
-  <text x="80" y="98" font-size="28" font-family="ui-sans-serif, system-ui">🎯</text>
+  <text x="80" y="98" font-size="28" font-family="ui-monospace, monospace" font-weight="bold" fill="#e50914">b</text>
   <text x="118" y="98" font-size="28" font-family="ui-sans-serif, system-ui" fill="#f4f4f5" font-weight="700">bench</text>
   <text x="190" y="98" font-size="16" font-family="ui-monospace, monospace" fill="#71717a">the home for your AI agents</text>
 
@@ -132,7 +132,7 @@ function statCell(x: number, label: string, value: string, color = "#f4f4f5"): s
 function renderError(msg: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#0a0a0c"/>
-<text x="600" y="315" font-size="32" font-family="ui-sans-serif, system-ui" fill="#ef4444" text-anchor="middle">🎯 ${escape(msg)}</text>
+<text x="600" y="315" font-size="32" font-family="ui-sans-serif, system-ui" fill="#ef4444" text-anchor="middle">${escape(msg)}</text>
 </svg>`;
 }
 

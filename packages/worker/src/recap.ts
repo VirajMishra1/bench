@@ -117,25 +117,25 @@ function render(env: Env, user: UserRow, agents: AgentRecap[]): string {
 <meta name="description" content="${esc(user.github_login)}'s agents had a ${esc(week.toLowerCase())} week — ${totalRuns} runs, ${totalWins} wins, ${formatCost(totalCost)} spent." />
 <meta property="og:title" content="@${esc(user.github_login)} had a ${esc(week.toLowerCase())} week" />
 <meta property="og:description" content="${totalRuns} runs · ${totalWins} wins · ${formatCost(totalCost)} this week" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
   .rc-shell { max-width: 760px; margin: 0 auto; padding: 50px 24px 80px; }
   .rc-hero { text-align: center; margin-bottom: 36px; }
-  .rc-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--text-muted); margin-bottom: 12px; }
-  .rc-title { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .rc-eyebrow { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-muted); margin-bottom: 12px; }
+  .rc-title { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 14px; }
   .rc-vibe { color: var(--accent); }
-  .rc-meta { display: flex; justify-content: center; gap: 28px; font-family: ui-monospace, monospace; font-size: 13px; color: var(--text-dim); }
+  .rc-meta { display: flex; justify-content: center; gap: 28px; font-family: var(--mono); font-size: 13px; color: var(--text-dim); }
   .rc-meta strong { color: var(--text); font-size: 18px; display: block; margin-bottom: 2px; }
-  .rc-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; margin-bottom: 14px; }
+  .rc-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 14px; }
   .rc-card h3 { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
   .rc-card h3 a { color: var(--text); text-decoration: none; }
   .rc-card h3 a:hover { color: var(--accent); }
-  .rc-row { display: flex; gap: 22px; font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--text-dim); margin: 14px 0; flex-wrap: wrap; }
+  .rc-row { display: flex; gap: 22px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin: 14px 0; flex-wrap: wrap; }
   .rc-row span strong { color: var(--text); }
   .rc-moment { border-left: 2px solid var(--green); padding: 8px 0 8px 12px; margin: 10px 0; font-size: 13px; color: var(--text-muted); }
   .rc-moment.loss { border-color: var(--red); }
-  .rc-moment-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-faint); margin-bottom: 4px; }
+  .rc-moment-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-faint); margin-bottom: 4px; }
   .rc-share { display: flex; gap: 10px; justify-content: center; margin-top: 30px; }
   .delta-up { color: var(--green); }
   .delta-down { color: var(--red); }
@@ -146,7 +146,7 @@ function render(env: Env, user: UserRow, agents: AgentRecap[]): string {
 <div class="rc-shell">
 
   <header style="display:flex;justify-content:space-between;align-items:center;margin-bottom:40px">
-    <a href="/" class="brand">🎯 <span>bench</span></a>
+    <a href="/" class="brand">bench</a>
     <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
       <a href="/u/${enc(user.github_login)}" class="link-muted">@${esc(user.github_login)}</a>
       <a href="/leaderboard" class="link-muted">leaderboard</a>
@@ -172,10 +172,11 @@ function render(env: Env, user: UserRow, agents: AgentRecap[]): string {
   </div>
 
   <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
-    🎯 bench · weekly recap · <a href="/" class="link-muted">bench.dev</a>
+    bench · weekly recap · <a href="/" class="link-muted">bench.dev</a>
   </footer>
 
 </div>
+<script src="/visuals.js" type="module"></script>
 </body>
 </html>`;
 }
@@ -223,7 +224,7 @@ function weekVibe(runs: number, wins: number): string {
 function notFound(login: string): string {
   return `<!DOCTYPE html><html><head><title>Not found — Bench</title><link rel="stylesheet" href="/styles.css"/></head>
 <body class="theme-dark" style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:12px">
-<a href="/" class="brand" style="margin-bottom:20px">🎯 <span>bench</span></a>
+<a href="/" class="brand" style="margin-bottom:20px">bench</a>
 <div style="font-size:22px;font-weight:700">@${esc(login)} not found</div>
 <a href="/" class="link-muted" style="font-size:13px;margin-top:8px">← back to bench</a>
 </body></html>`;

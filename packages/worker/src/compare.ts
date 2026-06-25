@@ -144,31 +144,31 @@ function render(p: {
 <meta name="description" content="${escape(p.verdict)}" />
 <meta property="og:title" content="${escape(p.a.agent.slug)} vs ${escape(p.b.agent.slug)}" />
 <meta property="og:description" content="${escape(p.verdict)}" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
   .vs-shell { max-width: 860px; margin: 0 auto; padding: 36px 24px 80px; }
   .vs-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 36px; }
   .vs-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: stretch; margin-bottom: 24px; }
-  .vs-side { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 6px; }
-  .vs-side .handle { color: var(--text-muted); font-family: ui-monospace, monospace; font-size: 12.5px; }
-  .vs-side .slug   { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+  .vs-side { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 6px; }
+  .vs-side .handle { color: var(--text-muted); font-family: var(--mono); font-size: 12px; }
+  .vs-side .slug   { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
   .vs-side .desc   { color: var(--text-muted); font-size: 13px; margin-top: 4px; min-height: 36px; }
-  .vs-side a       { color: var(--accent); font-size: 12.5px; text-decoration: none; margin-top: 6px; }
+  .vs-side a       { color: var(--accent); font-size: 12px; text-decoration: none; margin-top: 6px; font-family: var(--mono); }
   .vs-side a:hover { color: var(--accent-hover); }
-  .vs-vs { display: flex; align-items: center; justify-content: center; font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; color: var(--text-dim); padding: 0 4px; }
-  .verdict-card { background: linear-gradient(180deg, #1a1a1f 0%, #131316 100%); border: 1px solid var(--border-strong); border-radius: 14px; padding: 18px 22px; margin-bottom: 18px; font-size: 14.5px; color: var(--text); }
-  .verdict-card .vlabel { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-dim); margin-bottom: 6px; }
-  .vs-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-  .vs-row { display: grid; grid-template-columns: 1fr 140px 1fr; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 13.5px; gap: 16px; }
+  .vs-vs { display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text-dim); padding: 0 4px; }
+  .verdict-card { background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 18px; font-size: 14px; color: var(--text); }
+  .verdict-card .vlabel { display: block; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); margin-bottom: 6px; }
+  .vs-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .vs-row { display: grid; grid-template-columns: 1fr 140px 1fr; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 13px; gap: 16px; }
   .vs-row:last-child { border-bottom: none; }
-  .vs-row.head    { background: #08080a; font-family: 'Inter', system-ui, sans-serif; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
+  .vs-row.head    { background: #08080a; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); }
   .vs-cell        { font-weight: 600; }
   .vs-cell.win    { color: var(--green); }
   .vs-cell.lose   { color: var(--text-dim); }
   .vs-cell.right  { text-align: right; }
   .vs-cell.left   { text-align: left; }
-  .vs-label       { text-align: center; color: var(--text-muted); font-family: 'Inter', sans-serif; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; }
+  .vs-label       { text-align: center; color: var(--text-muted); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 500; }
   .vs-actions     { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
 </style>
 </head>
@@ -176,7 +176,7 @@ function render(p: {
   <div class="vs-shell">
 
     <header class="vs-header">
-      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <a href="/" class="brand">bench</a>
       <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
         <a href="/leaderboard" class="link-muted">leaderboard</a>
         <a href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
@@ -222,10 +222,11 @@ function render(p: {
     </div>
 
     <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
-      🎯 bench · <a href="https://github.com/VirajMishra1/bench" class="link-muted">open source</a>
+      bench · <a href="https://github.com/VirajMishra1/bench" class="link-muted">open source</a>
     </footer>
 
   </div>
+<script src="/visuals.js" type="module"></script>
 </body>
 </html>`;
 }
@@ -243,7 +244,7 @@ function row(m: MetricRow): string {
 function notFound(what: string): string {
   return `<!DOCTYPE html><html><head><title>Not found</title><link rel="stylesheet" href="/styles.css" /></head>
   <body class="theme-dark"><main style="max-width:560px;margin:120px auto;padding:0 20px;text-align:center">
-  <p style="font-size:48px;margin:0">🎯</p>
+  <p style="font-size:32px;margin:0;font-family:var(--mono);font-weight:800;color:var(--accent)">b</p>
   <h1>${escape(what)} not found</h1>
   <p class="muted">Both agents must exist and be public.</p>
   <p><a href="/leaderboard" class="link">browse public agents →</a></p>

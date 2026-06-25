@@ -211,62 +211,57 @@ function renderProfile(params: {
 <meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} cost" />
 <meta property="og:image" content="${base}/og/${user.github_login}/${agent.slug}.png" />
 <meta property="twitter:card" content="summary_large_image" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
 /* Task table */
-.task-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 12.5px; }
-.task-table th { text-align: left; padding: 8px 12px; color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; border-bottom: 1px solid var(--border); }
+.task-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+.task-table th { text-align: left; padding: 8px 12px; color: var(--text-dim); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 500; border-bottom: 1px solid var(--border); }
 .task-table th:not(:first-child) { text-align: right; }
 .task-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .task-table tr:last-child td { border-bottom: none; }
 .task-table tr.task-row:hover td { background: rgba(255,255,255,.02); cursor: pointer; }
-.task-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.task-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--radius); font-size: 11px; font-weight: 600; white-space: nowrap; font-family: var(--mono); }
 .task-status.success { background: rgba(16,185,129,.15); color: #10b981; }
 .task-status.failed { background: rgba(239,68,68,.12); color: #ef4444; }
 .task-status.running { background: rgba(245,158,11,.12); color: #f59e0b; }
-/* Milestone banner */
-.milestone-banner { background: linear-gradient(135deg, #b20710, #e50914); color: #fff; padding: 14px 20px; border-radius: 12px; margin-bottom: 16px; font-weight: 600; font-size: 15px; text-align: center; }
-/* Copy buttons */
-.copy-btn { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; transition: background 120ms, color 120ms; }
+.milestone-banner { background: var(--accent); color: #fff; padding: 14px 20px; border-radius: var(--radius); margin-bottom: 16px; font-weight: 700; font-size: 14px; text-align: center; font-family: var(--mono); }
+.copy-btn { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: var(--radius); font-size: 11px; cursor: pointer; font-family: var(--mono); transition: background 120ms, color 120ms; }
 .copy-btn:hover { background: rgba(255,255,255,.1); color: var(--text); }
 .copy-btn.copied { background: rgba(16,185,129,.15); color: #10b981; border-color: rgba(16,185,129,.3); }
 .share-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.share-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
+.share-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); }
 .share-block { margin-bottom: 14px; }
 .share-block:last-child { margin-bottom: 0; }
-pre.share-code { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 12px; background: #050507; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 6px 0 0; overflow-x: auto; white-space: pre; color: var(--text-muted); }
-/* Compare section */
-.compare-card { background: linear-gradient(135deg, rgba(251,146,60,.06), rgba(251,146,60,.02)); border-color: rgba(251,146,60,.18); }
+pre.share-code { font-family: var(--mono); font-size: 12px; background: #050507; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 6px 0 0; overflow-x: auto; white-space: pre; color: var(--text-muted); }
+.compare-card { background: rgba(229,9,20,.04); border-color: rgba(229,9,20,.18); }
 .compare-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-/* Quip animation */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 .quip { animation: fade-up 0.5s ease both; animation-delay: 0.1s; opacity: 0; }
-/* Task modal */
-dialog.task-modal { background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 16px; color: var(--text); padding: 0; max-width: 680px; width: 92vw; }
-dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
+dialog.task-modal { background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); padding: 0; max-width: 680px; width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,.7); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); gap: 12px; }
 .modal-header-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.modal-title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-close { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); width: 28px; height: 28px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 120ms; }
+.modal-title { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-close { background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text-muted); width: 28px; height: 28px; border-radius: var(--radius); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 120ms; }
 .modal-close:hover { background: rgba(255,255,255,.12); color: var(--text); }
 .modal-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; max-height: 70vh; }
 .modal-section { display: flex; flex-direction: column; gap: 6px; }
-.modal-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
-.modal-content { background: #050507; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; line-height: 1.6; }
+.modal-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); }
+.modal-content { background: #050507; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; line-height: 1.6; }
 .modal-meta-row { display: flex; gap: 24px; flex-wrap: wrap; }
 .modal-meta-item { display: flex; flex-direction: column; gap: 3px; }
-.modal-score-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 6px; }
-.modal-score-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+.modal-score-bar { height: 4px; background: var(--border); border-radius: 1px; overflow: hidden; margin-top: 6px; }
+.modal-score-fill { height: 100%; border-radius: 1px; transition: width 0.4s ease; }
 </style>
 </head>
 <body class="theme-dark">
 <div class="profile-shell">
   <header class="profile-header">
-    <a href="/" class="brand">🎯 <span>bench</span></a>
+    <a href="/" class="brand">bench</a>
     <a href="/dashboard" class="link-muted">dashboard →</a>
   </header>
 
@@ -706,6 +701,7 @@ document.querySelectorAll("tr.task-row").forEach(function(row) {
   open();
 })();
 </script>
+<script src="/visuals.js" type="module"></script>
 
 </body>
 </html>`;
@@ -714,7 +710,7 @@ document.querySelectorAll("tr.task-row").forEach(function(row) {
 function notFoundPage(what: string): string {
   return `<!DOCTYPE html><html><head><title>Not found</title><link rel="stylesheet" href="/styles.css" /></head>
   <body class="theme-dark"><main style="max-width:560px;margin:120px auto;padding:0 20px;text-align:center">
-  <p style="font-size:48px;margin:0">🎯</p>
+  <p style="font-size:32px;margin:0;font-family:var(--mono);font-weight:800;color:var(--accent)">b</p>
   <h1 style="margin:24px 0 8px">${escape(what)}</h1>
   <p class="muted">No public agent here yet. Maybe it's still being indexed, or maybe it's private.</p>
   <p><a href="/" class="link">Back to bench</a></p>

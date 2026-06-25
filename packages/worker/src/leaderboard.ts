@@ -91,19 +91,19 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
 <meta name="description" content="The most active public AI agents on Bench, ranked by ${p.sortLabel}. Updated live." />
 <meta property="og:title" content="Bench Leaderboard" />
 <meta property="og:description" content="The most active public AI agents on Bench, updated live." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
   .lb-shell { max-width: 880px; margin: 0 auto; padding: 50px 24px 80px; }
   .lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 22px; }
-  .lb-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); font-size: 12.5px; text-decoration: none; transition: border-color 120ms, color 120ms; }
+  .lb-tab { padding: 6px 12px; border-radius: var(--radius); border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-family: var(--mono); text-decoration: none; transition: border-color 120ms, color 120ms; }
   .lb-tab:hover { color: var(--text); border-color: var(--border-strong); }
-  .lb-tab.active { background: var(--accent); color: #18181b; border-color: var(--accent); }
-  .lb-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-  .lb-row { display: grid; grid-template-columns: 40px 1fr 90px 90px 90px 120px; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 13px; }
+  .lb-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .lb-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .lb-row { display: grid; grid-template-columns: 40px 1fr 90px 90px 90px 120px; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 13px; }
   .lb-row:last-child { border-bottom: none; }
   .lb-row:hover { background: rgba(255,255,255,.025); }
-  .lb-row.head { font-family: 'Inter', system-ui, sans-serif; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); background: #08080a; }
+  .lb-row.head { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); background: #08080a; }
   .lb-rank { color: var(--text-dim); font-weight: 600; font-family: ui-monospace, monospace; font-size: 12.5px; }
   .lb-rank.gold { color: #fbbf24; }
   .lb-rank.silver { color: #d4d4d8; }
@@ -125,7 +125,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
   <div class="lb-shell">
 
     <header style="display:flex;justify-content:space-between;align-items:center">
-      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <a href="/" class="brand">bench</a>
       <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
         <a href="/" class="link-muted">home</a>
         <a href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
@@ -166,7 +166,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
     </div>
 
     <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
-      🎯 bench · open source · MIT · <a href="https://github.com/VirajMishra1/bench" class="link-muted">github</a>
+      bench · open source · MIT · <a href="https://github.com/VirajMishra1/bench" class="link-muted">github</a>
     </footer>
 
   </div>
@@ -177,6 +177,7 @@ function filterLb(q) {
   rows.forEach(r => { r.style.display = (!lq || r.dataset.q.includes(lq)) ? '' : 'none'; });
 }
 </script>
+<script src="/visuals.js" type="module"></script>
 </body>
 </html>`;
 }

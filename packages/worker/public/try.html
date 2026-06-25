@@ -4,44 +4,53 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Try Bench — no signup</title>
-  <meta name="description" content="Watch Bench observe a demo AI agent. Click buttons, see events stream in real time. No signup required." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Watch Bench observe a demo AI agent in real time. No signup required." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
     .try-shell { max-width: 720px; margin: 0 auto; padding: 36px 24px 80px; }
     .try-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 36px; }
 
-    .try-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 24px; }
-    .try-btn { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text); cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; transition: border-color 120ms, transform 80ms; }
-    .try-btn:hover { border-color: var(--accent); }
-    .try-btn:active { transform: scale(0.97); }
-    .try-btn .emoji { font-size: 20px; }
-    .try-btn .label { font-size: 13.5px; }
+    .try-buttons {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; margin-bottom: 20px;
+    }
+    .try-btn {
+      padding: 14px 16px;
+      border: none; border-radius: 0;
+      background: var(--bg-elev); color: var(--text);
+      cursor: pointer; font-family: var(--mono); font-size: 13px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+      transition: background 100ms;
+    }
+    .try-btn:hover { background: rgba(255,255,255,0.03); }
+    .try-btn:active { opacity: 0.85; }
+    .try-btn .emoji { font-size: 16px; margin-bottom: 2px; }
+    .try-btn .label { font-size: 13px; }
     .try-btn .desc { font-size: 11px; font-weight: 400; color: var(--text-muted); }
 
     .ticker {
-      background: #050507;
+      background: var(--bg-deep);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      max-height: 320px;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      max-height: 300px;
       overflow-y: auto;
-      font-family: ui-monospace, monospace;
-      font-size: 12.5px;
-      display: flex;
-      flex-direction: column;
+      font-family: var(--mono);
+      font-size: 12px;
+      display: flex; flex-direction: column;
     }
     .ticker-row {
-      padding: 8px 4px;
+      padding: 6px 2px;
       border-bottom: 1px solid var(--border);
-      display: flex;
-      gap: 10px;
-      animation: slide-in 0.4s ease;
+      display: flex; gap: 8px;
+      animation: slide-in 0.3s ease;
     }
     .ticker-row:last-child { border-bottom: none; }
-    @keyframes slide-in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
     .ticker-row .ts { color: var(--text-dim); flex-shrink: 0; font-size: 11px; }
-    .ticker-row .kind { font-weight: 600; flex-shrink: 0; min-width: 78px; }
+    .ticker-row .kind { font-weight: 600; flex-shrink: 0; min-width: 72px; }
     .ticker-row .kind.start { color: #60a5fa; }
     .ticker-row .kind.end-success { color: var(--green); }
     .ticker-row .kind.end-failed { color: var(--red); }
@@ -50,49 +59,51 @@
     .ticker-row .body { color: var(--text-muted); flex: 1; min-width: 0; word-break: break-word; }
 
     .signup-cta {
-      background: linear-gradient(180deg, #b20710 0%, #831010 100%);
+      background: var(--accent);
       color: #fff;
-      padding: 22px;
-      border-radius: 14px;
-      margin: 24px 0;
+      padding: 18px;
+      border-radius: var(--radius);
+      margin: 20px 0;
       display: none;
-      animation: slide-in 0.5s ease;
+      animation: slide-in 0.4s ease;
     }
     .signup-cta.show { display: block; }
-    .signup-cta h2 { margin: 0 0 8px; font-size: 18px; }
-    .signup-cta p { margin: 0 0 14px; opacity: 0.85; font-size: 14px; }
-    .signup-cta a { background: #18181b; color: #e50914; padding: 9px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 13.5px; display: inline-block; }
-    .signup-cta a:hover { background: #27272a; }
+    .signup-cta h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+    .signup-cta p { margin: 0 0 12px; opacity: 0.85; font-size: 13px; }
+    .signup-cta a {
+      background: var(--bg); color: var(--accent);
+      padding: 7px 14px; border-radius: var(--radius);
+      font-weight: 600; text-decoration: none; font-size: 13px;
+      font-family: var(--mono); display: inline-block;
+    }
+    .signup-cta a:hover { background: var(--bg-elev); }
 
-    .try-hint { color: var(--text-muted); font-size: 13px; margin: 0 0 18px; }
+    .try-hint { color: var(--text-muted); font-size: 13px; margin: 0 0 16px; }
   </style>
 </head>
-<body class="theme-dark">
+<body>
   <div class="try-shell">
 
     <div class="try-h">
-      <a href="/" class="brand">🎯 <span>bench</span></a>
-      <a href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
+      <a href="/" class="brand">bench</a>
+      <a href="/auth/github" class="btn btn-primary" style="padding:5px 12px;font-size:12px">sign in</a>
     </div>
 
-    <div class="muted" style="font-size:11.5px;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px">test drive</div>
-    <h1 style="font-size:30px;margin:0 0 8px;letter-spacing:-0.02em">A demo agent. No signup.</h1>
-    <p class="try-hint">Click a button below. Watch Bench record what your agent did — exactly like it would for a real one.</p>
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px">sandbox</div>
+    <h1 style="font-size:26px;margin:0 0 6px;letter-spacing:-0.03em;font-weight:800">Demo agent. No signup.</h1>
+    <p class="try-hint">Click a button. Watch Bench record events in real time — exactly like it would for a real agent.</p>
 
     <div class="try-buttons">
       <button class="try-btn" data-action="success">
-        <span class="emoji">✅</span>
-        <span class="label">Run a task</span>
+        <span class="label">run task</span>
         <span class="desc">Spawn a successful task</span>
       </button>
       <button class="try-btn" data-action="failure">
-        <span class="emoji">💥</span>
-        <span class="label">Make it fail</span>
+        <span class="label">make it fail</span>
         <span class="desc">Spawn a failed task</span>
       </button>
       <button class="try-btn" data-action="cost">
-        <span class="emoji">💸</span>
-        <span class="label">Burn some money</span>
+        <span class="label">burn money</span>
         <span class="desc">Expensive LLM call</span>
       </button>
     </div>
@@ -102,42 +113,42 @@
     </div>
 
     <div class="card">
-      <div class="card-header">Demo agent · <span class="muted">@you / demo-agent</span></div>
-      <div class="stats-grid" style="margin-top:12px">
+      <div class="card-header">demo-agent &middot; <span class="muted">@you/demo-agent</span></div>
+      <div class="stats-grid" style="margin-top:10px">
         <div class="stat-card">
           <div class="stat-label">runs</div>
           <div class="stat-value" id="stat-runs">0</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">success rate</div>
-          <div class="stat-value" id="stat-success">—</div>
+          <div class="stat-label">success</div>
+          <div class="stat-value" id="stat-success">&#8212;</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">total cost</div>
+          <div class="stat-label">cost</div>
           <div class="stat-value" id="stat-cost">$0.00</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">p50 latency</div>
-          <div class="stat-value" id="stat-p50">—</div>
+          <div class="stat-label">p50</div>
+          <div class="stat-value" id="stat-p50">&#8212;</div>
         </div>
       </div>
     </div>
 
     <div class="signup-cta" id="cta">
-      <h2>You get it. Now do this for your real agent.</h2>
+      <h2>Now do this for your real agent.</h2>
       <p>One line of code. Live dashboard, public profile, README badge. Free.</p>
-      <a href="/auth/github">Sign in with GitHub →</a>
+      <a href="/auth/github">Sign in with GitHub</a>
     </div>
 
     <div class="card">
-      <div class="card-header">Live event stream</div>
+      <div class="card-header">Event stream</div>
       <div class="ticker" id="ticker">
-        <div class="ticker-row"><span class="kind log">log</span><span class="body muted">Click a button above to start ↑</span></div>
+        <div class="ticker-row"><span class="kind log">ready</span><span class="body muted">Click a button above to start</span></div>
       </div>
     </div>
 
-    <footer style="margin-top:40px;text-align:center;color:var(--text-faint);font-size:12px">
-      🎯 bench · this sandbox runs in your browser · no data sent · <a href="https://github.com/VirajMishra1/bench" class="link-muted">source</a>
+    <footer style="margin-top:36px;text-align:center;color:var(--text-faint);font-size:11px;font-family:var(--mono)">
+      bench &middot; runs in your browser &middot; no data sent &middot; <a href="https://github.com/VirajMishra1/bench" class="link-muted">source</a>
     </footer>
 
   </div>
@@ -147,34 +158,29 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 
 const QUIPS = {
-  hot:  ["demo-agent is cooking. Don't touch anything.", "demo-agent is on a roll. Keep going."],
-  cold: ["demo-agent is going through it today.", "Rough morning for demo-agent."],
-  first:["First event in. We see you.", "First task in the books."],
-  steady:["demo-agent is steady. Doing its job.", "demo-agent is quietly working."],
+  hot:  ["demo-agent is cooking.", "demo-agent is on a roll."],
+  cold: ["demo-agent is going through it.", "Rough morning for demo-agent."],
+  first:["First event in.", "First task in the books."],
+  steady:["demo-agent is steady.", "demo-agent is working."],
 };
 
-const STATE = {
-  runs: 0,
-  successes: 0,
-  cost: 0,
-  durations: [],
-};
+const STATE = { runs: 0, successes: 0, cost: 0, durations: [] };
 
 const TASK_TEMPLATES = {
   success: [
-    { name: "search",       input: '{"query":"cloudflare workers docs"}',  output: '{"results":12}',         duration: 340 + Math.floor(Math.random() * 200), cost: 0.0008 },
-    { name: "summarize",    input: '{"doc":"strategy-q3.pdf"}',           output: '{"summary":"42 words"}', duration: 1200 + Math.floor(Math.random() * 800), cost: 0.0015 },
-    { name: "answer",       input: '{"question":"what is 2+2?"}',         output: '{"answer":"4"}',         duration: 240 + Math.floor(Math.random() * 100), cost: 0.0003 },
-    { name: "draft_email",  input: '{"recipient":"sam"}',                 output: '{"sent":true}',          duration: 850 + Math.floor(Math.random() * 300), cost: 0.0011 },
-    { name: "review_pr",    input: '{"pr":"#142","files":4}',             output: '{"comments":6,"verdict":"approve"}', duration: 2100 + Math.floor(Math.random() * 600), cost: 0.0023 },
+    { name: "search", input: '{"query":"cloudflare workers docs"}', output: '{"results":12}', duration: 340 + Math.floor(Math.random() * 200), cost: 0.0008 },
+    { name: "summarize", input: '{"doc":"strategy-q3.pdf"}', output: '{"summary":"42 words"}', duration: 1200 + Math.floor(Math.random() * 800), cost: 0.0015 },
+    { name: "answer", input: '{"question":"what is 2+2?"}', output: '{"answer":"4"}', duration: 240 + Math.floor(Math.random() * 100), cost: 0.0003 },
+    { name: "draft_email", input: '{"recipient":"sam"}', output: '{"sent":true}', duration: 850 + Math.floor(Math.random() * 300), cost: 0.0011 },
+    { name: "review_pr", input: '{"pr":"#142","files":4}', output: '{"comments":6}', duration: 2100 + Math.floor(Math.random() * 600), cost: 0.0023 },
   ],
   failure: [
-    { name: "search",       input: '{"query":"???"}',                     output: 'Error: query too vague',  duration: 4200, cost: 0.0006 },
-    { name: "scrape",       input: '{"url":"https://locked.example.com"}', output: 'Error: 403 Forbidden',   duration: 8500, cost: 0.0002 },
-    { name: "answer",       input: '{"question":"undefined"}',            output: 'Error: model timeout',    duration: 15000, cost: 0.0040 },
+    { name: "search", input: '{"query":"???"}', output: 'Error: query too vague', duration: 4200, cost: 0.0006 },
+    { name: "scrape", input: '{"url":"locked.example.com"}', output: 'Error: 403 Forbidden', duration: 8500, cost: 0.0002 },
+    { name: "answer", input: '{"question":"undefined"}', output: 'Error: model timeout', duration: 15000, cost: 0.0040 },
   ],
   cost: [
-    { name: "deep_research", input: '{"topic":"crypto regulations 2026"}',  output: '{"report":"8200 words"}', duration: 42000 + Math.floor(Math.random() * 8000), cost: 0.0820 },
+    { name: "deep_research", input: '{"topic":"crypto regulations"}', output: '{"report":"8200 words"}', duration: 42000 + Math.floor(Math.random() * 8000), cost: 0.0820 },
   ],
 };
 
@@ -183,9 +189,7 @@ function pickTemplate(kind) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function ts() {
-  return new Date().toTimeString().slice(0, 8);
-}
+function ts() { return new Date().toTimeString().slice(0, 8); }
 
 function makeEl(tag, cls, text) {
   const n = document.createElement(tag);
@@ -234,28 +238,23 @@ function setQuip() {
 
 async function spawn(action) {
   const tpl = pickTemplate(action);
-
-  addRow("task.start", "start", `${tpl.name} · ${tpl.input}`);
+  addRow("task.start", "start", tpl.name + " · " + tpl.input);
   await sleep(120);
-  addRow("log",        "log",   `${tpl.name} · invoking model`);
+  addRow("log", "log", tpl.name + " · invoking model");
   await sleep(180);
-
   if (action === "cost") {
-    addRow("cost", "cost", `+$${tpl.cost.toFixed(4)} (large context)`);
+    addRow("cost", "cost", "+$" + tpl.cost.toFixed(4) + " (large context)");
     await sleep(160);
   }
-
   const status = action === "failure" ? "failed" : "success";
   const cls = action === "failure" ? "end-failed" : "end-success";
-  addRow("task.end", cls, `${tpl.name} · ${status} · ${tpl.duration}ms · $${tpl.cost.toFixed(4)}`);
-
+  addRow("task.end", cls, tpl.name + " · " + status + " · " + tpl.duration + "ms · $" + tpl.cost.toFixed(4));
   STATE.runs++;
   if (status === "success") STATE.successes++;
   STATE.cost += tpl.cost;
   STATE.durations.push(tpl.duration);
   renderStats();
   setQuip();
-
   if (STATE.runs >= 3) $("#cta").classList.add("show");
 }
 
@@ -265,6 +264,7 @@ $$(".try-btn").forEach(btn => {
   btn.addEventListener("click", () => spawn(btn.dataset.action));
 });
 </script>
+<script src="/visuals.js" type="module"></script>
 
 </body>
 </html>

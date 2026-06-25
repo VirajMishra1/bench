@@ -111,7 +111,7 @@ function renderEmbed(p: {
       <span class="dot"></span>
       <span class="handle">@${escape(user.github_login)} /</span>
       <span class="slug">${escape(agent.slug)}</span>
-      <span class="brand"><strong>🎯</strong> bench</span>
+      <span class="brand">bench</span>
     </div>
 
     <div class="stats">
@@ -146,7 +146,7 @@ function renderEmbed(p: {
 function renderError(msg: string, theme: "dark" | "light"): string {
   const bg = theme === "light" ? "#ffffff" : "#0a0a0c";
   const fg = theme === "light" ? "#18181b" : "#f4f4f5";
-  return `<!DOCTYPE html><html><head><style>html,body{margin:0;padding:20px;background:${bg};color:${fg};font-family:ui-sans-serif,system-ui}</style></head><body>🎯 <strong>${escape(msg)}</strong></body></html>`;
+  return `<!DOCTYPE html><html><head><style>html,body{margin:0;padding:20px;background:${bg};color:${fg};font-family:ui-sans-serif,system-ui}</style></head><body><strong>${escape(msg)}</strong></body></html>`;
 }
 
 function formatNumber(n: number): string {

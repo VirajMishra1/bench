@@ -245,7 +245,7 @@ export async function testWebhookHandler(c: Context<Ctx>) {
   if (!url) return c.json({ error: "no webhook URL configured" }, 400);
 
   const payload = {
-    text: "🎯 Bench test notification — your webhook is working!",
+    text: "Bench test notification — your webhook is working!",
     username: "Bench",
     icon_emoji: ":dart:",
     blocks: [
@@ -253,7 +253,7 @@ export async function testWebhookHandler(c: Context<Ctx>) {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: "*🎯 Bench — Test Notification*\nYour webhook is connected and working. You'll receive alerts here when tasks fail or milestones are hit.",
+          text: "*Bench — Test Notification*\nYour webhook is connected and working. You'll receive alerts here when tasks fail or milestones are hit.",
         },
       },
     ],

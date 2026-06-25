@@ -199,7 +199,7 @@ async function fireMilestoneIfCrossed(
     if (!url) return;
 
     const label = crossed >= 1000 ? `${crossed / 1000}k` : String(crossed);
-    const text = `🎯 *${agentSlug}* just hit *${label} runs* on Bench!`;
+    const text = `*${agentSlug}* just hit *${label} runs* on Bench!`;
     const cardUrl = `${baseUrl(env)}/milestone/${row.github_login}/${agentSlug}/${crossed}`;
     await fetch(url, {
       method: "POST",

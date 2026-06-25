@@ -4,459 +4,267 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dashboard — Bench</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='28'%3E🎯%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
-    /* ── Dashboard-specific overrides ──────────────────────────────── */
+    .dash-main { padding: 24px 32px 72px; max-width: 900px; }
 
-    .dash-main {
-      padding: 28px 32px 72px;
-      max-width: 900px;
-    }
-
-    /* aggregate stats row */
     .agg-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
       margin: 0 0 22px;
     }
 
-    /* agent card grid */
-    .agent-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .agent-grid { display: flex; flex-direction: column; gap: 6px; }
 
-    /* ── Agent card ─────────────────────────────────────────────────── */
+    /* Agent card */
     .agent-card {
       background: var(--bg-elev);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius);
       overflow: hidden;
-      transition: border-color 150ms;
+      transition: border-color 120ms;
     }
-    .agent-card:hover {
-      border-color: var(--border-strong);
-    }
+    .agent-card:hover { border-color: var(--border-strong); }
 
     .agent-card-top {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
-      cursor: default;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 14px; cursor: default;
     }
-
     .agent-status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
     }
     .agent-status-dot.live  { background: var(--green); animation: pulse 2s ease-in-out infinite; }
     .agent-status-dot.idle  { background: #3f3f46; }
     .agent-status-dot.never { background: #27272a; }
 
-    .agent-card-info {
-      flex: 1;
-      min-width: 0;
-    }
+    .agent-card-info { flex: 1; min-width: 0; }
     .agent-card-name {
-      font-size: 14px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .agent-card-slug {
-      font-family: ui-monospace, monospace;
-      font-size: 11.5px;
+      font-family: var(--mono); font-size: 11px;
       color: var(--text-muted);
-      background: rgba(255,255,255,.05);
+      background: rgba(255,255,255,0.04);
       border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 1px 6px; border-radius: var(--radius);
     }
     .agent-public-badge {
-      font-size: 10px;
-      text-transform: uppercase;
+      font-family: var(--mono);
+      font-size: 10px; text-transform: uppercase;
       letter-spacing: 0.1em;
-      padding: 2px 6px;
-      border-radius: 5px;
-      font-weight: 600;
+      padding: 1px 5px; border-radius: var(--radius); font-weight: 600;
     }
-    .agent-public-badge.public  { background: rgba(16,185,129,.12); color: var(--green); }
-    .agent-public-badge.private { background: rgba(113,113,122,.12); color: var(--text-faint); }
+    .agent-public-badge.public  { background: rgba(16,185,129,0.1); color: var(--green); }
+    .agent-public-badge.private { background: rgba(113,113,122,0.1); color: var(--text-faint); }
 
     .agent-card-meta {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-top: 5px;
+      display: flex; align-items: center; gap: 14px;
+      flex-wrap: wrap; margin-top: 4px;
     }
-    .agent-metric {
-      display: flex;
-      align-items: baseline;
-      gap: 4px;
-    }
+    .agent-metric { display: flex; align-items: baseline; gap: 4px; }
     .agent-metric-val {
-      font-size: 15px;
-      font-weight: 600;
-      font-family: ui-monospace, monospace;
+      font-size: 14px; font-weight: 600;
+      font-family: var(--mono); font-variant-numeric: tabular-nums;
     }
     .agent-metric-lbl {
-      font-size: 10.5px;
-      color: var(--text-dim);
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
+      font-size: 10px; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 0.08em;
     }
     .agent-metric-val.green { color: var(--green); }
     .agent-metric-val.amber { color: var(--amber); }
     .agent-metric-val.red   { color: var(--red); }
 
     .agent-last-seen {
-      margin-left: auto;
-      font-size: 11px;
-      color: var(--text-faint);
-      white-space: nowrap;
+      margin-left: auto; font-size: 11px;
+      color: var(--text-faint); white-space: nowrap;
+      font-family: var(--mono);
     }
 
     .agent-card-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 16px 0 0;
-    }
-    .btn-xs {
-      padding: 5px 11px;
-      font-size: 12.5px;
-      border-radius: 9px;
-      font-weight: 500;
-    }
-    .btn-danger {
-      background: transparent;
-      border: 1px solid rgba(239,68,68,.3);
-      color: var(--red);
-    }
-    .btn-danger:hover {
-      background: rgba(239,68,68,.08);
-      border-color: var(--red);
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 14px 0 0;
     }
 
-    /* chevron toggle */
+    /* Settings toggle */
     .settings-toggle {
       background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-dim);
-      border-radius: 9px;
-      padding: 5px 10px;
-      cursor: pointer;
-      font-size: 12px;
-      display: flex;
-      align-items: center;
-      gap: 5px;
+      border: 1px solid var(--border); color: var(--text-dim);
+      border-radius: var(--radius);
+      padding: 4px 8px; cursor: pointer;
+      font-size: 11px; font-family: var(--mono);
+      display: flex; align-items: center; gap: 4px;
       transition: border-color 120ms, color 120ms;
     }
     .settings-toggle:hover { border-color: var(--border-strong); color: var(--text-muted); }
-    .settings-toggle svg {
-      transition: transform 200ms;
-    }
+    .settings-toggle svg { transition: transform 200ms; }
     .settings-toggle.open svg { transform: rotate(180deg); }
 
-    /* ── Settings panel ─────────────────────────────────────────────── */
+    /* Settings panel */
     .agent-settings-panel {
       border-top: 1px solid var(--border);
-      padding: 16px;
-      background: rgba(0,0,0,.18);
+      padding: 14px; background: rgba(0,0,0,0.15);
       display: none;
     }
     .agent-settings-panel.open { display: block; }
 
     .settings-form {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
     }
     @media (max-width: 600px) { .settings-form { grid-template-columns: 1fr; } }
 
-    .form-group { display: flex; flex-direction: column; gap: 5px; }
-    .form-group.full-width { grid-column: 1 / -1; }
-    .form-label {
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-dim);
-    }
-    .form-input, .form-textarea {
-      background: #0d0d10;
-      border: 1px solid var(--border-strong);
-      border-radius: 9px;
-      color: var(--text);
-      font-size: 13.5px;
-      font-family: inherit;
-      padding: 8px 11px;
-      outline: none;
-      transition: border-color 120ms;
-    }
-    .form-input:focus, .form-textarea:focus {
-      border-color: var(--accent);
-    }
-    .form-textarea { resize: vertical; min-height: 64px; }
-
-    /* toggle switch */
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 4px 0;
-    }
-    .toggle-switch {
-      position: relative;
-      width: 36px;
-      height: 20px;
-      flex-shrink: 0;
-    }
-    .toggle-switch input { opacity: 0; width: 0; height: 0; }
-    .toggle-track {
-      position: absolute;
-      inset: 0;
-      background: #27272a;
-      border-radius: 20px;
-      cursor: pointer;
-      transition: background 150ms;
-    }
-    .toggle-switch input:checked + .toggle-track { background: var(--green); }
-    .toggle-track::after {
-      content: '';
-      position: absolute;
-      width: 14px; height: 14px;
-      left: 3px; top: 3px;
-      background: #fff;
-      border-radius: 50%;
-      transition: transform 150ms;
-    }
-    .toggle-switch input:checked + .toggle-track::after { transform: translateX(16px); }
-    .toggle-label { font-size: 13px; color: var(--text-muted); }
-
     .settings-footer {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-      padding-top: 12px;
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 12px; padding-top: 10px;
       border-top: 1px solid var(--border);
     }
     .settings-save-status {
-      font-size: 12px;
-      color: var(--green);
-      opacity: 0;
-      transition: opacity 300ms;
+      font-size: 11px; color: var(--green);
+      opacity: 0; transition: opacity 300ms;
+      font-family: var(--mono);
     }
     .settings-save-status.visible { opacity: 1; }
 
-    /* ── Tasks panel inside agent card ──────────────────────────────── */
-    .tasks-panel {
-      margin-top: 12px;
-    }
+    /* Tasks panel */
+    .tasks-panel { margin-top: 10px; }
     .tasks-panel-header {
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-dim);
-      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-dim);
+      margin-bottom: 6px;
     }
-    .task-list { display: flex; flex-direction: column; gap: 4px; }
+    .task-list { display: flex; flex-direction: column; gap: 3px; }
     .task-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: rgba(255,255,255,.03);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.02);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 12.5px;
+      border-radius: var(--radius);
+      padding: 6px 10px; font-size: 12px;
     }
-    .task-status-dot {
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
+    .task-status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
     .task-status-dot.success { background: var(--green); }
     .task-status-dot.failed  { background: var(--red); }
     .task-status-dot.running { background: var(--amber); animation: pulse 1.5s ease-in-out infinite; }
-    .task-name { font-family: ui-monospace, monospace; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .task-score {
-      font-family: ui-monospace, monospace;
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 5px;
+    .task-name {
+      font-family: var(--mono); flex: 1; min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .task-score.high  { background: rgba(16,185,129,.12); color: var(--green); }
-    .task-score.mid   { background: rgba(245,158,11,.12);  color: var(--amber); }
-    .task-score.low   { background: rgba(239,68,68,.12);   color: var(--red); }
+    .task-score {
+      font-family: var(--mono); font-size: 10px;
+      padding: 1px 5px; border-radius: var(--radius);
+    }
+    .task-score.high  { background: rgba(16,185,129,0.1); color: var(--green); }
+    .task-score.mid   { background: rgba(245,158,11,0.1); color: var(--amber); }
+    .task-score.low   { background: rgba(239,68,68,0.1);  color: var(--red); }
     .task-score.none  { color: var(--text-faint); }
-    .task-cost  { color: var(--text-faint); font-size: 11px; white-space: nowrap; }
-    .task-dur   { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
-    .tasks-empty { color: var(--text-faint); font-size: 12px; padding: 12px 0; }
+    .task-cost  { color: var(--text-faint); font-size: 11px; white-space: nowrap; font-family: var(--mono); }
+    .task-dur   { color: var(--text-dim); font-size: 11px; white-space: nowrap; font-family: var(--mono); }
+    .tasks-empty { color: var(--text-faint); font-size: 12px; padding: 10px 0; font-family: var(--mono); }
     .load-tasks-btn {
-      font-size: 12px;
-      color: var(--accent);
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      margin-top: 6px;
+      font-size: 11px; color: var(--accent);
+      background: none; border: none; cursor: pointer;
+      padding: 0; margin-top: 4px; font-family: var(--mono);
     }
     .load-tasks-btn:hover { color: var(--accent-hover); }
 
-    /* ── API key section ────────────────────────────────────────────── */
-    .key-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
+    /* API key */
+    .key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .key-display {
-      font-family: ui-monospace, monospace;
-      font-size: 13.5px;
-      background: #050507;
+      font-family: var(--mono); font-size: 13px;
+      background: var(--bg-deep);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 14px;
-      color: var(--text-muted);
-      letter-spacing: 0.04em;
-      flex: 1;
-      min-width: 200px;
+      border-radius: var(--radius);
+      padding: 7px 12px; color: var(--text-muted);
+      letter-spacing: 0.04em; flex: 1; min-width: 180px;
     }
-    .rotate-confirm {
-      font-size: 12px;
-      color: var(--text-dim);
-      margin-top: 6px;
-    }
+    .rotate-confirm { font-size: 12px; color: var(--text-dim); margin-top: 6px; }
 
-    /* ── Install section ────────────────────────────────────────────── */
-    .install-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-    }
+    /* Install steps */
+    .install-steps { display: flex; flex-direction: column; gap: 0; }
     .install-step {
-      display: flex;
-      gap: 16px;
-      padding: 12px 0;
+      display: flex; gap: 14px; padding: 12px 0;
     }
-    .install-step + .install-step {
-      border-top: 1px solid var(--border);
-    }
+    .install-step + .install-step { border-top: 1px solid var(--border); }
     .step-num {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: rgba(251,146,60,.12);
-      border: 1px solid rgba(251,146,60,.25);
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--accent-dim);
+      border: 1px solid rgba(229,9,20,0.25);
       color: var(--accent);
-      font-size: 11px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      margin-top: 2px;
+      font-size: 10px; font-weight: 700;
+      font-family: var(--mono);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
     }
     .step-body { flex: 1; }
-    .step-title { font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
-    .step-body .code { margin: 6px 0 0; }
+    .step-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .step-body .code { margin: 4px 0 0; }
 
-    /* ── Token rotation banner ──────────────────────────────────────── */
+    /* Rotate banner */
     .rotate-banner {
-      background: linear-gradient(135deg, #15803d 0%, #166534 100%);
-      border: 1px solid rgba(16,185,129,.3);
-      color: #ecfdf5;
-      padding: 14px 18px;
-      border-radius: 12px;
-      margin-bottom: 18px;
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
+      background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(16,185,129,0.2);
+      color: var(--green);
+      padding: 12px 16px; border-radius: var(--radius);
+      margin-bottom: 16px;
+      display: flex; align-items: flex-start; gap: 12px;
     }
-    .rotate-banner-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .rotate-banner-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
     .rotate-banner-body { flex: 1; }
-    .rotate-banner-title { font-weight: 600; font-size: 13.5px; margin-bottom: 5px; }
+    .rotate-banner-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
     .rotate-banner code {
       display: block;
-      background: rgba(0,0,0,.25);
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-family: ui-monospace, monospace;
-      font-size: 12.5px;
-      margin-top: 6px;
-      user-select: all;
-      word-break: break-all;
+      background: rgba(0,0,0,0.2);
+      padding: 6px 10px; border-radius: var(--radius);
+      font-family: var(--mono); font-size: 12px;
+      margin-top: 4px; user-select: all; word-break: break-all;
     }
     .rotate-banner-close {
-      background: none;
-      border: none;
-      color: #a7f3d0;
-      font-size: 18px;
-      cursor: pointer;
-      line-height: 1;
-      flex-shrink: 0;
-    }
-
-    /* ── Section dividers ───────────────────────────────────────────── */
-    .dash-section-label {
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--text-dim);
-      margin: 26px 0 10px;
+      background: none; border: none;
+      color: var(--green); font-size: 16px;
+      cursor: pointer; line-height: 1; flex-shrink: 0;
     }
 
     .dash-h { margin-bottom: 16px; }
   </style>
 </head>
-<body class="theme-dark">
+<body>
 
   <div class="dash-shell">
 
-    <!-- ── Sidebar ───────────────────────────────────────────────── -->
     <aside class="dash-side">
-      <a href="/" class="brand">🎯 <span>bench</span></a>
+      <a href="/" class="brand">bench</a>
       <nav class="dash-nav">
-        <a href="/dashboard" class="active" id="nav-overview">Overview</a>
-        <a href="/dashboard#agents" id="nav-agents">Agents</a>
-        <a href="/dashboard#api-key" id="nav-key">API Key</a>
-        <a href="/dashboard#profile" id="nav-profile">Profile</a>
-        <a href="/dashboard#notifications" id="nav-notifications">Notifications</a>
-        <a href="/dashboard#privacy" id="nav-privacy">Privacy</a>
-        <a href="/dashboard#install" id="nav-install">Install SDK</a>
+        <a href="/dashboard" class="active" id="nav-overview">overview</a>
+        <a href="/dashboard#agents" id="nav-agents">agents</a>
+        <a href="/dashboard#api-key" id="nav-key">api key</a>
+        <a href="/dashboard#profile" id="nav-profile">profile</a>
+        <a href="/dashboard#notifications" id="nav-notifications">notifications</a>
+        <a href="/dashboard#privacy" id="nav-privacy">privacy</a>
+        <a href="/dashboard#install" id="nav-install">install sdk</a>
       </nav>
       <div class="dash-user" id="dash-user">
-        <span class="muted" style="font-size:12px">…</span>
+        <span class="muted" style="font-size:12px">&#8230;</span>
       </div>
     </aside>
 
-    <!-- ── Main ──────────────────────────────────────────────────── -->
     <main class="dash-main">
 
-      <!-- Token banners (welcome + rotate) -->
       <div id="token-banner-holder"></div>
       <div id="rotate-banner-holder"></div>
 
-      <!-- Header -->
       <div class="dash-h">
         <div>
-          <div class="muted" style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px">your dashboard</div>
+          <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-dim);margin-bottom:4px">dashboard</div>
           <h1 id="welcome-title">Welcome.</h1>
         </div>
         <div class="cta-row">
-          <a href="/leaderboard" class="btn btn-ghost btn-xs">Leaderboard</a>
-          <a href="/" class="btn btn-ghost btn-xs">Home</a>
+          <a href="/leaderboard" class="btn btn-ghost btn-xs">leaderboard</a>
+          <a href="/" class="btn btn-ghost btn-xs">home</a>
         </div>
       </div>
 
@@ -464,96 +272,96 @@
       <div class="agg-stats" id="agg-stats">
         <div class="stat-card">
           <div class="stat-label">Agents</div>
-          <div class="stat-value" id="agg-agents">—</div>
+          <div class="stat-value" id="agg-agents">&#8212;</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Total Runs</div>
-          <div class="stat-value" id="agg-runs">—</div>
+          <div class="stat-value" id="agg-runs">&#8212;</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Success Rate</div>
-          <div class="stat-value" id="agg-rate">—</div>
+          <div class="stat-value" id="agg-rate">&#8212;</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Total Cost</div>
-          <div class="stat-value" id="agg-cost">—</div>
+          <div class="stat-value" id="agg-cost">&#8212;</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Avg Eval Score</div>
-          <div class="stat-value" id="agg-eval">—</div>
+          <div class="stat-label">Avg Eval</div>
+          <div class="stat-value" id="agg-eval">&#8212;</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Cost Forecast</div>
-          <div class="stat-value" id="agg-forecast">—</div>
+          <div class="stat-label">Forecast</div>
+          <div class="stat-value" id="agg-forecast">&#8212;</div>
         </div>
       </div>
 
-      <!-- Agents section -->
+      <!-- Agents -->
       <div class="dash-section-label" id="agents">Your agents</div>
       <div class="agent-grid" id="agent-list">
-        <div class="muted" style="padding:12px 0;font-size:13px">Loading…</div>
+        <div class="muted" style="padding:10px 0;font-size:13px;font-family:var(--mono)">Loading&#8230;</div>
       </div>
 
-      <!-- API Key section -->
+      <!-- API Key -->
       <div class="dash-section-label" id="api-key">API Key</div>
-      <div class="card" style="margin-bottom:14px">
+      <div class="card" style="margin-bottom:12px">
         <div class="card-header">Your Bench API key</div>
-        <p class="muted" style="margin:0 0 10px;font-size:13px">Use this key in your SDK configuration. The raw token is only ever shown once — when issued or rotated.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">Use this in your SDK config. Raw token shown once on issue/rotate.</p>
         <div class="key-row">
-          <div class="key-display" id="key-masked">Loading…</div>
-          <button class="btn btn-ghost btn-xs" id="btn-rotate-key" onclick="handleRotateKey()">Rotate key</button>
+          <div class="key-display" id="key-masked">Loading&#8230;</div>
+          <button class="btn btn-ghost btn-xs" id="btn-rotate-key" onclick="handleRotateKey()">rotate</button>
         </div>
         <div class="rotate-confirm muted" id="rotate-confirm" style="display:none">
-          Type <strong>rotate</strong> to confirm, then click again.
-          <input id="rotate-confirm-input" class="form-input" style="display:inline-block;width:100px;margin:0 8px;padding:4px 8px;font-size:12px" placeholder="rotate" />
-          <button class="btn btn-danger btn-xs" onclick="handleRotateConfirm()">Confirm rotate</button>
-          <button class="btn btn-ghost btn-xs" onclick="cancelRotate()" style="margin-left:4px">Cancel</button>
+          Type <strong>rotate</strong> to confirm:
+          <input id="rotate-confirm-input" class="form-input" style="display:inline-block;width:80px;margin:0 6px;padding:3px 6px;font-size:11px" placeholder="rotate" />
+          <button class="btn btn-danger btn-xs" onclick="handleRotateConfirm()">confirm</button>
+          <button class="btn btn-ghost btn-xs" onclick="cancelRotate()" style="margin-left:2px">cancel</button>
         </div>
       </div>
 
-      <!-- Notifications section -->
+      <!-- Notifications -->
       <div class="dash-section-label" id="notifications">Notifications</div>
-      <div class="card" style="margin-bottom:14px">
+      <div class="card" style="margin-bottom:12px">
         <div class="card-header">Failure alerts</div>
-        <p class="muted" style="margin:0 0 12px;font-size:13px">Paste a Slack or Discord webhook URL to get notified whenever a task fails. Slack incoming webhooks and Discord webhook URLs both work.</p>
-        <div style="display:flex;gap:8px;align-items:center">
-          <input id="webhook-url-input" class="form-input" style="flex:1;font-size:13px;font-family:ui-monospace,monospace" placeholder="https://hooks.slack.com/services/…" autocomplete="off" spellcheck="false" />
-          <button class="btn btn-primary btn-xs" onclick="saveWebhook()">Save</button>
-          <button class="btn btn-ghost btn-xs" onclick="clearWebhook()" style="color:var(--text-dim)">Clear</button>
+        <p class="muted" style="margin:0 0 10px;font-size:12px">Slack or Discord webhook URL. Get notified on task failures.</p>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="webhook-url-input" class="form-input" style="flex:1;font-size:12px;font-family:var(--mono)" placeholder="https://hooks.slack.com/services/..." autocomplete="off" spellcheck="false" />
+          <button class="btn btn-primary btn-xs" onclick="saveWebhook()">save</button>
+          <button class="btn btn-ghost btn-xs" onclick="clearWebhook()" style="color:var(--text-dim)">clear</button>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-          <button class="btn btn-ghost btn-xs" onclick="testWebhook()" id="btn-test-webhook">Send test</button>
-          <span id="test-webhook-status" style="font-size:11px;color:var(--text-dim);min-height:14px"></span>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+          <button class="btn btn-ghost btn-xs" onclick="testWebhook()" id="btn-test-webhook">test</button>
+          <span id="test-webhook-status" style="font-size:10px;color:var(--text-dim);font-family:var(--mono)"></span>
         </div>
-        <div id="webhook-status" style="font-size:11px;color:var(--text-dim);margin-top:6px;min-height:14px"></div>
+        <div id="webhook-status" style="font-size:10px;color:var(--text-dim);margin-top:4px;font-family:var(--mono)"></div>
       </div>
 
-      <!-- Profile section -->
+      <!-- Profile -->
       <div class="dash-section-label" id="profile">Profile</div>
-      <div class="card" style="margin-bottom:14px">
-        <div class="card-header">Your public profile</div>
-        <p class="muted" style="margin:0 0 12px;font-size:13px">Shown on your <code style="font-size:11.5px">/@login</code> page.</p>
-        <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-header">Public profile</div>
+        <p class="muted" style="margin:0 0 10px;font-size:12px">Shown on your <code style="font-size:11px;font-family:var(--mono)">/@login</code> page.</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
           <div class="form-group">
-            <label class="form-label">Bio (280 chars max)</label>
-            <textarea id="profile-bio" class="form-textarea" maxlength="280" style="min-height:52px" placeholder="Building AI agents that actually work."></textarea>
+            <label class="form-label">Bio (280 chars)</label>
+            <textarea id="profile-bio" class="form-textarea" maxlength="280" style="min-height:48px" placeholder="Building AI agents that actually work."></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label">X / Twitter handle</label>
+            <label class="form-label">X / Twitter</label>
             <input id="profile-x-handle" class="form-input" type="text" maxlength="30" placeholder="virajmishra_" />
           </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn btn-primary btn-xs" onclick="saveProfile()">Save profile</button>
-            <span id="profile-status" style="font-size:11px;color:var(--text-dim);min-height:14px"></span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button class="btn btn-primary btn-xs" onclick="saveProfile()">save</button>
+            <span id="profile-status" style="font-size:10px;color:var(--text-dim);font-family:var(--mono)"></span>
           </div>
         </div>
       </div>
 
-      <!-- Privacy section -->
+      <!-- Privacy -->
       <div class="dash-section-label" id="privacy">Privacy</div>
-      <div class="card" style="margin-bottom:14px">
-        <div class="card-header">Default privacy</div>
-        <p class="muted" style="margin:0 0 12px;font-size:13px">Control the default visibility of new agents. Existing agents are not affected.</p>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-header">Default visibility</div>
+        <p class="muted" style="margin:0 0 10px;font-size:12px">Controls visibility of new agents. Existing agents not affected.</p>
         <div class="toggle-row">
           <label class="toggle-switch">
             <input type="checkbox" id="private-by-default-toggle" onchange="savePrivacy(this.checked)" />
@@ -561,11 +369,11 @@
           </label>
           <span class="toggle-label">New agents are <strong id="privacy-label">public</strong> by default</span>
         </div>
-        <div id="privacy-status" style="font-size:11px;color:var(--text-dim);margin-top:6px;min-height:14px"></div>
+        <div id="privacy-status" style="font-size:10px;color:var(--text-dim);margin-top:4px;font-family:var(--mono)"></div>
       </div>
 
-      <!-- Install section -->
-      <div class="dash-section-label" id="install">Install the SDK</div>
+      <!-- Install -->
+      <div class="dash-section-label" id="install">Install SDK</div>
       <div class="card">
         <div class="card-header">Quickstart</div>
         <div class="install-steps">
@@ -602,7 +410,7 @@ await agent.task("search", { query }, async (t) => {
             </div>
           </div>
         </div>
-        <p class="muted" style="font-size:12px;margin:10px 0 0">Events appear in the dashboard within seconds. Public agent profiles at <code style="font-size:11.5px">bench.virajmishratakehome.workers.dev/u/&lt;login&gt;/&lt;agent&gt;</code>.</p>
+        <p class="muted" style="font-size:11px;margin:8px 0 0;font-family:var(--mono)">Events appear in seconds. Profiles at /u/&lt;login&gt;/&lt;agent&gt;.</p>
       </div>
 
     </main>
@@ -610,5 +418,6 @@ await agent.task("search", { query }, async (t) => {
   </div>
 
   <script src="/app.js" type="module"></script>
+  <script src="/visuals.js" type="module"></script>
 </body>
 </html>

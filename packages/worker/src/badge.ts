@@ -81,7 +81,7 @@ function renderBadge(d: BadgeData): string {
   const parts: string[] = [];
 
   parts.push(
-    `<text x="${x}" y="22" font-size="14">🎯</text>`,
+    `<text x="${x}" y="22" font-size="12" font-family="monospace" font-weight="bold" fill="#e50914">b</text>`,
   );
   x += 24;
 
@@ -111,7 +111,7 @@ function renderError(msg: string): string {
   const text = escape(msg);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="36" viewBox="0 0 220 36">
 <rect width="220" height="36" rx="6" fill="#0a0a0c" stroke="#7f1d1d"/>
-<text x="12" y="22" font-size="14">🎯</text>
+<text x="12" y="22" font-size="12" font-family="monospace" font-weight="bold" fill="#e50914">b</text>
 <text x="32" y="22" font-size="12" fill="#ef4444" font-family="ui-monospace, monospace">${text}</text>
 </svg>`;
 }

@@ -100,7 +100,7 @@ function renderCard(opts: {
 
   <!-- Bench brand -->
   <g transform="translate(80, 80)">
-    <text font-family="ui-monospace, 'SF Mono', monospace" font-size="28" fill="#fff" font-weight="600">🎯 bench</text>
+    <text font-family="ui-monospace, 'SF Mono', monospace" font-size="28" fill="#fff" font-weight="600">bench</text>
     <text x="0" y="32" font-family="ui-monospace, monospace" font-size="13" fill="#666" letter-spacing="0.2em">MILESTONE</text>
   </g>
 
