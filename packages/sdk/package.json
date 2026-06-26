@@ -1,5 +1,5 @@
 {
-  "name": "@bench/sdk",
+  "name": "@virajmishra1/bench-sdk",
   "version": "0.1.0",
   "description": "Observe AI agents. One line, then a live dashboard, public profile, and README badge.",
   "type": "module",

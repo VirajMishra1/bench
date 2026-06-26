@@ -1,15 +1,15 @@
-# @bench/sdk
+# @virajmishra1/bench-sdk
 
 > Observability for AI agents. One line of code → live dashboard, public profile, README badge.
 
 ```bash
-npm install @bench/sdk
+npm install @virajmishra1/bench-sdk
 ```
 
 ## Quickstart
 
 ```typescript
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY!,

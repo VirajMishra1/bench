@@ -17,7 +17,7 @@ One line of code. Live dashboard, public profile, README badge.
 ---
 
 ```typescript
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
 
@@ -100,7 +100,7 @@ Bench runs entirely on Cloudflare. Every product earns its place.
 The core insight is the **actor model**: every agent gets its own Durable Object (`AgentDO`). That DO owns a ring buffer of the last 1,000 events in SQLite, a latency histogram (p50/p95), and a hibernating WebSocket connection that wakes only when events arrive — zero idle cost, zero polling.
 
 ```
-SDK (npm: @bench/sdk)
+SDK (npm: @virajmishra1/bench-sdk)
         |  batched events, X-Bench-Key
         v
 POST /ingest                              <- Workers (Hono)
@@ -183,7 +183,7 @@ Network errors are swallowed silently — observability must never crash your ap
 ```typescript
 // @bench/anthropic — auto-instruments every messages.create() call
 import Anthropic from "@anthropic-ai/sdk";
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 import { wrapAnthropic } from "@bench/anthropic";
 
 const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
@@ -249,7 +249,7 @@ npm run deploy
 ```
 bench/
 +-- packages/
-|   +-- sdk/                   <- @bench/sdk npm package
+|   +-- sdk/                   <- @virajmishra1/bench-sdk npm package
 |   +-- adapters/
 |   |   +-- anthropic/         <- @bench/anthropic
 |   |   +-- openai/            <- @bench/openai
