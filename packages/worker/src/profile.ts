@@ -143,7 +143,7 @@ function renderProfile(params: {
     : null;
 
   const tweetText = encodeURIComponent(
-    `Check out @${user.github_login}/${agent.slug} on Bench: ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · ${profileUrl}`,
+    `my agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} total cost.\n\nobservability for AI agents. one line of code. free.\n\n${profileUrl}`,
   );
 
   const dots = recent.slice(0, 50).map((t) => {
@@ -211,6 +211,8 @@ function renderProfile(params: {
 <meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} cost" />
 <meta property="og:image" content="${base}/og/${user.github_login}/${agent.slug}.png" />
 <meta property="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@virajm1shra" />
+<meta name="twitter:creator" content="@virajm1shra" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
@@ -362,20 +364,14 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       </div>
     </section>
 
-    <section class="card compare-card">
-      <div class="card-header">How does ${escape(agent.slug)} stack up?</div>
-      <p class="muted" style="margin:0 0 4px;font-size:14px">See where ${escape(agent.slug)} ranks among all public agents on Bench.</p>
-      <div class="compare-links">
-        <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">View leaderboard</a>
-        ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">Compare vs #1 agent</a>` : ""}
-      </div>
+    <section style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <a class="btn btn-primary" style="font-size:13px;padding:10px 18px;gap:8px" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">Share on X</a>
+      <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:10px 14px">Leaderboard</a>
+      ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:10px 14px">Compare vs #1</a>` : ""}
     </section>
 
     <section class="card">
-      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
-        <span>Share</span>
-        <a class="btn btn-ghost" style="font-size:12px;padding:6px 12px" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">𝕏 Share on X</a>
-      </div>
+      <div class="card-header">Embed &amp; share</div>
 
       <div class="share-block">
         <div class="share-row">
