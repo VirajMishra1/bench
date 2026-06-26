@@ -1,19 +1,20 @@
+<div align="center">
+
 # bench
 
-Instrument your AI agents. One line of code.
+**Instrument your AI agents.**
 
-Live dashboard, public profile, README badge. Free, open source, built on Cloudflare.
+One line of code. Live dashboard, public profile, README badge.
 
-[![Live](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=flat-square)](https://bench.virajmishratakehome.workers.dev)
-[![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](./LICENSE)
+[![Live](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
+[![License](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](./LICENSE)
+[![Built on](https://img.shields.io/badge/built_on-Cloudflare-f38020?style=for-the-badge)](https://workers.cloudflare.com/)
+
+<img src="./assets/hero.svg" alt="Bench dashboard — live event stream, task history, eval scores, README badge" width="100%"/>
+
+</div>
 
 ---
-
-## Quickstart
-
-```bash
-npm install @bench/sdk
-```
 
 ```typescript
 import { observe } from "@bench/sdk";
@@ -28,21 +29,122 @@ await agent.task("search", { query }, async (t) => {
 });
 ```
 
-That's the whole API. Sign in at [bench.virajmishratakehome.workers.dev](https://bench.virajmishratakehome.workers.dev) to get your API key.
+That's the whole API.
+
+After that, you get:
+
+- **Live dashboard** — watch your agent work in real time via WebSocket
+- **Public profile** at `/u/you/your-agent` (server-rendered, OG-optimized)
+- **README badge** — SVG, KV-cached 60s, GitHub camo-friendly
+- **LLM-as-judge eval** — every task auto-scored 0–1 by Llama 3.3 70B
+- **AI failure insights** — k-means clustering + LLM describes your failure patterns
+- **Compare agents** via shareable URLs (`/vs/@a/agent1/@b/agent2`)
+- **Leaderboard** of the most active public agents (5 sort modes)
+- **Embeddable widget** — `<iframe>`-ready mini-dashboard (3 sizes, dark/light)
+- **Test-drive sandbox** — `/try`, no signup required
 
 ---
 
-## What you get
+## The problem
 
-- **Live dashboard** — real-time event stream via WebSocket
-- **Public profile** at `/u/you/your-agent` (server-rendered, OG-optimized)
-- **README badge** — SVG, KV-cached, GitHub camo-friendly
-- **LLM-as-judge eval** — every task auto-scored 0-1 by Llama 3.3 70B
-- **Failure clustering** — k-means + LLM describes your failure patterns
-- **Compare agents** — shareable URLs at `/vs/@a/agent1/@b/agent2`
-- **Leaderboard** — top public agents by runs, success rate, eval score, cost
-- **Embeddable widget** — iframe-ready mini-dashboard
-- **Test-drive sandbox** — `/try`, no signup required
+You shipped an AI agent. Now what?
+
+- Is it actually useful?
+- What's it costing per task?
+- Which tasks succeed? Which fail silently?
+- How do you prove to anyone that it works?
+
+Enterprise tools (LangSmith, Braintrust, Helicone) cost $200/mo and are private by default. There's no GitHub-style social/proof layer for agents.
+
+**Bench is public-by-default observability** for the agent era. Like GitHub for code, but for AI agents.
+
+---
+
+## Why not LangSmith, Helicone, Braintrust?
+
+| | LangSmith | Helicone | Braintrust | **Bench** |
+|---|:---:|:---:|:---:|:---:|
+| Free tier that actually works | ~~ | ~~ | no | **yes** |
+| Public profiles | no | no | no | **yes** |
+| Embeddable README badge | no | no | no | **yes** |
+| Realtime streaming | ~~ | no | no | **yes** |
+| Compare agents publicly | no | no | no | **yes** |
+| AI failure clustering | ~~ | no | no | **yes** |
+| Open source | no | no | no | **yes** |
+| One-line SDK | ~~ | yes | ~~ | **yes** |
+| Built on the edge | no | no | no | **yes** |
+
+---
+
+## Features
+
+| | |
+|---|---|
+| **Live dashboard** | Real-time event stream via WebSocket (Durable Objects hibernation) |
+| **Public profiles** | Server-rendered, OG-optimized at `/u/:login/:slug` |
+| **README badges** | SVG, KV-cached 60s, GitHub camo-friendly |
+| **Embeddable widget** | iframe-ready mini-dashboard at `/embed/:login/:slug` (3 sizes, dark/light) |
+| **LLM eval** | Every task auto-scored 0–1 by Llama 3.3 70B (Workers AI) |
+| **AI failure insights** | k-means clustering + LLM describes failure patterns |
+| **Compare URLs** | `/vs/@a/agent1/@b/agent2` — shareable benchmarks |
+| **Leaderboard** | Top agents by runs / success rate / eval score / cost — 5 sort modes |
+| **Test-drive sandbox** | `/try` — no signup, see it live in 10 seconds |
+| **OG share cards** | 1200x630 SVG share images, KV-cached, via Browser Rendering |
+
+---
+
+## Architecture
+
+Bench runs entirely on Cloudflare. Every product earns its place.
+
+The core insight is the **actor model**: every agent gets its own Durable Object (`AgentDO`). That DO owns a ring buffer of the last 1,000 events in SQLite, a latency histogram (p50/p95), and a hibernating WebSocket connection that wakes only when events arrive — zero idle cost, zero polling.
+
+```
+SDK (npm: @bench/sdk)
+        |  batched events, X-Bench-Key
+        v
+POST /ingest                              <- Workers (Hono)
+        |
+        +-> D1 --- users, agents, tasks, events
+        |
+        +-> AgentDO --- one DO per agent
+        |           +- ring buffer (last 1k events, SQLite in DO storage)
+        |           +- latency histogram (p50, p95)
+        |           +- hibernating WebSocket -> live dashboards
+        |
+        +-> EvalWorkflow --- per task.end
+        |           +- Workers AI (Llama 3.3 70B) -> score 0-1 + reasoning
+        |              -> writes back to D1.tasks
+        |              -> updates agents.avg_eval_score
+        |
+        +-> ClusterWorkflow --- on-demand / scheduled
+                    +- k-means on task embeddings -> cluster labels
+                       -> Workers AI LLM describes each cluster
+                       -> stored in agents.failure_clusters
+
+Public surfaces:
+  /u/:login/:slug          -> profile page (server-rendered, OG image)
+  /badge/:login/:slug.svg  -> README badge (KV-cached 60s)
+  /embed/:login/:slug      -> iframe widget (3 sizes, dark/light)
+  /leaderboard             -> discovery (5 sort modes)
+  /vs/:a/:b                -> compare two agents
+  /try                     -> test-drive sandbox
+  /api/agents/:l/:s/insights -> failure pattern analysis (JSON)
+```
+
+### Cloudflare products used (9, every one earns its place)
+
+| Product | Role |
+|---|---|
+| **Workers** | API, public profile rendering, SVG badge generation |
+| **Durable Objects** | One per agent. Actor model. Hibernating WebSockets. Ring buffer. |
+| **D1** | users, agents, tasks, events (durable history) |
+| **KV** | API token lookup cache, badge SVG cache, OG image cache |
+| **Workers AI** | `llama-3.3-70b-instruct-fp8-fast` — LLM-as-judge + failure descriptions |
+| **Workflows** | Durable retry of EvalWorkflow + ClusterWorkflow |
+| **Realtime / WebSocket** | DO hibernating WS for live dashboard |
+| **Browser Rendering** | OG share images (1200x630 SVG -> PNG) |
+| **Assets** | Static frontend (landing, dashboard, app.js, styles.css) |
 
 ---
 
@@ -50,8 +152,8 @@ That's the whole API. Sign in at [bench.virajmishratakehome.workers.dev](https:/
 
 ```typescript
 const agent = observe({
-  apiKey: string;           // bk_xxx from your dashboard
-  agent: string;            // slug, e.g. "my-agent"
+  apiKey: string;           // bk_xxx — from your dashboard
+  agent: string;            // slug, e.g. "mcpify"
   displayName?: string;
   endpoint?: string;        // default: bench.virajmishratakehome.workers.dev
   flushIntervalMs?: number; // default: 2000
@@ -72,7 +174,7 @@ agent.event("custom", { foo: "bar" });
 await agent.flush();
 ```
 
-Network errors are swallowed silently — observability never crashes your app.
+Network errors are swallowed silently — observability must never crash your app.
 
 ---
 
@@ -80,77 +182,62 @@ Network errors are swallowed silently — observability never crashes your app.
 
 ```typescript
 // @bench/anthropic — auto-instruments every messages.create() call
+import Anthropic from "@anthropic-ai/sdk";
+import { observe } from "@bench/sdk";
 import { wrapAnthropic } from "@bench/anthropic";
+
+const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
 const client = wrapAnthropic(new Anthropic(), bench);
+await client.messages.create({ model: "claude-sonnet-4-6", messages: [...], max_tokens: 1024 });
+```
 
-// @bench/openai — auto-instruments chat.completions + responses
+```typescript
+// @bench/openai — auto-instruments chat.completions + responses + embeddings
+import OpenAI from "openai";
 import { wrapOpenAI } from "@bench/openai";
-const client = wrapOpenAI(new OpenAI(), bench);
 
+const client = wrapOpenAI(new OpenAI(), bench);
+await client.chat.completions.create({ model: "gpt-4o", messages: [...] });
+```
+
+```typescript
 // @bench/vercel-ai — wraps generateText / streamText / generateObject
 import { track } from "@bench/vercel-ai";
-const result = await track(bench, "summarize", () => generateText({ ... }));
 
+const result = await track(bench, "summarize", () =>
+  generateText({ model: anthropic("claude-sonnet-4-6"), prompt: "..." })
+);
+```
+
+```typescript
 // @bench/mastra — wraps Mastra agent runs
 import { wrapMastra } from "@bench/mastra";
 ```
 
 ---
 
-## Architecture
-
-Bench runs entirely on Cloudflare. 9 products, every one earns its place.
-
-```
-SDK (@bench/sdk)
-        |  batched events, X-Bench-Key
-        v
-POST /ingest                              <- Workers (Hono)
-        |
-        +-> D1 --- users, agents, tasks, events
-        |
-        +-> AgentDO --- one Durable Object per agent
-        |           +- ring buffer (last 1k events, SQLite)
-        |           +- latency histogram (p50, p95)
-        |           +- hibernating WebSocket -> live dashboard
-        |
-        +-> EvalWorkflow --- per task.end
-        |           +- Workers AI (Llama 3.3 70B) -> score 0-1
-        |
-        +-> ClusterWorkflow --- hourly cron
-                    +- k-means on task embeddings -> failure labels
-```
-
-| Product | Role |
-|---|---|
-| Workers | API, server-rendered pages, SVG badges |
-| Durable Objects | Actor per agent. Hibernating WebSockets. Ring buffer. |
-| D1 | users, agents, tasks, events |
-| KV | Token lookup cache, badge cache, OG image cache |
-| Workers AI | Llama 3.3 70B — eval scoring + failure descriptions |
-| Workflows | Durable retry for eval + cluster workflows |
-| WebSocket | DO hibernating WS for live dashboard |
-| Browser Rendering | OG share images (SVG -> PNG) |
-| Assets | Static frontend |
-
----
-
-## Self-host
+## Self-host in 5 minutes
 
 ```bash
 git clone https://github.com/VirajMishra1/bench
-cd bench && npm install
-cd packages/worker
+cd bench
+npm install
 
+cd packages/worker
 npx wrangler login
+
+# Provision
 npx wrangler d1 create bench-db
 npx wrangler kv namespace create CACHE
 npx wrangler kv namespace create SESSIONS
-# paste returned IDs into wrangler.jsonc
 
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put GITHUB_OAUTH_CLIENT_SECRET
+# Paste returned IDs into wrangler.jsonc
 
+# Set secrets
+npx wrangler secret put SESSION_SECRET             # random 32+ chars
+npx wrangler secret put GITHUB_OAUTH_CLIENT_SECRET # from github.com/settings/developers
+
+# Migrate + deploy
 npm run db:remote
 npm run deploy
 ```
@@ -162,7 +249,7 @@ npm run deploy
 ```
 bench/
 +-- packages/
-|   +-- sdk/                   <- @bench/sdk
+|   +-- sdk/                   <- @bench/sdk npm package
 |   +-- adapters/
 |   |   +-- anthropic/         <- @bench/anthropic
 |   |   +-- openai/            <- @bench/openai
@@ -172,21 +259,63 @@ bench/
 |   +-- worker/                <- Cloudflare Worker
 |       +-- src/
 |       |   +-- index.ts       <- Hono routes
+|       |   +-- auth.ts        <- API token + session
+|       |   +-- oauth.ts       <- GitHub OAuth
 |       |   +-- ingest.ts      <- POST /ingest
 |       |   +-- profile.ts     <- public profile page
 |       |   +-- badge.ts       <- SVG README badge
+|       |   +-- embed.ts       <- iframe widget
 |       |   +-- leaderboard.ts <- discovery page
-|       |   +-- compare.ts     <- /vs/ compare view
+|       |   +-- compare.ts     <- /vs/:a/:b compare view
+|       |   +-- insights.ts    <- failure pattern API
 |       |   +-- og.ts          <- OG image generation
-|       |   +-- do/agent.ts    <- AgentDO (actor per agent)
-|       |   +-- workflows/     <- eval + cluster workflows
-|       +-- public/            <- landing, dashboard, styles
+|       |   +-- personality.ts <- witty copy system
+|       |   +-- do/
+|       |   |   +-- agent.ts   <- AgentDO (actor per agent)
+|       |   +-- workflows/
+|       |       +-- eval.ts    <- LLM-as-judge per task
+|       |       +-- cluster.ts <- k-means failure clustering
+|       +-- public/            <- landing + dashboard + styles
 |       +-- migrations/        <- D1 schema
-+-- examples/
++-- examples/instrumented-agent/
 ```
 
 ---
 
-MIT — [LICENSE](./LICENSE)
+## Roadmap
+
+- [x] SDK + ingest pipeline
+- [x] AgentDO (ring buffer, hibernating WS, p50/p95 latency)
+- [x] EvalWorkflow (LLM-as-judge per task)
+- [x] ClusterWorkflow (k-means + LLM failure pattern descriptions)
+- [x] Public profile + OG share cards
+- [x] README badge (KV-cached SVG)
+- [x] Embeddable iframe widget (3 sizes, dark/light)
+- [x] Live WebSocket dashboard
+- [x] Test-drive sandbox (/try)
+- [x] Leaderboard (5 sort modes)
+- [x] Compare URLs (/vs/...)
+- [x] AI failure insights
+- [x] GitHub OAuth + API tokens
+- [x] Framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai, @bench/mastra)
+- [x] User profile pages (/@:login)
+- [x] Profile activity sparkline (14-day inline SVG)
+- [x] Slack / Discord notifications (webhook)
+- [x] Milestone detection + shareable card
+- [x] Weekly recap page (/recap/:login)
+- [x] OTLP export (/api/agents/:login/:slug/otel)
+- [x] Per-agent privacy controls (hide_inputs, hide_outputs, private_by_default)
+- [x] Hourly cluster recompute via Cron Trigger
+- [x] JSON leaderboard API + category routes
+- [x] SEO: sitemap.xml + robots.txt
+- [x] Dashboard privacy settings
+- [x] User profile fields (bio, x_handle)
+- [ ] Stripe integration (org plans)
+
+---
+
+## License
+
+MIT — see [LICENSE](./LICENSE)
 
 Built by [@virajm1shra](https://x.com/virajm1shra) on Cloudflare.
