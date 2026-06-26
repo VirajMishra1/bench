@@ -18,6 +18,8 @@
       overflow: hidden;
       margin: 0 0 22px;
     }
+    .agg-stats .stat-value { color: #fff; }
+    .agg-stats .stat-card:first-child .stat-value { color: var(--accent); }
 
     .agent-grid { display: flex; flex-direction: column; gap: 6px; }
 
@@ -29,7 +31,7 @@
       overflow: hidden;
       transition: border-color 120ms;
     }
-    .agent-card:hover { border-color: var(--border-strong); }
+    .agent-card:hover { border-color: var(--border-strong); border-left-color: var(--accent); }
 
     .agent-card-top {
       display: flex; align-items: center; gap: 12px;
@@ -190,6 +192,7 @@
       display: flex; gap: 14px; padding: 12px 0;
     }
     .install-step + .install-step { border-top: 1px solid var(--border); }
+    .dash-section-label { border-bottom-color: var(--border-strong); }
     .step-num {
       width: 20px; height: 20px; border-radius: 50%;
       background: var(--accent-dim);
