@@ -129,6 +129,35 @@ function statCell(x: number, label: string, value: string, color = "#f4f4f5"): s
   </g>`;
 }
 
+export async function ogLandingHandler(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const cacheKey = "og:landing";
+  const cached = await c.env.CACHE.get(cacheKey).catch(() => null);
+  if (cached) return svgResponse(cached);
+
+  const svg = renderLanding();
+  await c.env.CACHE.put(cacheKey, svg, { expirationTtl: 3600 });
+  return svgResponse(svg);
+}
+
+function renderLanding(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#0a0a0c"/>
+  <rect x="0" y="0" width="1200" height="4" fill="#e50914"/>
+
+  <text x="80" y="100" font-size="24" font-family="ui-monospace, monospace" fill="#e50914" font-weight="800">bench</text>
+
+  <text x="80" y="240" font-size="72" font-family="ui-sans-serif, system-ui" fill="#f4f4f5" font-weight="800" letter-spacing="-2">Instrument your</text>
+  <text x="80" y="320" font-size="72" font-family="ui-sans-serif, system-ui" fill="#71717a" font-weight="800" letter-spacing="-2">AI agents.</text>
+
+  <text x="80" y="400" font-size="20" font-family="ui-monospace, monospace" fill="#52525b">One line of code. Live dashboard.</text>
+  <text x="80" y="430" font-size="20" font-family="ui-monospace, monospace" fill="#52525b">Public profile. README badge. Free.</text>
+
+  <line x1="80" y1="520" x2="1120" y2="520" stroke="#27272a" stroke-width="1"/>
+  <text x="80" y="560" font-size="14" font-family="ui-monospace, monospace" fill="#52525b">bench.virajmishratakehome.workers.dev</text>
+  <text x="1120" y="560" font-size="14" font-family="ui-monospace, monospace" fill="#52525b" text-anchor="end">open source · built on Cloudflare</text>
+</svg>`;
+}
+
 function renderError(msg: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#0a0a0c"/>

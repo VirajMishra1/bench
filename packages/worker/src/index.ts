@@ -14,7 +14,7 @@ import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
 import { leaderboardPage, leaderboardApi } from "./leaderboard";
 import { comparePage, compareApi } from "./compare";
-import { ogHandler } from "./og";
+import { ogHandler, ogLandingHandler } from "./og";
 import { userProfilePage } from "./user_profile";
 import { replayPage } from "./replay";
 import { recapPage } from "./recap";
@@ -282,6 +282,7 @@ app.get("/api/agents/:login/:slug/otel", otelExportHandler);
 app.get("/milestone/:login/:slug/:kind", milestoneCard);
 
 // ── OG share card (SVG, KV-cached) ──────────────────────────────────
+app.get("/og/landing.png", ogLandingHandler);
 app.get("/og/:login/:slug", ogHandler);
 app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.req.param("slug")}`, 301));
 
