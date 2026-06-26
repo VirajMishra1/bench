@@ -42,7 +42,7 @@
       <p class="hero-sub">One line of code. You get a live dashboard, public profile, and README badge. Free, open source, built on Cloudflare.</p>
 
       <div class="cta-row">
-        <a href="/auth/github" class="btn btn-primary btn-lg">Sign in with GitHub</a>
+        <a id="hero-cta" href="/auth/github" class="btn btn-primary btn-lg">Sign in with GitHub</a>
       </div>
       <p style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:8px">Free. Get your API key in 10 seconds.</p>
 
@@ -354,9 +354,10 @@
         if (r.ok) {
           const me = await r.json();
           const cta = $("#nav-cta");
-          if (cta && me && me.login) {
-            cta.textContent = "dashboard";
-            cta.href = "/dashboard";
+          const hero = $("#hero-cta");
+          if (me && me.login) {
+            if (cta) { cta.textContent = "dashboard"; cta.href = "/dashboard"; }
+            if (hero) { hero.textContent = "Go to dashboard"; hero.href = "/dashboard"; }
           }
         }
       } catch {}

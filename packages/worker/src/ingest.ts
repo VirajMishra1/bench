@@ -147,7 +147,7 @@ async function fireWebhookIfConfigured(
 
     const count = failures.length;
     const names = failures.map((e) => e.name ?? "task").slice(0, 3).join(", ");
-    const text = `❌ ${count} task${count > 1 ? "s" : ""} failed on *${agentSlug}*: ${names}`;
+    const text = `${count} task${count > 1 ? "s" : ""} failed on *${agentSlug}*: ${names}`;
 
     // Slack-compatible payload (also accepted by Discord with "content" fallback)
     const payload = {

@@ -3,7 +3,7 @@
  *
  * Run: BENCH_KEY=bk_xxx npx tsx examples/instrumented-agent/index.ts
  */
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY!,

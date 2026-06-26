@@ -553,7 +553,7 @@ input[type="text"]:focus, textarea:focus {
   display: flex; align-items: center; gap: 16px;
   padding: 14px 24px;
   border-bottom: 1px solid var(--border);
-  max-width: 720px; width: 100%; margin: 0 auto;
+  max-width: 960px; width: 100%; margin: 0 auto;
 }
 .dash-topbar .brand { margin-right: auto; }
 .dash-side {

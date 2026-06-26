@@ -172,7 +172,7 @@ function renderProfile(params: {
 
   // Milestone banner
   const milestoneBanner = isMilestone(stats.total_runs)
-    ? `<div class="milestone-banner">🎉 ${escape(agent.slug)} just hit ${stats.total_runs.toLocaleString()} runs!</div>`
+    ? `<div class="milestone-banner">${escape(agent.slug)} just hit ${stats.total_runs.toLocaleString()} runs</div>`
     : "";
 
   const badgeMarkdown = `![${agent.slug}](${badgeUrl})`;
@@ -346,7 +346,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
     <section class="card" id="insights-card" style="display:none">
       <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
-        <span>🧠 AI insights · failure patterns</span>
+        <span>AI insights — failure patterns</span>
         <span class="muted" id="insights-meta" style="font-family:ui-monospace,monospace;font-size:11px"></span>
       </div>
       <div id="insights-list"></div>
@@ -366,8 +366,8 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       <div class="card-header">How does ${escape(agent.slug)} stack up?</div>
       <p class="muted" style="margin:0 0 4px;font-size:14px">See where ${escape(agent.slug)} ranks among all public agents on Bench.</p>
       <div class="compare-links">
-        <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">🏆 View leaderboard</a>
-        ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">⚔️ Compare vs #1 agent</a>` : ""}
+        <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">View leaderboard</a>
+        ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:8px 14px">Compare vs #1 agent</a>` : ""}
       </div>
     </section>
 
