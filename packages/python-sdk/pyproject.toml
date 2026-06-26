@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "bench-sdk"
+name = "bench-observe"
 version = "0.1.0"
 description = "Bench — the home for your AI agents. One line of code → live dashboard, public profile, README badge."
 readme = "README.md"
@@ -23,9 +23,10 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 requires-python = ">=3.9"
-dependencies = ["httpx>=0.24.0"]
+dependencies = []
 
 [project.optional-dependencies]
+httpx = ["httpx>=0.24.0"]
 langchain = ["langchain-core>=0.2.0"]
 
 [project.urls]

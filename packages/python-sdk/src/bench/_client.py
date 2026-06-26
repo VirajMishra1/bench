@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import json
 import time
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator, Callable, Coroutine, TypeVar
-
-import httpx
 
 DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 DEFAULT_FLUSH_MS = 2000
@@ -16,56 +16,63 @@ DEFAULT_BATCH = 50
 T = TypeVar("T")
 
 
-def _uid(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:16]}"
+def _uid() -> str:
+    return uuid.uuid4().hex[:20]
 
 
 def _now_iso() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + f".{int(time.time() * 1000) % 1000:03d}Z"
 
 
 class BenchTask:
-    def __init__(self, agent: "BenchAgent", name: str, input: Any, task_id: str, parent_id: str | None = None) -> None:
+    def __init__(
+        self,
+        agent: BenchAgent,
+        name: str,
+        task_id: str,
+        parent_id: str | None = None,
+    ) -> None:
         self._agent = agent
         self._name = name
-        self._input = input
         self._task_id = task_id
         self._parent_id = parent_id
         self._start = time.monotonic()
+        self._total_cost: float = 0.0
+        self._metadata: dict[str, Any] | None = None
 
     def log(self, label: str, value: Any = None) -> None:
         self._agent._push({
-            "id": _uid("ev"),
-            "kind": "task.log",
+            "id": _uid(),
             "task_id": self._task_id,
+            "parent_task_id": self._parent_id,
+            "kind": "task.log",
             "ts": _now_iso(),
-            "data": {label: value},
+            "name": self._name,
+            "data": {"label": label, "value": value},
         })
 
     def cost(self, usd: float) -> None:
+        self._total_cost += usd
         self._agent._push({
-            "id": _uid("ev"),
-            "kind": "task.log",
+            "id": _uid(),
             "task_id": self._task_id,
+            "parent_task_id": self._parent_id,
+            "kind": "task.log",
             "ts": _now_iso(),
-            "data": {"cost_usd": usd},
-            "cost_usd": usd,
+            "name": self._name,
+            "data": {"label": "cost", "cost_usd": usd},
         })
 
     def metadata(self, obj: dict[str, Any]) -> None:
-        self._agent._push({
-            "id": _uid("ev"),
-            "kind": "task.log",
-            "task_id": self._task_id,
-            "ts": _now_iso(),
-            "data": obj,
-        })
+        if self._metadata is None:
+            self._metadata = {}
+        self._metadata.update(obj)
 
     async def subtask(
         self,
         name: str,
         input: Any,
-        fn: Callable[["BenchTask"], Coroutine[Any, Any, T]],
+        fn: Callable[[BenchTask], Coroutine[Any, Any, T]],
     ) -> T:
         return await self._agent._run_task(name, input, fn, parent_id=self._task_id)
 
@@ -89,11 +96,8 @@ class BenchAgent:
         self._max_batch = max_batch_size
         self._buf: list[dict] = []
         self._flush_task: asyncio.Task | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
 
         atexit.register(self._sync_flush)
-
-    # ── public API ────────────────────────────────────────────────────
 
     async def task(
         self,
@@ -107,10 +111,10 @@ class BenchAgent:
     async def task_ctx(
         self, name: str, input: Any
     ) -> AsyncGenerator[BenchTask, None]:
-        task_id = _uid("task")
-        t = BenchTask(self, name, input, task_id)
+        task_id = _uid()
+        t = BenchTask(self, name, task_id)
         self._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": "task.start",
             "task_id": task_id,
             "name": name,
@@ -118,27 +122,32 @@ class BenchAgent:
             "ts": _now_iso(),
         })
         status = "success"
+        output: Any = None
         try:
             yield t
-        except Exception:
+        except Exception as exc:
             status = "failed"
+            output = str(exc)
             raise
         finally:
             duration_ms = int((time.monotonic() - t._start) * 1000)
             self._push({
-                "id": _uid("ev"),
+                "id": _uid(),
                 "kind": "task.end",
                 "task_id": task_id,
                 "name": name,
                 "status": status,
+                "output": output,
                 "duration_ms": duration_ms,
+                "cost_usd": t._total_cost,
+                "data": t._metadata,
                 "ts": _now_iso(),
             })
             await self._maybe_flush()
 
     def event(self, kind: str, data: Any = None) -> None:
         self._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": kind,
             "ts": _now_iso(),
             "data": data,
@@ -159,16 +168,16 @@ class BenchAgent:
         fn: Callable[[BenchTask], Coroutine[Any, Any, T]],
         parent_id: str | None = None,
     ) -> T:
-        task_id = _uid("task")
-        t = BenchTask(self, name, input, task_id, parent_id)
+        task_id = _uid()
+        t = BenchTask(self, name, task_id, parent_id)
         self._push({
-            "id": _uid("ev"),
-            "kind": "task.start",
+            "id": _uid(),
             "task_id": task_id,
             "parent_task_id": parent_id,
+            "kind": "task.start",
+            "ts": _now_iso(),
             "name": name,
             "input": input,
-            "ts": _now_iso(),
         })
         status = "success"
         result: Any = None
@@ -177,19 +186,22 @@ class BenchAgent:
             return result
         except Exception as exc:
             status = "failed"
-            raise exc
+            result = str(exc)
+            raise
         finally:
             duration_ms = int((time.monotonic() - t._start) * 1000)
             self._push({
-                "id": _uid("ev"),
-                "kind": "task.end",
+                "id": _uid(),
                 "task_id": task_id,
                 "parent_task_id": parent_id,
-                "name": name,
-                "status": status,
-                "output": result,
-                "duration_ms": duration_ms,
+                "kind": "task.end",
                 "ts": _now_iso(),
+                "name": name,
+                "output": result,
+                "status": status,
+                "duration_ms": duration_ms,
+                "cost_usd": t._total_cost,
+                "data": t._metadata,
             })
             await self._maybe_flush()
 
@@ -214,20 +226,42 @@ class BenchAgent:
             "display_name": self._display_name,
             "events": events,
         }
+        body = json.dumps(payload, default=str).encode("utf-8")
+        req = urllib.request.Request(
+            self._endpoint,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Bench-Key": self._api_key,
+            },
+            method="POST",
+        )
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.post(
-                    self._endpoint,
-                    json=payload,
-                    headers={"X-Bench-Key": self._api_key},
-                )
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=10))
         except Exception:
-            pass  # never crash the caller
+            pass
 
     def _sync_flush(self) -> None:
         if not self._buf:
             return
+        payload = {
+            "agent_slug": self._slug,
+            "display_name": self._display_name,
+            "events": self._buf,
+        }
+        self._buf = []
+        body = json.dumps(payload, default=str).encode("utf-8")
+        req = urllib.request.Request(
+            self._endpoint,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Bench-Key": self._api_key,
+            },
+            method="POST",
+        )
         try:
-            asyncio.run(self.flush())
+            urllib.request.urlopen(req, timeout=10)
         except Exception:
             pass

@@ -3,7 +3,7 @@
 Python SDK for [Bench](https://bench.virajmishratakehome.workers.dev) — the home for your AI agents.
 
 ```bash
-pip install bench-sdk
+pip install bench-observe
 ```
 
 ## Usage

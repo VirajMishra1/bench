@@ -1,4 +1,5 @@
 """Bench SDK — observe your AI agents with one line of code."""
+from __future__ import annotations
 
 from bench._client import BenchAgent, BenchTask
 
