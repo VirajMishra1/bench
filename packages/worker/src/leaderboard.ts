@@ -128,7 +128,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
       <a href="/" class="brand">bench</a>
       <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
         <a href="/" class="link-muted">home</a>
-        <a href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
+        <a id="lb-cta" href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
       </nav>
     </header>
 
@@ -178,6 +178,19 @@ function filterLb(q) {
 }
 </script>
 <script src="/visuals.js" type="module"></script>
+<script type="module">
+(async () => {
+  try {
+    const r = await fetch("/api/me");
+    if (!r.ok) return;
+    const me = await r.json();
+    if (me && me.login) {
+      const cta = document.querySelector("#lb-cta");
+      if (cta) { cta.textContent = "dashboard"; cta.href = "/dashboard"; }
+    }
+  } catch {}
+})();
+</script>
 </body>
 </html>`;
 }

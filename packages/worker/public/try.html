@@ -86,7 +86,7 @@
 
     <div class="try-h">
       <a href="/" class="brand">bench</a>
-      <a href="/auth/github" class="btn btn-primary" style="padding:5px 12px;font-size:12px">sign in</a>
+      <a id="try-cta" href="/auth/github" class="btn btn-primary" style="padding:5px 12px;font-size:12px">sign in</a>
     </div>
 
     <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px">sandbox — simulated preview</div>
@@ -265,6 +265,21 @@ $$(".try-btn").forEach(btn => {
 });
 </script>
 <script src="/visuals.js" type="module"></script>
+<script type="module">
+(async () => {
+  try {
+    const r = await fetch("/api/me");
+    if (!r.ok) return;
+    const me = await r.json();
+    if (me && me.login) {
+      const cta = document.querySelector("#try-cta");
+      if (cta) { cta.textContent = "dashboard"; cta.href = "/dashboard"; }
+      const signup = document.querySelector("#cta");
+      if (signup) signup.remove();
+    }
+  } catch {}
+})();
+</script>
 
 </body>
 </html>

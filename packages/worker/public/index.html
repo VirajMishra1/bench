@@ -31,7 +31,7 @@
       <a href="/" class="brand">bench</a>
       <nav>
         <a href="/leaderboard" class="link-muted">leaderboard</a>
-        <a href="/try" class="link-muted">try</a>
+        <a href="/try" class="link-muted" id="nav-try">try</a>
         <a href="https://github.com/VirajMishra1/bench" class="link-muted" target="_blank" rel="noopener">source</a>
         <a id="nav-cta" href="/auth/github" class="btn btn-primary">sign in</a>
       </nav>
@@ -358,6 +358,8 @@
           if (me && me.login) {
             if (cta) { cta.textContent = "dashboard"; cta.href = "/dashboard"; }
             if (hero) { hero.textContent = "Go to dashboard"; hero.href = "/dashboard"; }
+            const tryLink = $("#nav-try");
+            if (tryLink) tryLink.style.display = "none";
           }
         }
       } catch {}
