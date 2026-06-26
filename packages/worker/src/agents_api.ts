@@ -98,6 +98,15 @@ export async function patchAgentHandler(c: Context<Ctx>) {
     bindings.push(cat);
   }
 
+  if ("repo_url" in body) {
+    const url = body.repo_url == null ? null : String(body.repo_url).trim().slice(0, 200) || null;
+    if (url && !/^https:\/\/github\.com\/[^\s]+$/.test(url)) {
+      return c.json({ error: "repo_url must be a GitHub URL" }, 400);
+    }
+    setClauses.push("repo_url = ?");
+    bindings.push(url);
+  }
+
   if (!setClauses.length) return c.json({ error: "nothing to update" }, 400);
 
   bindings.push(user.id, slug);

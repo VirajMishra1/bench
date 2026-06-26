@@ -71,6 +71,7 @@ export interface AgentRow {
   hide_outputs?: number;
   category?: string | null;
   follower_count?: number;
+  repo_url?: string | null;
 }
 
 export type TaskStatus = "running" | "success" | "failed";

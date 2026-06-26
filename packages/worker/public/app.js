@@ -362,6 +362,19 @@ function buildSettingsPanel(a, me, card) {
   gCat.appendChild(selectCat);
   form.appendChild(gCat);
 
+  // repo_url
+  const gRepo = el("div", "form-group");
+  gRepo.appendChild(el("label", "form-label", "GitHub repo URL"));
+  const inputRepo = document.createElement("input");
+  inputRepo.className = "form-input";
+  inputRepo.type = "text";
+  inputRepo.value = a.repo_url || "";
+  inputRepo.maxLength = 200;
+  inputRepo.placeholder = "https://github.com/you/your-agent";
+  inputRepo.dataset.field = "repo_url";
+  gRepo.appendChild(inputRepo);
+  form.appendChild(gRepo);
+
   // is_public toggle — full width
   const gPub = el("div", "form-group full-width");
   const toggleRow = el("div", "toggle-row");
@@ -512,6 +525,8 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   if (hideInputsEl) body.hide_inputs = hideInputsEl.checked;
   if (hideOutputsEl) body.hide_outputs = hideOutputsEl.checked;
   if (categoryEl) body.category = categoryEl.value || null;
+  const repoUrlEl = $('[data-field="repo_url"]', panel);
+  if (repoUrlEl) body.repo_url = repoUrlEl.value.trim() || null;
 
   try {
     const res = await fetch("/api/agents/" + slug, {
