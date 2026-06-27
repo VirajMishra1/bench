@@ -52,21 +52,4 @@ await agent.task("full-pipeline", input, pipeline)
 agent.event("tool.use", {"tool": "search", "query": q})
 ```
 
-## LangChain adapter
-
-```bash
-pip install bench-langchain
-```
-
-```python
-from bench import observe
-from bench_langchain import BenchCallbackHandler
-
-agent = observe(api_key="bk_xxx", agent="my-langchain-agent")
-handler = BenchCallbackHandler(agent)
-
-# Every chain/LLM/tool call is now a traced Bench task
-chain.invoke({"input": "..."}, config={"callbacks": [handler]})
-```
-
 After one run you get a live dashboard, public profile, and README badge — no other setup.

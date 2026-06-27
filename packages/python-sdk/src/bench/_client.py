@@ -233,6 +233,7 @@ class BenchAgent:
             headers={
                 "Content-Type": "application/json",
                 "X-Bench-Key": self._api_key,
+                "User-Agent": "bench-sdk-python/0.1.0",
             },
             method="POST",
         )
@@ -258,6 +259,7 @@ class BenchAgent:
             headers={
                 "Content-Type": "application/json",
                 "X-Bench-Key": self._api_key,
+                "User-Agent": "bench-sdk-python/0.1.0",
             },
             method="POST",
         )
