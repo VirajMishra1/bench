@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub } from "./types";
-import { getUserByToken, getOrCreateAgent } from "./auth";
+import { getUserByToken, getOrCreateAgent, sha256 } from "./auth";
 import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
 import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
@@ -23,23 +23,20 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   if (!user) return c.json({ error: "invalid api key" }, 401);
 
   // ── Rate limit: 120 ingest requests / minute per API key ─────────
-  // KV key: ratelimit:<token_hash_prefix> — TTL 60s sliding window via atomic increment
-  const rlKey = `ratelimit:${token.slice(0, 20)}`;
-  const current = parseInt((await c.env.CACHE.get(rlKey).catch(() => null)) ?? "0", 10);
-  if (current >= 120) {
+  // Cloudflare's RateLimit binding is atomic (unlike a KV get-then-put
+  // counter, which races under concurrent requests from the same key).
+  const tokenHash = await sha256(token);
+  const { success } = await c.env.INGEST_RATE_LIMITER.limit({ key: tokenHash });
+  if (!success) {
     return new Response(JSON.stringify({ error: "rate limit exceeded — 120 req/min" }), {
       status: 429,
       headers: {
         "Content-Type": "application/json",
         "Retry-After": "60",
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "0",
       },
     });
   }
-  c.executionCtx.waitUntil(
-    c.env.CACHE.put(rlKey, String(current + 1), { expirationTtl: 60 }).catch(() => {}),
-  );
 
   // ── Body size guard ──────────────────────────────────────────────
   const cl = c.req.header("content-length");
@@ -221,7 +218,7 @@ async function fireMilestoneIfCrossed(
  * - task.end    → UPDATE tasks (status, output, duration, cost)
  * - all events  → INSERT events
  */
-async function persistEvents(
+export async function persistEvents(
   env: Env,
   agentId: string,
   events: IngestEvent[],

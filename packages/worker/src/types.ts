@@ -5,6 +5,7 @@ import type {
   Ai,
   Fetcher,
   DurableObjectNamespace,
+  RateLimit,
 } from "@cloudflare/workers-types";
 
 export interface Env {
@@ -19,6 +20,7 @@ export interface Env {
   METRICS: DurableObjectNamespace;
   EVAL: Workflow;
   CLUSTER: Workflow;
+  INGEST_RATE_LIMITER: RateLimit;
 
   JUDGE_MODEL: string;
   EVENT_RING_SIZE: string;

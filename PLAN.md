@@ -111,9 +111,9 @@ Acceptance criteria:
 - [x] Prevent duplicate completion events from adding cost repeatedly.
 - [x] Ensure webhooks, milestones, global metrics, and evaluations are triggered
       only for newly accepted completions.
-- [ ] Replace the non-atomic KV request counter with an appropriate abuse
+- [x] Replace the non-atomic KV request counter with an appropriate abuse
       control before relying on it for enforcement.
-- [ ] Add tests covering duplicate batches, duplicate task IDs, and cross-agent
+- [x] Add tests covering duplicate batches, duplicate task IDs, and cross-agent
       task-ID collisions.
 
 Acceptance criteria:
@@ -442,3 +442,21 @@ Never use KV or approximate rate-limit counters as financial accounting.
   has not been executed.
 - Remaining P0.1 gap: production ledger reconciliation itself (the commands
   in `RELEASING.md` § "Migration ledger reconciliation") has not been run.
+
+### 2026-06-27 — P0.2 idempotent ingestion (remaining items)
+
+- Replaced the racy KV get-then-put ingest rate limiter with Cloudflare's
+  native `ratelimits` binding (`INGEST_RATE_LIMITER`, 120/60s, atomic) —
+  added to `wrangler.jsonc`, `Env` in `types.ts`, and `ingest.ts`. The old
+  approach could under-count concurrent requests from the same key since
+  read-then-write to KV isn't atomic.
+- Exported `persistEvents` from `ingest.ts` and added
+  `test/ingest_persist.test.ts`, a real integration test backed by
+  `node:sqlite` running the actual migrated schema (not a mock): verifies
+  (a) replaying an identical batch leaves `total_runs`/`total_cost_usd`
+  unchanged, and (b) a task ID collision between two different agents
+  cannot let one agent's completion mutate or be credited against the
+  other's task/aggregates — the original owner's row is untouched and the
+  colliding agent gets zero credit.
+- `npm test` (5/5) and `npm run typecheck` both pass.
+- P0.2 is now fully checked off.
