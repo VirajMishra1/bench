@@ -82,6 +82,13 @@ export async function patchAgentHandler(c: Context<Ctx>) {
     bindings.push(pub);
   }
 
+  if ("is_listed" in body) {
+    // Discovery (leaderboard/recent/sitemap/user directory) vs. reachability
+    // (is_public) are separate permissions — see PLAN.md P0.3.
+    setClauses.push("is_listed = ?");
+    bindings.push(body.is_listed ? 1 : 0);
+  }
+
   if ("hide_inputs" in body) {
     setClauses.push("hide_inputs = ?");
     bindings.push(body.hide_inputs ? 1 : 0);

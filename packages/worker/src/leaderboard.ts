@@ -30,7 +30,7 @@ export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Re
   if (fwFilter) { extraWhere += " AND a.framework = ?"; extraBinds.push(fwFilter); }
   const sql = `SELECT a.*, u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
-    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
+    WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
     ${cfg.sql} LIMIT 20`;
 
   const rows = extraBinds.length
@@ -64,7 +64,7 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
                       a.model, a.framework, a.architecture, a.tools,
                       u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
-    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
+    WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
     ${cfg.sql} LIMIT ?`;
 
   const binds = [...extraBinds, limit];

@@ -234,7 +234,7 @@ app.get("/api/recent", async (c) => {
       `SELECT a.id, a.slug, a.display_name, u.github_login, u.avatar_url,
               a.total_runs, a.success_runs, a.last_event_at
        FROM agents a JOIN users u ON u.id = a.user_id
-       WHERE a.is_public = 1 AND a.last_event_at IS NOT NULL
+       WHERE a.is_public = 1 AND a.is_listed = 1 AND a.last_event_at IS NOT NULL
        ORDER BY a.last_event_at DESC LIMIT 12`,
     )
     .all<any>();
@@ -302,7 +302,7 @@ app.get("/sitemap.xml", async (c) => {
     .prepare(
       `SELECT a.slug, u.github_login, a.last_event_at
        FROM agents a JOIN users u ON u.id = a.user_id
-       WHERE a.is_public = 1 AND a.total_runs > 0
+       WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0
        ORDER BY a.last_event_at DESC LIMIT 500`,
     )
     .all<{ slug: string; github_login: string; last_event_at: string | null }>();

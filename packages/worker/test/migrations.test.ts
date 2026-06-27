@@ -45,6 +45,7 @@ test("every migration applies in order to a blank database", () => {
       "tools",
       "category",
       "follower_count",
+      "is_listed",
     ]) {
       assert.ok(agentColumns.includes(expected), `agents missing column ${expected}`);
     }

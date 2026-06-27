@@ -127,9 +127,9 @@ Acceptance criteria:
 - [x] New agents hide raw inputs and outputs by default.
 - [x] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
       and WebSocket streams.
-- [ ] Add secret/PII redaction before storage or publication.
+- [x] Add secret/PII redaction before storage or publication.
 - [ ] Add an explicit "preview public profile" step before publication.
-- [ ] Separate listing visibility from telemetry visibility.
+- [x] Separate listing visibility from telemetry visibility.
 - [ ] Add tests for owner versus anonymous access at every output boundary.
 
 Acceptance criteria:
@@ -490,7 +490,40 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Added `test/filter_event.test.ts` (4 cases: no-filter passthrough,
   hideInputs-only, hideOutputs-only, both — each asserting `data` is
   untouched). `npm test` 9/9 pass, `npm run typecheck` clean.
-- P0.3 remaining: secret/PII redaction before storage/publication, a
-  "preview public profile" step, separating listing visibility from
+- P0.3 remaining (at the time): secret/PII redaction before storage/publication,
+  a "preview public profile" step, separating listing visibility from
   telemetry visibility, and broader owner-vs-anonymous tests across every
   output boundary (only `filterEvent` itself has unit coverage so far).
+
+### 2026-06-27 — P0.3 redaction + listing/telemetry separation
+
+- Added `src/redact.ts`: scrubs known secret token shapes (OpenAI/Anthropic
+  keys, AWS access key ids, GitHub/Slack tokens, JWTs, PEM private keys,
+  `Bearer` headers) and PII shapes (email, SSN, card-number-like digit runs)
+  from any string, recursively through objects/arrays; also redacts any
+  value whose key name itself is sensitive (`password`, `api_key`, `secret`,
+  etc.) regardless of content. Wired into `ingest.ts` as the very first thing
+  done to `body.events` after validation — every downstream store (D1 tasks/
+  events, the AgentDO ring buffer) and every downstream reader (replay,
+  profile, stats, WS) only ever sees redacted content from here on; there is
+  no second place this can leak. 8 new unit tests in `test/redact.test.ts`.
+- Added `agents.is_listed` (`migrations/0011_agent_listing.sql`, default 1)
+  to separate "reachable via direct link" (`is_public`, unchanged) from
+  "shows up in discovery surfaces" (new). Gated the leaderboard (page + API),
+  `/api/recent`, `/sitemap.xml`, and the `/u/:login` agent directory on
+  `is_listed = 1` in addition to the existing `is_public = 1` check. Direct-
+  link surfaces (profile, badge, embed, og, replay, milestone, follow,
+  insights, compare, recap, `/stats`, `/ws`) intentionally still gate on
+  `is_public` only — an unlisted agent keeps a working shareable link, it
+  just stops appearing in places that enumerate multiple agents.
+- Added an "Unlisted" toggle to the dashboard settings panel
+  (`public/app.js`), saved via the existing PATCH handler's new `is_listed`
+  field (`agents_api.ts`). `node --check public/app.js` passes.
+- Added `is_listed` to the fresh-database migration-column assertion in
+  `test/migrations.test.ts`.
+- `npm test` 17/17 pass, `npm run typecheck` clean, `git diff --check` clean.
+- P0.3 remaining: an explicit "preview public profile" step before
+  publication, and broader owner-vs-anonymous access tests across every
+  output boundary (currently only `filterEvent` and `redact` have direct
+  unit coverage; no integration test yet drives a real anonymous request
+  through `/u/:login/:slug`, `/badge`, `/replay`, or `/ws` end to end).

@@ -61,6 +61,7 @@ export interface AgentRow {
   display_name: string;
   description: string | null;
   is_public: number;
+  is_listed?: number;
   total_runs: number;
   success_runs: number;
   total_cost_usd: number;

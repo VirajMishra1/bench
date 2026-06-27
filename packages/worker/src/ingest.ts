@@ -5,6 +5,7 @@ import { getUserByToken, getOrCreateAgent, sha256 } from "./auth";
 import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
 import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
+import { redactEvent } from "./redact";
 
 /**
  * POST /ingest — receives batched events from the SDK.
@@ -64,6 +65,11 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
       return c.json({ error: "each event must have a string kind" }, 400);
     }
   }
+
+  // Scrub secrets/PII from input/output/data before anything is written —
+  // every downstream reader (D1, DO ring buffer, replay, profile, stats, WS)
+  // only ever sees the redacted version from here on.
+  body.events = body.events.map(redactEvent);
 
   const recipe = {
     model: typeof body.model === "string" ? body.model : undefined,

@@ -13,7 +13,7 @@ export async function userProfilePage(c: Context<{ Bindings: Env }>): Promise<Re
 
   const agents = await c.env.DB
     .prepare(
-      `SELECT * FROM agents WHERE user_id = ? AND is_public = 1
+      `SELECT * FROM agents WHERE user_id = ? AND is_public = 1 AND is_listed = 1
        ORDER BY (last_event_at IS NULL), last_event_at DESC, total_runs DESC`,
     )
     .bind(user.id)

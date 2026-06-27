@@ -467,6 +467,23 @@ function buildSettingsPanel(a, me, card) {
   gPub.appendChild(toggleRow);
   form.appendChild(gPub);
 
+  // is_listed toggle — separate from is_public: unlisted agents keep a
+  // working profile/badge URL but drop out of leaderboard, the recent-activity
+  // ticker, sitemap, and the owner's /u/:login directory.
+  const gListed = el("div", "form-group full-width");
+  const listedRow = el("div", "toggle-row");
+  const listedWrap = el("label", "toggle-switch");
+  const listedInput = document.createElement("input");
+  listedInput.type = "checkbox";
+  listedInput.checked = a.is_listed === undefined ? true : !!a.is_listed;
+  listedInput.dataset.field = "is_listed";
+  listedWrap.appendChild(listedInput);
+  listedWrap.appendChild(el("span", "toggle-track"));
+  listedRow.appendChild(listedWrap);
+  listedRow.appendChild(el("span", "toggle-label", "Listed (show in leaderboard, recent activity, and your profile directory)"));
+  gListed.appendChild(listedRow);
+  form.appendChild(gListed);
+
   // hide_inputs toggle
   const gHI = el("div", "form-group full-width");
   const hiRow = el("div", "toggle-row");
@@ -632,11 +649,13 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   const isPublicEl = $('[data-field="is_public"]', panel);
   const isPublic = isPublicEl ? isPublicEl.checked : true;
 
+  const isListedEl = $('[data-field="is_listed"]', panel);
   const hideInputsEl = $('[data-field="hide_inputs"]', panel);
   const hideOutputsEl = $('[data-field="hide_outputs"]', panel);
   const categoryEl = $('[data-field="category"]', panel);
 
   const body = { is_public: isPublic, description };
+  if (isListedEl) body.is_listed = isListedEl.checked;
   if (displayName != null) body.display_name = displayName.trim();
   if (hideInputsEl) body.hide_inputs = hideInputsEl.checked;
   if (hideOutputsEl) body.hide_outputs = hideOutputsEl.checked;
