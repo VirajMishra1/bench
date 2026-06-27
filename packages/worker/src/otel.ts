@@ -82,7 +82,7 @@ export async function otelExportHandler(c: Context<{ Bindings: Env }>): Promise<
         },
         scopeSpans: [
           {
-            scope: { name: "@bench/sdk", version: "0.1.0" },
+            scope: { name: "@virajmishra1/bench-sdk", version: "0.1.0" },
             spans,
           },
         ],
@@ -167,7 +167,7 @@ function emptyOtlp(login: string, slug: string) {
             kv("bench.agent.slug", slug),
           ],
         },
-        scopeSpans: [{ scope: { name: "@bench/sdk", version: "0.1.0" }, spans: [] }],
+        scopeSpans: [{ scope: { name: "@virajmishra1/bench-sdk", version: "0.1.0" }, spans: [] }],
       },
     ],
   };

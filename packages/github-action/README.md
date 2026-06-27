@@ -60,7 +60,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - run: npm ci
-      - run: npm test  # your agent runs here, instrumented with @bench/sdk
+      - run: npm test  # your agent runs here, instrumented with @virajmishra1/bench-sdk
 
       - uses: VirajMishra1/bench/packages/github-action@main
         if: always()  # post report even if tests fail

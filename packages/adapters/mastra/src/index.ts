@@ -1,4 +1,4 @@
-import type { Agent as BenchAgent } from "@bench/sdk";
+import type { Agent as BenchAgent } from "@virajmishra1/bench-sdk";
 
 /**
  * Minimal structural type for a Mastra Agent. We don't import @mastra/core
@@ -46,8 +46,8 @@ export interface WrapOptions {
  *
  * @example
  *   import { Agent } from "@mastra/core";
- *   import { observe } from "@bench/sdk";
- *   import { wrapAgent } from "@bench/mastra";
+ *   import { observe } from "@virajmishra1/bench-sdk";
+ *   import { wrapAgent } from "@virajmishra1/bench-mastra";
  *
  *   const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
  *   const agent = wrapAgent(new Agent({ name: "researcher", ... }), bench);

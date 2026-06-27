@@ -1,11 +1,11 @@
-# @bench/openai
+# @virajmishra1/bench-openai
 
 Auto-instrument the OpenAI SDK with Bench. One line.
 
 ```typescript
 import OpenAI from "openai";
-import { observe } from "@bench/sdk";
-import { wrapOpenAI } from "@bench/openai";
+import { observe } from "@virajmishra1/bench-sdk";
+import { wrapOpenAI } from "@virajmishra1/bench-openai";
 
 const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
 const client = wrapOpenAI(new OpenAI(), bench);

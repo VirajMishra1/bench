@@ -1,4 +1,4 @@
-import type { Agent } from "@bench/sdk";
+import type { Agent } from "@virajmishra1/bench-sdk";
 
 /**
  * Per-model pricing in USD per 1M tokens.
@@ -35,8 +35,8 @@ export interface WrapOptions {
  *
  * @example
  *   import OpenAI from "openai";
- *   import { observe } from "@bench/sdk";
- *   import { wrapOpenAI } from "@bench/openai";
+ *   import { observe } from "@virajmishra1/bench-sdk";
+ *   import { wrapOpenAI } from "@virajmishra1/bench-openai";
  *
  *   const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
  *   const client = wrapOpenAI(new OpenAI(), bench);

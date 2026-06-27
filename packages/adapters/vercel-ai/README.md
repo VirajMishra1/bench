@@ -1,9 +1,9 @@
-# @bench/vercel-ai
+# @virajmishra1/bench-vercel-ai
 
 > Auto-instrument the Vercel AI SDK with Bench.
 
 ```bash
-npm install @bench/vercel-ai @bench/sdk ai
+npm install @virajmishra1/bench-vercel-ai @virajmishra1/bench-sdk ai
 ```
 
 ## Use it
@@ -14,8 +14,8 @@ Two flavors. Pick whichever matches your style.
 
 ```typescript
 import { anthropic } from "@ai-sdk/anthropic";
-import { observe } from "@bench/sdk";
-import { wrappedGenerateText } from "@bench/vercel-ai";
+import { observe } from "@virajmishra1/bench-sdk";
+import { wrappedGenerateText } from "@virajmishra1/bench-vercel-ai";
 
 const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
 
@@ -29,7 +29,7 @@ const result = await wrappedGenerateText(bench, "summarize", {
 
 ```typescript
 import { generateText } from "ai";
-import { track } from "@bench/vercel-ai";
+import { track } from "@virajmishra1/bench-vercel-ai";
 
 const result = await track(bench, "summarize", () =>
   generateText({ model: anthropic("claude-sonnet-4-6"), prompt: "..." }),

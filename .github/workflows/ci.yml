@@ -28,19 +28,19 @@ jobs:
         run: npx tsc --noEmit
         working-directory: packages/sdk
 
-      - name: Type-check @bench/anthropic
+      - name: Type-check @virajmishra1/bench-anthropic
         run: npx tsc --noEmit
         working-directory: packages/adapters/anthropic
 
-      - name: Type-check @bench/vercel-ai
+      - name: Type-check @virajmishra1/bench-vercel-ai
         run: npx tsc --noEmit
         working-directory: packages/adapters/vercel-ai
 
-      - name: Type-check @bench/openai
+      - name: Type-check @virajmishra1/bench-openai
         run: npx tsc --noEmit
         working-directory: packages/adapters/openai
 
-      - name: Type-check @bench/mastra
+      - name: Type-check @virajmishra1/bench-mastra
         run: npx tsc --noEmit
         working-directory: packages/adapters/mastra
 
@@ -57,22 +57,22 @@ jobs:
 
       - run: npm ci
 
-      - name: Build @bench/sdk
+      - name: Build @virajmishra1/bench-sdk
         run: npm run build
         working-directory: packages/sdk
 
-      - name: Build @bench/anthropic
+      - name: Build @virajmishra1/bench-anthropic
         run: npm run build
         working-directory: packages/adapters/anthropic
 
-      - name: Build @bench/vercel-ai
+      - name: Build @virajmishra1/bench-vercel-ai
         run: npm run build
         working-directory: packages/adapters/vercel-ai
 
-      - name: Build @bench/openai
+      - name: Build @virajmishra1/bench-openai
         run: npm run build
         working-directory: packages/adapters/openai
 
-      - name: Build @bench/mastra
+      - name: Build @virajmishra1/bench-mastra
         run: npm run build
         working-directory: packages/adapters/mastra

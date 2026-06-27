@@ -1,17 +1,17 @@
-# @bench/anthropic
+# @virajmishra1/bench-anthropic
 
 > Auto-instrument the Anthropic SDK with Bench. One line.
 
 ```bash
-npm install @bench/anthropic @bench/sdk @anthropic-ai/sdk
+npm install @virajmishra1/bench-anthropic @virajmishra1/bench-sdk @anthropic-ai/sdk
 ```
 
 ## Use it
 
 ```typescript
 import Anthropic from "@anthropic-ai/sdk";
-import { observe } from "@bench/sdk";
-import { wrapAnthropic } from "@bench/anthropic";
+import { observe } from "@virajmishra1/bench-sdk";
+import { wrapAnthropic } from "@virajmishra1/bench-anthropic";
 
 const bench = observe({
   apiKey: process.env.BENCH_KEY,
@@ -28,7 +28,7 @@ const result = await client.messages.create({
 });
 ```
 
-That's it. Open `bench.dev/dashboard` and watch your messages stream in with per-call cost, latency, and LLM-judge scores.
+That's it. Open `bench.virajmishratakehome.workers.dev/dashboard` and watch your messages stream in with per-call cost, latency, and LLM-judge scores.
 
 ## What gets recorded
 

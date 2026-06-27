@@ -12,7 +12,7 @@ authors = [{ name = "Viraj Mishra", email = "viraj.mishra.81@gmail.com" }]
 keywords = ["ai", "agents", "langchain", "observability", "bench"]
 requires-python = ">=3.9"
 dependencies = [
-  "bench-sdk>=0.1.0",
+  "bench-observe>=0.1.0",
   "langchain-core>=0.2.0",
 ]
 

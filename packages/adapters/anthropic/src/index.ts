@@ -1,4 +1,4 @@
-import type { Agent } from "@bench/sdk";
+import type { Agent } from "@virajmishra1/bench-sdk";
 
 /**
  * Per-model pricing in USD per 1M tokens.
@@ -28,8 +28,8 @@ export interface WrapOptions {
  *
  * @example
  *   import Anthropic from "@anthropic-ai/sdk";
- *   import { observe } from "@bench/sdk";
- *   import { wrapAnthropic } from "@bench/anthropic";
+ *   import { observe } from "@virajmishra1/bench-sdk";
+ *   import { wrapAnthropic } from "@virajmishra1/bench-anthropic";
  *
  *   const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
  *   const client = wrapAnthropic(new Anthropic(), bench);

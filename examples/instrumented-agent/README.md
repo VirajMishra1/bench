@@ -1,9 +1,9 @@
 # Example: Instrumented Agent
 
-Minimal example showing how to instrument an agent with `@bench/sdk`.
+Minimal example showing how to instrument an agent with `@virajmishra1/bench-sdk`.
 
 ```typescript
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY!,
@@ -27,4 +27,4 @@ await answerQuestion("what's the weather?");
 await agent.flush();
 ```
 
-Visit `https://bench.dev/@you/demo-agent` to see it live.
+Visit `https://bench.virajmishratakehome.workers.dev/@you/demo-agent` to see it live.

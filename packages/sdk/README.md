@@ -27,9 +27,9 @@ await agent.task("search", { query: "hello" }, async (task) => {
 That's the whole API. The wrapper records `task.start`, `task.end`, `status`, `duration_ms`, plus any `task.log()` / `task.cost()` calls inside.
 
 ## What you get
-- Live dashboard at `https://bench.dev/dashboard`
-- Public profile at `https://bench.dev/@you/your-agent`
-- Embeddable README badge: `![](https://bench.dev/badge/@you/your-agent.svg)`
+- Live dashboard at `https://bench.virajmishratakehome.workers.dev/dashboard`
+- Public profile at `https://bench.virajmishratakehome.workers.dev/@you/your-agent`
+- Embeddable README badge: `![](https://bench.virajmishratakehome.workers.dev/badge/@you/your-agent.svg)`
 
 ## API
 
@@ -40,7 +40,7 @@ interface ObserveOptions {
   apiKey: string;
   agent: string;             // slug, e.g. "mcpify"
   displayName?: string;
-  endpoint?: string;         // default: bench.dev
+  endpoint?: string;         // default: bench.virajmishratakehome.workers.dev
   flushIntervalMs?: number;  // default: 2000
   maxBatchSize?: number;     // default: 50
 }

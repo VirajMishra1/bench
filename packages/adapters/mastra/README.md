@@ -1,17 +1,17 @@
-# @bench/mastra
+# @virajmishra1/bench-mastra
 
 Auto-instrument [Mastra](https://mastra.ai) agents with [Bench](https://github.com/VirajMishra1/bench). One line — every `.generate()` becomes a Bench task, every tool execution becomes a subtask.
 
 ```bash
-npm i @bench/mastra @bench/sdk
+npm i @virajmishra1/bench-mastra @virajmishra1/bench-sdk
 ```
 
 ## Quickstart
 
 ```typescript
 import { Agent } from "@mastra/core";
-import { observe } from "@bench/sdk";
-import { wrapAgent } from "@bench/mastra";
+import { observe } from "@virajmishra1/bench-sdk";
+import { wrapAgent } from "@virajmishra1/bench-mastra";
 
 const bench = observe({
   apiKey: process.env.BENCH_KEY!,
@@ -45,7 +45,7 @@ wrapAgent(myAgent, bench, {
 ## Wrap a tool directly
 
 ```typescript
-import { wrapTool } from "@bench/mastra";
+import { wrapTool } from "@virajmishra1/bench-mastra";
 
 const tracedSearch = wrapTool(searchTool, bench, "google-search");
 ```

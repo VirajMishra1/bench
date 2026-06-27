@@ -17,7 +17,7 @@ You'll need a Cloudflare account for the worker side. The SDK side has no CF dep
 ```
 bench/
 ├── packages/
-│   ├── sdk/        @bench/sdk npm package — runs anywhere
+│   ├── sdk/        @virajmishra1/bench-sdk npm package — runs anywhere
 │   └── worker/     Cloudflare Worker — backend + UI
 └── examples/       Integration examples
 ```
@@ -47,7 +47,7 @@ npm run sdk:build
 Open issues tagged `good-first-issue` and `help-wanted` are the easiest starting points. The roadmap in [MASTER_PLAN.md](./MASTER_PLAN.md) lists the bigger pieces.
 
 Big sweet spots right now:
-- Framework adapters (`@bench/anthropic`, `@bench/vercel-ai`, `@bench/mastra`)
+- Framework adapters (`@virajmishra1/bench-anthropic`, `@virajmishra1/bench-vercel-ai`, `@virajmishra1/bench-mastra`)
 - Compare URLs (`/vs/@a/agent1/@b/agent2`)
 - Failure clustering (AI insights from embeddings)
 - GitHub Action that posts Bench results as PR comments

@@ -1,4 +1,4 @@
-import type { Agent } from "@bench/sdk";
+import type { Agent } from "@virajmishra1/bench-sdk";
 
 /**
  * Wrap a single Vercel AI SDK call (generateText / streamText / generateObject)
@@ -10,8 +10,8 @@ import type { Agent } from "@bench/sdk";
  *
  * @example
  *   import { generateText } from "ai";
- *   import { observe } from "@bench/sdk";
- *   import { track } from "@bench/vercel-ai";
+ *   import { observe } from "@virajmishra1/bench-sdk";
+ *   import { track } from "@virajmishra1/bench-vercel-ai";
  *
  *   const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
  *

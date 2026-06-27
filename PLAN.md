@@ -138,35 +138,78 @@ Acceptance criteria:
   stream.
 - Public stats remain useful without exposing private content.
 
-### P0.4 Credentials and authorization
+### P0.4 Credentials and authorization (closed)
 
-- [ ] Add per-agent ingest keys with scopes and revocation.
-- [ ] Qualify public/API lookups by owner and slug; remove ambiguous slug-only
+- [x] Add per-agent ingest keys with scopes and revocation.
+- [x] Qualify public/API lookups by owner and slug; remove ambiguous slug-only
       routes.
-- [ ] Fix the GitHub Action to authenticate against a supported owner API.
-- [ ] Add CSRF protection to authenticated state-changing browser requests.
-- [ ] Validate webhook URLs against SSRF and private-network targets.
-- [ ] Add tests for ownership, private agents, revoked keys, CSRF, and SSRF.
+- [x] Fix the GitHub Action to authenticate against a supported owner API.
+- [x] Add CSRF protection to authenticated state-changing browser requests.
+- [x] Validate webhook URLs against SSRF and private-network targets.
+- [x] Add tests for ownership, private agents, revoked keys, CSRF, and SSRF.
 
 ### P0.5 Release and claims integrity
 
-- [ ] Bump and publish the TypeScript SDK containing recipe metadata.
-- [ ] Bump and publish the Python SDK containing recipe metadata.
+- [ ] Bump and publish the TypeScript SDK containing recipe metadata. Version
+      already bumped to `0.1.2` in-repo; the actual `npm publish` (tag push ->
+      `publish.yml`) has NOT been run — needs `NPM_TOKEN` and an explicit
+      go-ahead, since publishing is a public, irreversible action.
+- [ ] Bump and publish the Python SDK containing recipe metadata. Same
+      situation: `0.1.2` is prepared in-repo, `twine`/`publish-python.yml`
+      has not been triggered.
 - [x] Publish advertised adapters or remove them from public marketing until
       available.
-- [ ] Standardize package names, repository metadata, homepage, and deployed
-      domain.
+- [x] Standardize package names, repository metadata, homepage, and deployed
+      domain. Renamed all 4 adapters from the unowned `@bench/*` npm scope to
+      `@virajmishra1/bench-*` (matching the SDK's existing scope) across
+      every `package.json`, `peerDependencies`, source imports, READMEs,
+      `MASTER_PLAN.md`, `CONTRIBUTING.md`, and both `.github/workflows/*.yml`
+      — `@bench/*` was never an owned/publishable scope. Added
+      `repository`/`homepage`/`bugs` metadata to all 4 adapter `package.json`
+      files (previously only the SDK had it). Fixed docs/recap-footer
+      referencing the aspirational `bench.dev` domain (not purchased — see
+      `MASTER_PLAN.md` line ~1212) to the actual deployed
+      `bench.virajmishratakehome.workers.dev`; the SDK's own
+      `DEFAULT_ENDPOINT` constant was already correct, only docs lagged.
+      Added the missing `packages/adapters/mastra` build+publish step to
+      `publish.yml` (it built/type-checked in `ci.yml` but was never
+      actually published). Also found and fixed a real broken-install bug
+      while auditing this: `packages/adapters/langchain/pyproject.toml`
+      declared a dependency on a PyPI package named `bench-sdk`, which has
+      never existed — the actual published Python package is `bench-observe`
+      (see `packages/python-sdk/pyproject.toml`). Fixed the dependency
+      string; everything else in that package (imports, `Homepage`/
+      `Repository` URLs) was already correct.
 - [x] Correct inaccurate competitor pricing/open-source claims.
-- [ ] Add CI, npm, PyPI, deployment-health, and license badges to the repository.
+- [x] Add CI, npm, PyPI, deployment-health, and license badges to the
+      repository. Added CI (GitHub Actions status), npm version
+      (`@virajmishra1/bench-sdk`), and PyPI version (`bench-observe`) badges
+      to `README.md` alongside the existing Live/License/Built-on badges.
+      The "Live" badge is a static link, not a real uptime check — no
+      dynamic health-check badge exists; revisit if a status-page service is
+      ever added.
 - [x] Add a changelog and repeatable release checklist.
 
-Current release gap:
+Current release gap (the one remaining blocker for P0.5 — needs a human with
+npm/PyPI credentials, not just code changes):
 
-- Repository TypeScript SDK: `0.1.2` prepared; npm latest: `0.1.0`.
-- Repository Python SDK: `0.1.2` prepared; the published `0.1.1` wheel does not contain
-  recipe fields.
-- `@bench/anthropic`, `@bench/openai`, `@bench/vercel-ai`, and `@bench/mastra`
-  are not currently available from npm under those names.
+- Repository TypeScript SDK: `0.1.2` prepared, builds clean, NOT published —
+  npm latest is still `0.1.0`. Publish via `git tag vX.Y.Z && git push --tags`
+  once `NPM_TOKEN` is set as a repo secret (triggers `publish.yml`).
+- Repository Python SDK: `0.1.2` prepared, NOT published — the published
+  `0.1.1` wheel on PyPI does not contain recipe fields. Same `v*.*.*` tag
+  trigger as `publish.yml`, but uses PyPI trusted publishing (OIDC, no
+  `PYPI_TOKEN` secret) — confirm the trusted-publisher link is configured on
+  the PyPI project side before assuming a tag push alone is sufficient.
+  `publish-python.yml` also builds+publishes `packages/adapters/langchain`
+  (`bench-langchain`, fixed above) — that one has never been published
+  either, first publish not a republish.
+- `@virajmishra1/bench-anthropic`, `@virajmishra1/bench-openai`,
+  `@virajmishra1/bench-vercel-ai`, and `@virajmishra1/bench-mastra` are
+  renamed and ready (correct metadata, build clean) but have never been
+  published under any name — first publish, not a republish.
+- Do not run any of the above publish steps without fresh, explicit user
+  authorization — publishing to a public registry is irreversible.
 
 ---
 
@@ -575,3 +618,56 @@ Never use KV or approximate rate-limit counters as financial accounting.
   agent for anonymous viewers.
 - `npm test` 23/23 pass, `npm run typecheck` clean.
 - P0.3 is now fully closed — all six checklist items done.
+
+### 2026-06-27 — P0.4 credentials and authorization (closes P0.4)
+
+- Per-agent ingest keys: migration `0012_agent_ingest_keys.sql` adds
+  `agents.ingest_key_hash/ingest_key_suffix/ingest_key_revoked_at` (unique
+  partial index on the hash). New `bka_`-prefixed key shape alongside the
+  existing account-wide `bk_` token — `mintAgentIngestKey()` /
+  `getAgentByIngestKey()` in `auth.ts`, dispatch in `ingestHandler`
+  (`ingest.ts`): a `bka_` key resolves straight to its one agent and 403s if
+  the ingest body's `agent_slug` doesn't match, 401s if revoked. Management
+  routes: `GET/POST /api/agents/:slug/key`, `/key/rotate`, `/key/revoke`
+  (`agents_api.ts`, wired in `index.ts`).
+- Removed the ambiguous slug-only `/api/agents/:slug/stats` route — slugs are
+  only unique per `(user_id, slug)`, so two users with same-named public
+  agents could shadow each other non-deterministically. Now
+  `/api/agents/:login/:slug/stats`, mirroring the existing `:login/:slug/ws`
+  pattern: resolve the owner by `github_login` first, then scope the agent
+  query to that owner.
+- Fixed the GitHub Action's auth: `requireUser` only ever checked the session
+  cookie, so the Action's `X-Bench-Key` calls 401'd silently (swallowed as
+  "Bench unreachable"). `requireUser` now resolves via cookie OR account
+  token (new `resolveAuthedUser()` in `request_auth.ts`), fixing every
+  token-authed caller at once. `run.mjs` updated to resolve its own
+  `github_login` via `/api/me` before calling the now-login-qualified
+  `/stats` endpoint.
+- Added CSRF protection: cookie-authenticated mutating requests
+  (POST/PATCH/PUT/DELETE) must carry an `Origin` header matching the
+  worker's own origin (`csrfOk()` in `request_auth.ts`); token-authed
+  requests are exempt since browsers never auto-attach custom headers
+  cross-site, so bearer-token auth is CSRF-immune by construction. Gated on
+  the new `viaCookie` flag from `resolveAuthedUser()`.
+- Added SSRF guarding for webhook URLs: `validateWebhookUrl()` /
+  `isBlockedWebhookHost()` in `agents_api.ts`, enforced in both
+  `saveSettingsHandler` and `testWebhookHandler`. Requires `https://`, blocks
+  `localhost`/`*.localhost`, IPv4 loopback/RFC1918/link-local (incl. the
+  `169.254.169.254` cloud-metadata address), and IPv6 loopback/unique-
+  local/link-local equivalents. Best-effort only — no DNS resolver in the
+  Workers runtime to catch DNS rebinding.
+- Extracted `request_auth.ts` (pure, no `cloudflare:workers` import) so the
+  cookie/token resolution and CSRF check are unit-testable — same pattern as
+  every other handler split out of `index.ts` for testability.
+- Added `test/agent_credentials.test.ts`: drives `ingestHandler()` directly
+  against a fake D1 + fake `AGENT`/`CACHE`/`INGEST_RATE_LIMITER` bindings (an
+  agent key ingests for its own agent; 403s on a mismatched `agent_slug`;
+  401s once revoked; the account `bk_` token path still auto-creates agents
+  unaffected), plus direct tests of `resolveAuthedUser()` (cookie wins over
+  token, falls back to token, null when neither resolves) and `csrfOk()`
+  (GET always exempt, POST needs a matching Origin, mismatched/missing
+  Origin fails closed). 6 new tests.
+- `npm test` 29/29 pass, `npm run typecheck` clean across `packages/worker`,
+  `packages/sdk`, and all 4 adapter packages.
+- P0.4 is now fully closed — all six checklist items done. P0.5 (release and
+  claims integrity) is next and remains untouched.

@@ -1,7 +1,7 @@
 {
-  "name": "@bench/anthropic",
+  "name": "@virajmishra1/bench-anthropic",
   "version": "0.1.0",
-  "description": "Auto-instrument the Anthropic SDK with @bench/sdk. One line: wrapAnthropic(client, bench).",
+  "description": "Auto-instrument the Anthropic SDK with @virajmishra1/bench-sdk. One line: wrapAnthropic(client, bench).",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -12,18 +12,37 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "^0.30.0",
-    "@bench/sdk": "^0.1.0"
+    "@virajmishra1/bench-sdk": "^0.1.0"
   },
   "devDependencies": {
     "typescript": "^5.5.0"
   },
-  "keywords": ["anthropic", "claude", "ai", "agents", "observability", "bench"],
-  "license": "MIT"
+  "keywords": [
+    "anthropic",
+    "claude",
+    "ai",
+    "agents",
+    "observability",
+    "bench"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VirajMishra1/bench.git",
+    "directory": "packages/adapters/anthropic"
+  },
+  "homepage": "https://bench.virajmishratakehome.workers.dev",
+  "bugs": {
+    "url": "https://github.com/VirajMishra1/bench/issues"
+  }
 }

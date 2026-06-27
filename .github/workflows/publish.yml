@@ -30,27 +30,34 @@ jobs:
           npm run build -w packages/adapters/anthropic
           npm run build -w packages/adapters/vercel-ai
           npm run build -w packages/adapters/openai
+          npm run build -w packages/adapters/mastra
 
-      - name: Publish @bench/sdk
+      - name: Publish @virajmishra1/bench-sdk
         run: npm publish --access public --provenance
         working-directory: packages/sdk
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish @bench/anthropic
+      - name: Publish @virajmishra1/bench-anthropic
         run: npm publish --access public --provenance
         working-directory: packages/adapters/anthropic
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish @bench/vercel-ai
+      - name: Publish @virajmishra1/bench-vercel-ai
         run: npm publish --access public --provenance
         working-directory: packages/adapters/vercel-ai
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish @bench/openai
+      - name: Publish @virajmishra1/bench-openai
         run: npm publish --access public --provenance
         working-directory: packages/adapters/openai
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @virajmishra1/bench-mastra
+        run: npm publish --access public --provenance
+        working-directory: packages/adapters/mastra
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

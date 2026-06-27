@@ -87,13 +87,13 @@ Users screenshot copy and tweet it.
 
 ## 4. Feature Spec
 
-### 4.1 — SDK: `@bench/sdk`
+### 4.1 — SDK: `@virajmishra1/bench-sdk`
 
 **Goal:** Two-line integration. One import, one `observe()` call. Anything more = friction.
 
 **Public API:**
 ```typescript
-import { observe } from "@bench/sdk";
+import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY,
@@ -133,10 +133,10 @@ await agent.flush();
 - Browser env support (works in Edge runtime too)
 
 **Framework adapters (post-MVP):**
-- `@bench/anthropic` — auto-wraps Anthropic SDK calls
-- `@bench/openai` — auto-wraps OpenAI SDK
-- `@bench/vercel-ai` — wraps Vercel AI SDK
-- `@bench/mastra` — adapter for Mastra agents
+- `@virajmishra1/bench-anthropic` — auto-wraps Anthropic SDK calls
+- `@virajmishra1/bench-openai` — auto-wraps OpenAI SDK
+- `@virajmishra1/bench-vercel-ai` — wraps Vercel AI SDK
+- `@virajmishra1/bench-mastra` — adapter for Mastra agents
 
 **Files:**
 ```
@@ -920,7 +920,7 @@ Secrets via `wrangler secret put`:
 1. Finalize SDK API (already drafted)
 2. Implement Task + Subtask with parent tracking
 3. Batching + transport
-4. Publish to npm as `@viraj/bench-sdk` (or buy `@bench/sdk` if available)
+4. Publish to npm as `@viraj/bench-sdk` (or buy `@virajmishra1/bench-sdk` if available)
 5. Write integration test against deployed Worker
 
 ### Phase D — GitHub OAuth + Dashboard Shell
@@ -993,7 +993,7 @@ Secrets via `wrangler secret put`:
 1. GitHub Action
 2. Slack notifications
 3. OTLP export
-4. Framework adapters (@bench/anthropic, etc.)
+4. Framework adapters (@virajmishra1/bench-anthropic, etc.)
 
 ---
 
@@ -1114,7 +1114,7 @@ Each public profile + every embed has a tiny link back to bench.dev. Each user b
 Anti-lock-in: ship `docker-compose.yml` for self-hosted. Counterintuitively, drives stars — people star to "support open source" even if they'd never self-host.
 
 ### Framework adapters as separate trending packages
-`@bench/anthropic` as its own repo (could trend separately on Anthropic-centric Twitter).
+`@virajmishra1/bench-anthropic` as its own repo (could trend separately on Anthropic-centric Twitter).
 
 ---
 
@@ -1208,7 +1208,7 @@ await step.do("eval", async () => {
 
 ## 16. Open Decisions (mark before executing)
 
-- [ ] npm package name: `@bench/sdk` (need to claim org) vs `@viraj/bench-sdk` (faster)
+- [ ] npm package name: `@virajmishra1/bench-sdk` (need to claim org) vs `@viraj/bench-sdk` (faster)
 - [ ] Domain: bench.dev (~$70/yr if available) or workers.dev subdomain (free, less impressive)
 - [ ] Logo: emoji 🎯 (current) vs custom (post-MVP)
 - [ ] Email provider: Resend ($0 free tier) vs Postmark vs hold off email entirely

@@ -1,7 +1,7 @@
 {
-  "name": "@bench/vercel-ai",
+  "name": "@virajmishra1/bench-vercel-ai",
   "version": "0.1.0",
-  "description": "Auto-instrument the Vercel AI SDK with @bench/sdk.",
+  "description": "Auto-instrument the Vercel AI SDK with @virajmishra1/bench-sdk.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -12,18 +12,37 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch"
   },
   "peerDependencies": {
     "ai": "^4.0.0",
-    "@bench/sdk": "^0.1.0"
+    "@virajmishra1/bench-sdk": "^0.1.0"
   },
   "devDependencies": {
     "typescript": "^5.5.0"
   },
-  "keywords": ["vercel", "ai-sdk", "ai", "agents", "observability", "bench"],
-  "license": "MIT"
+  "keywords": [
+    "vercel",
+    "ai-sdk",
+    "ai",
+    "agents",
+    "observability",
+    "bench"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VirajMishra1/bench.git",
+    "directory": "packages/adapters/vercel-ai"
+  },
+  "homepage": "https://bench.virajmishratakehome.workers.dev",
+  "bugs": {
+    "url": "https://github.com/VirajMishra1/bench/issues"
+  }
 }

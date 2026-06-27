@@ -172,7 +172,7 @@ function render(env: Env, user: UserRow, agents: AgentRecap[]): string {
   </div>
 
   <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
-    bench · weekly recap · <a href="/" class="link-muted">bench.dev</a>
+    bench · weekly recap · <a href="/" class="link-muted">bench.virajmishratakehome.workers.dev</a>
   </footer>
 
 </div>

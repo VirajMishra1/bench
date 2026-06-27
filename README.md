@@ -7,6 +7,9 @@
 One line of code. Live dashboard, public profile, README badge.
 
 [![Live](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
+[![CI](https://img.shields.io/github/actions/workflow/status/VirajMishra1/bench/ci.yml?branch=main&label=CI&style=for-the-badge)](https://github.com/VirajMishra1/bench/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/%40virajmishra1%2Fbench-sdk?style=for-the-badge&label=npm)](https://www.npmjs.com/package/@virajmishra1/bench-sdk)
+[![PyPI](https://img.shields.io/pypi/v/bench-observe?style=for-the-badge&label=PyPI)](https://pypi.org/project/bench-observe/)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](./LICENSE)
 [![Built on](https://img.shields.io/badge/built_on-Cloudflare-f38020?style=for-the-badge)](https://workers.cloudflare.com/)
 
@@ -183,10 +186,10 @@ are not published yet. Use `@virajmishra1/bench-sdk` directly until the release
 checklist marks an adapter as available.
 
 ```typescript
-// @bench/anthropic — auto-instruments every messages.create() call
+// @virajmishra1/bench-anthropic — auto-instruments every messages.create() call
 import Anthropic from "@anthropic-ai/sdk";
 import { observe } from "@virajmishra1/bench-sdk";
-import { wrapAnthropic } from "@bench/anthropic";
+import { wrapAnthropic } from "@virajmishra1/bench-anthropic";
 
 const bench = observe({ apiKey: process.env.BENCH_KEY, agent: "my-agent" });
 const client = wrapAnthropic(new Anthropic(), bench);
@@ -194,17 +197,17 @@ await client.messages.create({ model: "claude-sonnet-4-6", messages: [...], max_
 ```
 
 ```typescript
-// @bench/openai — auto-instruments chat.completions + responses + embeddings
+// @virajmishra1/bench-openai — auto-instruments chat.completions + responses + embeddings
 import OpenAI from "openai";
-import { wrapOpenAI } from "@bench/openai";
+import { wrapOpenAI } from "@virajmishra1/bench-openai";
 
 const client = wrapOpenAI(new OpenAI(), bench);
 await client.chat.completions.create({ model: "gpt-4o", messages: [...] });
 ```
 
 ```typescript
-// @bench/vercel-ai — wraps generateText / streamText / generateObject
-import { track } from "@bench/vercel-ai";
+// @virajmishra1/bench-vercel-ai — wraps generateText / streamText / generateObject
+import { track } from "@virajmishra1/bench-vercel-ai";
 
 const result = await track(bench, "summarize", () =>
   generateText({ model: anthropic("claude-sonnet-4-6"), prompt: "..." })
@@ -212,8 +215,8 @@ const result = await track(bench, "summarize", () =>
 ```
 
 ```typescript
-// @bench/mastra — wraps Mastra agent runs
-import { wrapMastra } from "@bench/mastra";
+// @virajmishra1/bench-mastra — wraps Mastra agent runs
+import { wrapMastra } from "@virajmishra1/bench-mastra";
 ```
 
 ---
@@ -253,10 +256,10 @@ bench/
 +-- packages/
 |   +-- sdk/                   <- @virajmishra1/bench-sdk npm package
 |   +-- adapters/
-|   |   +-- anthropic/         <- @bench/anthropic
-|   |   +-- openai/            <- @bench/openai
-|   |   +-- vercel-ai/         <- @bench/vercel-ai
-|   |   +-- mastra/            <- @bench/mastra
+|   |   +-- anthropic/         <- @virajmishra1/bench-anthropic
+|   |   +-- openai/            <- @virajmishra1/bench-openai
+|   |   +-- vercel-ai/         <- @virajmishra1/bench-vercel-ai
+|   |   +-- mastra/            <- @virajmishra1/bench-mastra
 |   |   +-- langchain/         <- bench-langchain
 |   +-- worker/                <- Cloudflare Worker
 |       +-- src/
@@ -299,7 +302,7 @@ bench/
 - [x] Compare URLs (/vs/...)
 - [x] AI failure insights
 - [x] GitHub OAuth + API tokens
-- [ ] Publish framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai, @bench/mastra)
+- [ ] Publish framework adapters (@virajmishra1/bench-openai, @virajmishra1/bench-anthropic, @virajmishra1/bench-vercel-ai, @virajmishra1/bench-mastra)
 - [x] User profile pages (/@:login)
 - [x] Profile activity sparkline (14-day inline SVG)
 - [x] Slack / Discord notifications (webhook)
