@@ -15,8 +15,8 @@
  */
 
 import type { Context } from "hono";
-import type { Env, UserRow, AgentRow, TaskRow } from "./types";
-import { mintApiToken } from "./auth";
+import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
+import { mintApiToken, getUserFromCookies } from "./auth";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 
@@ -361,4 +361,35 @@ export async function getTaskDetailHandler(c: Context<Ctx>) {
 
   if (!task) return c.json({ error: "task not found" }, 404);
   return c.json(task);
+}
+
+// ── GET /api/agents/:slug/stats ───────────────────────────────────────────────
+// Mixed auth: owner sees raw input/output through the DO stats, everyone
+// else gets the hide_inputs/hide_outputs-filtered view. Extracted out of
+// index.ts (rather than left inline) so the owner-vs-anonymous boundary can
+// be driven directly in tests without a Workers runtime.
+
+export async function getAgentStatsHandler(c: Context<{ Bindings: Env }>) {
+  const slug = c.req.param("slug") ?? "";
+  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
+
+  const agent = await c.env.DB
+    .prepare(
+      cookieUser
+        ? `SELECT * FROM agents WHERE slug = ? AND (is_public = 1 OR user_id = ?)`
+        : `SELECT * FROM agents WHERE slug = ? AND is_public = 1`,
+    )
+    .bind(...(cookieUser ? [slug, cookieUser.id] : [slug]))
+    .first<AgentRow>();
+
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+
+  const isOwner = cookieUser?.id === agent.user_id;
+  const doId = c.env.AGENT.idFromName(`${agent.user_id}:${agent.slug}`);
+  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
+  const stats = await stub.stats({
+    hideInputs: !isOwner && !!agent.hide_inputs,
+    hideOutputs: !isOwner && !!agent.hide_outputs,
+  });
+  return c.json({ agent, stats });
 }

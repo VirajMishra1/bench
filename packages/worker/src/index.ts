@@ -34,6 +34,7 @@ import {
   getSettingsHandler,
   saveSettingsHandler,
   testWebhookHandler,
+  getAgentStatsHandler,
 } from "./agents_api";
 import { uid, nowIso, baseUrl } from "./lib";
 
@@ -202,30 +203,7 @@ app.get("/api/agents/:login/:slug/ws", async (c) => {
 });
 
 // ── Agent stats (mixed auth — owner sees private; everyone sees public) ──
-app.get("/api/agents/:slug/stats", async (c) => {
-  const slug = c.req.param("slug");
-  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
-
-  const agent = await c.env.DB
-    .prepare(
-      cookieUser
-        ? `SELECT * FROM agents WHERE slug = ? AND (is_public = 1 OR user_id = ?)`
-        : `SELECT * FROM agents WHERE slug = ? AND is_public = 1`,
-    )
-    .bind(...(cookieUser ? [slug, cookieUser.id] : [slug]))
-    .first<AgentRow>();
-
-  if (!agent) return c.json({ error: "agent not found" }, 404);
-
-  const isOwner = cookieUser?.id === agent.user_id;
-  const doId = c.env.AGENT.idFromName(`${agent.user_id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
-  const stats = await stub.stats({
-    hideInputs: !isOwner && !!agent.hide_inputs,
-    hideOutputs: !isOwner && !!agent.hide_outputs,
-  });
-  return c.json({ agent, stats });
-});
+app.get("/api/agents/:slug/stats", getAgentStatsHandler);
 
 // ── Recent activity globally (drives landing-page ticker) ───────────
 app.get("/api/recent", async (c) => {

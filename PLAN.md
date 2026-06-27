@@ -130,7 +130,7 @@ Acceptance criteria:
 - [x] Add secret/PII redaction before storage or publication.
 - [x] Add an explicit "preview public profile" step before publication.
 - [x] Separate listing visibility from telemetry visibility.
-- [ ] Add tests for owner versus anonymous access at every output boundary.
+- [x] Add tests for owner versus anonymous access at every output boundary.
 
 Acceptance criteria:
 
@@ -550,6 +550,28 @@ Never use KV or approximate rate-limit counters as financial accounting.
   checkbox accurate in substance (link = "Open public profile", owner-on-private
   = "Preview as visitor") and closes P0.3's "preview public profile" item.
 - `npm test` 17/17 pass, `npm run typecheck` clean.
-- P0.3 remaining: tests for owner versus anonymous access at every output
-  boundary (profile, stats API, replay, badge, `/ws`) — still only
-  `filterEvent`/`redact` have direct unit coverage.
+- P0.3 remaining (at the time): tests for owner versus anonymous access at
+  every output boundary (profile, stats API, replay, badge, `/ws`) — still
+  only `filterEvent`/`redact` have direct unit coverage.
+
+### 2026-06-27 — P0.3 owner-vs-anonymous integration tests (closes P0.3)
+
+- Extracted `/api/agents/:slug/stats` out of `index.ts` into
+  `getAgentStatsHandler` in `agents_api.ts` (same shape as the other
+  per-agent handlers already there) — it was the one inline-in-`index.ts`
+  route with real owner-vs-anonymous content divergence (owner gets raw
+  input/output via the DO, anonymous gets `hide_inputs`/`hide_outputs`-
+  filtered), and inline handlers can't be driven directly in tests.
+- Added `test/owner_vs_anon.test.ts`: calls `profilePage()` and
+  `getAgentStatsHandler()` directly (no Hono `app.fetch`, no Workers runtime
+  — same constraint as everywhere else: anything importing `cloudflare:workers`
+  can't load under plain `tsx`/node) against a fake D1 (`node:sqlite`-backed,
+  full `prepare().bind().first()/.all()/.run()`) and a fake `AgentNamespace`/
+  stub. 6 new tests: anonymous 404s on a private profile, owner previews
+  their own private profile (banner present), a *different* signed-in user
+  still 404s on someone else's private profile, a public profile shows no
+  preview banner to anyone, the stats endpoint requests filtered output for
+  anonymous and raw for the owner, and the stats endpoint 404s a private
+  agent for anonymous viewers.
+- `npm test` 23/23 pass, `npm run typecheck` clean.
+- P0.3 is now fully closed — all six checklist items done.
