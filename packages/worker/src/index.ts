@@ -188,11 +188,16 @@ app.get("/api/agents/:login/:slug/ws", async (c) => {
     .first<AgentRow>();
   if (!agent) return c.json({ error: "agent not found or not public" }, 404);
 
+  const isOwner = cookieUser?.id === agent.user_id;
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId);
-  // Forward to DO's /ws path — DO's fetch handler upgrades the WebSocket
+  // Forward to DO's /ws path — DO's fetch handler upgrades the WebSocket.
+  // Privacy flags travel as query params since the DO doesn't know the
+  // viewer or the agent's hide_inputs/hide_outputs settings itself.
   const upstream = new URL(c.req.raw.url);
   upstream.pathname = "/ws";
+  upstream.searchParams.set("hideInputs", !isOwner && !!agent.hide_inputs ? "1" : "0");
+  upstream.searchParams.set("hideOutputs", !isOwner && !!agent.hide_outputs ? "1" : "0");
   return stub.fetch(new Request(upstream.toString(), c.req.raw));
 });
 
@@ -212,9 +217,13 @@ app.get("/api/agents/:slug/stats", async (c) => {
 
   if (!agent) return c.json({ error: "agent not found" }, 404);
 
+  const isOwner = cookieUser?.id === agent.user_id;
   const doId = c.env.AGENT.idFromName(`${agent.user_id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
-  const stats = await stub.stats();
+  const stats = await stub.stats({
+    hideInputs: !isOwner && !!agent.hide_inputs,
+    hideOutputs: !isOwner && !!agent.hide_outputs,
+  });
   return c.json({ agent, stats });
 });
 

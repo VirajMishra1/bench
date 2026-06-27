@@ -125,7 +125,7 @@ Acceptance criteria:
 ### P0.3 Privacy boundaries
 
 - [x] New agents hide raw inputs and outputs by default.
-- [ ] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
+- [x] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
       and WebSocket streams.
 - [ ] Add secret/PII redaction before storage or publication.
 - [ ] Add an explicit "preview public profile" step before publication.
@@ -345,11 +345,10 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - `packages/worker/src/compare.ts`
   - global winner language across non-comparable workloads
 - `packages/worker/src/index.ts`
-  - ambiguous slug-only stats route and mixed public/owner WebSocket behavior
+  - ambiguous slug-only stats route (see P0.4); WebSocket/stats privacy
+    filtering fixed in P0.3
 - `packages/worker/src/do/agent.ts`
   - recent-ring stats are not lifetime stats
-- `packages/worker/src/replay.ts`
-  - event payload privacy must be enforced
 - `packages/worker/src/follow.ts`
   - own-agent detection and follower-count update logic need repair
 - `packages/worker/public/app.js`
@@ -460,3 +459,38 @@ Never use KV or approximate rate-limit counters as financial accounting.
   colliding agent gets zero credit.
 - `npm test` (5/5) and `npm run typecheck` both pass.
 - P0.2 is now fully checked off.
+
+### 2026-06-27 — P0.3 privacy enforcement (recent_events + WebSocket)
+
+- Audited every route returning task content (`replay.ts`, `profile.ts`,
+  `index.ts`'s `/ws` and `/stats` routes, `sse_route.ts`, `stats.ts`) against
+  an Explore subagent's leak report; verified each verdict by reading source
+  directly rather than trusting the report (`replay.ts` and `sse_route.ts`
+  were already safe — the subagent's "LEAKS" call on `replay.ts` was wrong).
+- Confirmed two real leaks, both rooted in `AgentDO` having no concept of
+  `hide_inputs`/`hide_outputs`: `GET /api/agents/:slug/stats` returned
+  `stub.stats()`'s `recent_events` raw, and the `/ws` live-tail route forwarded
+  the Durable Object's broadcast unfiltered to any anonymous visitor of a
+  public agent.
+- Fixed at the source: `AgentDO.stats()` now takes an optional
+  `{ hideInputs?, hideOutputs? }` filter; `broadcast()` filters per-socket
+  using `serializeAttachment`/`deserializeAttachment` since one DO instance
+  can hold both an owner socket and anonymous public sockets at once. Pure
+  filtering logic lives in new `do/agent_logic.ts` (mirrors the existing
+  `ingest.ts`/`ingest_logic.ts` split) so it can be unit-tested without
+  pulling in `cloudflare:workers`.
+- Both Worker-layer callers (`/stats`, `/ws` in `index.ts`) now compute
+  `isOwner` and pass the correct filter through; `profile.ts`'s `stub.stats()`
+  call was also hardened defensively (it has no signed-in-viewer concept, so
+  always filters as non-owner) even though its `recent_events` weren't
+  actually rendered into HTML yet.
+- Scope intentionally excludes the generic `events.data` field (used by
+  `task.log`/`.cost`/`.metadata`) — matches the existing, working
+  `profile.ts` convention; not a confirmed leak.
+- Added `test/filter_event.test.ts` (4 cases: no-filter passthrough,
+  hideInputs-only, hideOutputs-only, both — each asserting `data` is
+  untouched). `npm test` 9/9 pass, `npm run typecheck` clean.
+- P0.3 remaining: secret/PII redaction before storage/publication, a
+  "preview public profile" step, separating listing visibility from
+  telemetry visibility, and broader owner-vs-anonymous tests across every
+  output boundary (only `filterEvent` itself has unit coverage so far).

@@ -162,7 +162,7 @@ export interface DOStatsResponse {
 // ── Typed DO stub interfaces (Cloudflare types don't surface RPC methods) ─
 export interface AgentStub {
   ingest(events: IngestEvent[]): Promise<void>;
-  stats(): Promise<DOStatsResponse>;
+  stats(filter?: { hideInputs?: boolean; hideOutputs?: boolean }): Promise<DOStatsResponse>;
   rpc(msg: DOIngestMessage): Promise<void>;
   fetch(req: Request): Promise<Response>;
 }

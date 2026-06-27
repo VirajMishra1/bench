@@ -26,7 +26,12 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
 
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
-  const liveStats = await stub.stats();
+  // Profile page has no signed-in-viewer concept, so always filter as a
+  // non-owner — matches the input/output scrubbing already applied below.
+  const liveStats = await stub.stats({
+    hideInputs: !!agent.hide_inputs,
+    hideOutputs: !!agent.hide_outputs,
+  });
 
   const recent = await c.env.DB
     .prepare(

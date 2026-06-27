@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env, IngestEvent, DOStatsResponse, DOIngestMessage } from "../types";
 import { percentile } from "../lib";
+import { filterEvent, type PrivacyFilter } from "./agent_logic";
 
 /**
  * AgentDO — one Durable Object per agent.
@@ -96,7 +97,7 @@ export class AgentDO extends DurableObject<Env> {
   }
 
   // ── Compute rolling stats from current ring + latencies ────────────
-  async stats(): Promise<DOStatsResponse> {
+  async stats(filter?: PrivacyFilter): Promise<DOStatsResponse> {
     const sql = this.ctx.storage.sql;
     const rows = sql["exec"]<{ payload: string; kind: string }>(
       "SELECT kind, payload FROM ring ORDER BY seq DESC LIMIT 200",
@@ -136,7 +137,7 @@ export class AgentDO extends DurableObject<Env> {
       p50_latency_ms: percentile(latencies, 50),
       p95_latency_ms: percentile(latencies, 95),
       avg_eval_score: avgEval,
-      recent_events: recent_events.reverse(),
+      recent_events: recent_events.reverse().map((e) => filterEvent(e, filter)),
     };
   }
 
@@ -144,8 +145,13 @@ export class AgentDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/ws") {
+      const filter: PrivacyFilter = {
+        hideInputs: url.searchParams.get("hideInputs") === "1",
+        hideOutputs: url.searchParams.get("hideOutputs") === "1",
+      };
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment(filter);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     return new Response("Not found", { status: 404 });
@@ -160,9 +166,14 @@ export class AgentDO extends DurableObject<Env> {
   }
 
   private broadcast(events: IngestEvent[]): void {
-    const msg = JSON.stringify({ type: "events", events });
+    // Each socket may belong to a different viewer (owner vs. anonymous
+    // public visitor), so filtering happens per-socket, not once globally.
     for (const ws of this.ctx.getWebSockets()) {
-      try { ws.send(msg); } catch { /* dead client, GC will reap */ }
+      const filter = ws.deserializeAttachment() as PrivacyFilter | null;
+      const payload = filter?.hideInputs || filter?.hideOutputs
+        ? events.map((e) => filterEvent(e, filter))
+        : events;
+      try { ws.send(JSON.stringify({ type: "events", events: payload })); } catch { /* dead client, GC will reap */ }
     }
   }
 
