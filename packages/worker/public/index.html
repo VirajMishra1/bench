@@ -68,12 +68,16 @@
 
     <!-- SDK -->
     <div class="section-label fade-in-section" style="margin-top:32px">SDK</div>
-    <div class="code-editor fade-in-section">
+    <div class="sdk-tabs fade-in-section" style="display:flex;gap:0;margin-bottom:-1px;position:relative;z-index:1">
+      <button class="sdk-tab active" data-lang="ts" style="padding:6px 14px;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--bg-elev);color:var(--text);border:1px solid var(--border);border-bottom:1px solid var(--bg-elev);border-radius:var(--radius) var(--radius) 0 0;cursor:pointer">TypeScript</button>
+      <button class="sdk-tab" data-lang="py" style="padding:6px 14px;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--bg-deep);color:var(--text-muted);border:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;cursor:pointer;margin-left:-1px">Python</button>
+    </div>
+    <div class="code-editor fade-in-section" id="sdk-ts" style="border-top-left-radius:0">
       <div class="code-editor-bar">
         <span class="code-editor-dot"></span>
         <span class="code-editor-dot"></span>
         <span class="code-editor-dot"></span>
-        <span class="code-editor-filename">instrument.ts</span>
+        <span class="code-editor-filename">npm install @virajmishra1/bench-sdk</span>
       </div>
       <pre><code><span class="syn-kw">import</span> { <span class="syn-fn">observe</span> } <span class="syn-kw">from</span> <span class="syn-str">"@virajmishra1/bench-sdk"</span>;
 
@@ -86,7 +90,26 @@
   <span class="syn-kw">return</span> <span class="syn-var">result</span>;
 });</code></pre>
     </div>
-    <p class="muted fade-in-section" style="font-size:12px;font-family:var(--mono);margin-top:-8px">That's the whole API. Everything else is automatic.</p>
+    <div class="code-editor fade-in-section" id="sdk-py" style="display:none;border-top-left-radius:0">
+      <div class="code-editor-bar">
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-dot"></span>
+        <span class="code-editor-filename">pip install bench-observe</span>
+      </div>
+      <pre><code><span class="syn-kw">from</span> <span class="syn-var">bench</span> <span class="syn-kw">import</span> <span class="syn-fn">observe</span>
+
+<span class="syn-var">agent</span> <span class="syn-op">=</span> <span class="syn-fn">observe</span>(<span class="syn-prop">api_key</span><span class="syn-op">=</span><span class="syn-var">os</span>.<span class="syn-var">environ</span>[<span class="syn-str">"BENCH_KEY"</span>], <span class="syn-prop">agent</span><span class="syn-op">=</span><span class="syn-str">"mcpify"</span>)
+
+<span class="syn-var">result</span> <span class="syn-op">=</span> <span class="syn-kw">await</span> <span class="syn-var">agent</span>.<span class="syn-fn">task</span>(<span class="syn-str">"search"</span>, {<span class="syn-str">"query"</span>: <span class="syn-var">query</span>}, <span class="syn-var">search_fn</span>)
+
+<span class="syn-kw">async def</span> <span class="syn-fn">search_fn</span>(<span class="syn-var">t</span>):
+    <span class="syn-var">result</span> <span class="syn-op">=</span> <span class="syn-kw">await</span> <span class="syn-fn">do_search</span>(<span class="syn-var">query</span>)
+    <span class="syn-var">t</span>.<span class="syn-fn">log</span>(<span class="syn-str">"found_chunks"</span>, <span class="syn-fn">len</span>(<span class="syn-var">result</span>))
+    <span class="syn-var">t</span>.<span class="syn-fn">cost</span>(<span class="syn-num">0.004</span>)
+    <span class="syn-kw">return</span> <span class="syn-var">result</span></code></pre>
+    </div>
+    <p class="muted fade-in-section" style="font-size:12px;font-family:var(--mono);margin-top:-8px">That's the whole API. TypeScript or Python. Zero dependencies.</p>
 
     <!-- Live activity -->
     <div class="section-label fade-in-section">Live</div>
@@ -364,6 +387,24 @@
         }
       } catch {}
     }
+
+    document.querySelectorAll(".sdk-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".sdk-tab").forEach((t) => {
+          t.classList.remove("active");
+          t.style.background = "var(--bg-deep)";
+          t.style.color = "var(--text-muted)";
+          t.style.borderBottom = "1px solid var(--border)";
+        });
+        tab.classList.add("active");
+        tab.style.background = "var(--bg-elev)";
+        tab.style.color = "var(--text)";
+        tab.style.borderBottom = "1px solid var(--bg-elev)";
+        const lang = tab.dataset.lang;
+        document.getElementById("sdk-ts").style.display = lang === "ts" ? "" : "none";
+        document.getElementById("sdk-py").style.display = lang === "py" ? "" : "none";
+      });
+    });
 
     if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
       loadAndRenderActivity();

@@ -378,8 +378,14 @@
       <!-- Install -->
       <div class="dash-section-label" id="install">Install SDK</div>
       <div class="card">
-        <div class="card-header">Quickstart</div>
-        <div class="install-steps">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Quickstart</span>
+          <div style="display:flex;gap:4px">
+            <button class="qs-tab active" data-qs="ts" style="padding:3px 10px;font-family:var(--mono);font-size:11px;font-weight:600;background:var(--accent-dim);color:var(--accent);border:1px solid rgba(229,9,20,0.2);border-radius:var(--radius);cursor:pointer">TypeScript</button>
+            <button class="qs-tab" data-qs="py" style="padding:3px 10px;font-family:var(--mono);font-size:11px;font-weight:600;background:var(--bg-deep);color:var(--text-muted);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer">Python</button>
+          </div>
+        </div>
+        <div id="qs-ts" class="install-steps">
           <div class="install-step">
             <div class="step-num">1</div>
             <div class="step-body">
@@ -413,6 +419,38 @@ await agent.task("search", { query }, async (t) => {
             </div>
           </div>
         </div>
+        <div id="qs-py" class="install-steps" style="display:none">
+          <div class="install-step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">Install</div>
+              <pre class="code"><code>pip install bench-observe</code></pre>
+            </div>
+          </div>
+          <div class="install-step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">Set your key</div>
+              <pre class="code"><code>export BENCH_KEY=bk_your_token_here</code></pre>
+            </div>
+          </div>
+          <div class="install-step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">Wrap any agent</div>
+              <pre class="code"><code>from bench import observe
+
+agent = observe(api_key=os.environ["BENCH_KEY"], agent="my-agent")
+
+await agent.task("search", {"query": query}, search_fn)
+
+async def search_fn(t):
+    result = await do_search(query)
+    t.log("found", len(result))
+    return result</code></pre>
+            </div>
+          </div>
+        </div>
         <p class="muted" style="font-size:11px;margin:8px 0 0;font-family:var(--mono)">Events appear in seconds. Profiles at /u/&lt;login&gt;/&lt;agent&gt;.</p>
       </div>
 
@@ -422,5 +460,24 @@ await agent.task("search", { query }, async (t) => {
 
   <script src="/app.js" type="module"></script>
   <script src="/visuals.js" type="module"></script>
+  <script>
+    document.querySelectorAll(".qs-tab").forEach(function(tab) {
+      tab.addEventListener("click", function() {
+        document.querySelectorAll(".qs-tab").forEach(function(t) {
+          t.classList.remove("active");
+          t.style.background = "var(--bg-deep)";
+          t.style.color = "var(--text-muted)";
+          t.style.border = "1px solid var(--border)";
+        });
+        tab.classList.add("active");
+        tab.style.background = "var(--accent-dim)";
+        tab.style.color = "var(--accent)";
+        tab.style.border = "1px solid rgba(229,9,20,0.2)";
+        var lang = tab.dataset.qs;
+        document.getElementById("qs-ts").style.display = lang === "ts" ? "" : "none";
+        document.getElementById("qs-py").style.display = lang === "py" ? "" : "none";
+      });
+    });
+  </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-# bench-sdk (Python)
+# bench-observe
 
-Python SDK for [Bench](https://bench.virajmishratakehome.workers.dev) — the home for your AI agents.
+Python SDK for [Bench](https://bench.virajmishratakehome.workers.dev) — observability for AI agents. Zero dependencies.
 
 ```bash
 pip install bench-observe
