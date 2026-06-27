@@ -202,6 +202,8 @@ function render(p: {
       </div>
     </div>
 
+    ${renderRecipeComparison(p.a.agent, p.b.agent)}
+
     <div class="verdict-card">
       <span class="vlabel">verdict</span>
       ${escape(p.verdict)}
@@ -238,6 +240,32 @@ function row(m: MetricRow): string {
     <div class="vs-cell left ${aWin ? "win" : (bWin ? "lose" : "")}">${escape(String(m.vA))}</div>
     <div class="vs-label">${escape(m.label)}</div>
     <div class="vs-cell right ${bWin ? "win" : (aWin ? "lose" : "")}">${escape(String(m.vB))}</div>
+  </div>`;
+}
+
+function renderRecipeComparison(a: AgentRow, b: AgentRow): string {
+  const toolsA: string[] = (() => { try { return JSON.parse(a.tools || "[]"); } catch { return []; } })();
+  const toolsB: string[] = (() => { try { return JSON.parse(b.tools || "[]"); } catch { return []; } })();
+  const hasRecipe = a.model || b.model || a.framework || b.framework || a.architecture || b.architecture || toolsA.length || toolsB.length;
+  if (!hasRecipe) return "";
+
+  const recipeRow = (label: string, vA: string, vB: string) =>
+    `<div class="vs-row">
+      <div class="vs-cell left" style="font-size:12px">${escape(vA || "—")}</div>
+      <div class="vs-label">${escape(label)}</div>
+      <div class="vs-cell right" style="font-size:12px">${escape(vB || "—")}</div>
+    </div>`;
+
+  return `<div class="vs-table" style="margin-bottom:18px">
+    <div class="vs-row head">
+      <div class="vs-cell left">${escape(a.slug)}</div>
+      <div class="vs-label">recipe</div>
+      <div class="vs-cell right">${escape(b.slug)}</div>
+    </div>
+    ${recipeRow("model", a.model || "", b.model || "")}
+    ${recipeRow("framework", a.framework || "", b.framework || "")}
+    ${recipeRow("architecture", a.architecture || "", b.architecture || "")}
+    ${recipeRow("tools", toolsA.join(", "), toolsB.join(", "))}
   </div>`;
 }
 

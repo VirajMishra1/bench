@@ -41,18 +41,75 @@ export async function getUserByToken(env: Env, token: string): Promise<UserRow |
  * Look up an agent by (user_id, slug). Auto-creates if missing.
  * First call for a new slug from the SDK triggers creation.
  */
+export interface RecipeFields {
+  model?: string;
+  framework?: string;
+  architecture?: string;
+  tools?: string[];
+}
+
+function normalizeRecipe(recipe?: RecipeFields) {
+  const tools = recipe?.tools
+    ?.slice(0, 20)
+    .map((tool) => tool.trim().slice(0, 60))
+    .filter(Boolean);
+
+  return {
+    model: recipe?.model?.trim().slice(0, 60) || null,
+    framework: recipe?.framework?.trim().slice(0, 60) || null,
+    architecture: recipe?.architecture?.trim().slice(0, 100) || null,
+    tools: tools?.length ? JSON.stringify(tools) : null,
+  };
+}
+
 export async function getOrCreateAgent(
   env: Env,
   userId: string,
   slug: string,
   displayName?: string,
+  recipe?: RecipeFields,
 ): Promise<AgentRow> {
   const existing = await env.DB
     .prepare("SELECT * FROM agents WHERE user_id = ? AND slug = ?")
     .bind(userId, slug)
     .first<AgentRow>();
 
-  if (existing) return existing;
+  const normalizedRecipe = normalizeRecipe(recipe);
+
+  if (existing) {
+    const setClauses: string[] = [];
+    const bindings: unknown[] = [];
+    const addUpdate = (column: string, value: string | null) => {
+      setClauses.push(`${column} = ?`);
+      bindings.push(value);
+    };
+
+    if (recipe?.model !== undefined && normalizedRecipe.model !== existing.model) {
+      addUpdate("model", normalizedRecipe.model);
+    }
+    if (recipe?.framework !== undefined && normalizedRecipe.framework !== existing.framework) {
+      addUpdate("framework", normalizedRecipe.framework);
+    }
+    if (recipe?.architecture !== undefined && normalizedRecipe.architecture !== existing.architecture) {
+      addUpdate("architecture", normalizedRecipe.architecture);
+    }
+    if (recipe?.tools !== undefined && normalizedRecipe.tools !== existing.tools) {
+      addUpdate("tools", normalizedRecipe.tools);
+    }
+
+    if (!setClauses.length) return existing;
+
+    await env.DB
+      .prepare(`UPDATE agents SET ${setClauses.join(", ")} WHERE id = ?`)
+      .bind(...bindings, existing.id)
+      .run();
+
+    const updated = await env.DB
+      .prepare("SELECT * FROM agents WHERE id = ?")
+      .bind(existing.id)
+      .first<AgentRow>();
+    return updated!;
+  }
 
   // Honor per-user `private_by_default` toggle.
   const owner = await env.DB
@@ -64,10 +121,20 @@ export async function getOrCreateAgent(
   const id = uid("agent");
   await env.DB
     .prepare(
-      `INSERT INTO agents (id, user_id, slug, display_name, is_public)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (id, user_id, slug, display_name, is_public, model, framework, architecture, tools)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, userId, slug, displayName ?? slug, defaultPublic)
+    .bind(
+      id,
+      userId,
+      slug,
+      displayName ?? slug,
+      defaultPublic,
+      normalizedRecipe.model,
+      normalizedRecipe.framework,
+      normalizedRecipe.architecture,
+      normalizedRecipe.tools,
+    )
     .run();
 
   const fresh = await env.DB

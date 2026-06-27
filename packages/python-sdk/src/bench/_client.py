@@ -84,6 +84,10 @@ class BenchAgent:
         agent: str,
         *,
         display_name: str | None = None,
+        model: str | None = None,
+        framework: str | None = None,
+        architecture: str | None = None,
+        tools: list[str] | None = None,
         endpoint: str = DEFAULT_ENDPOINT,
         flush_interval_ms: int = DEFAULT_FLUSH_MS,
         max_batch_size: int = DEFAULT_BATCH,
@@ -91,6 +95,10 @@ class BenchAgent:
         self._api_key = api_key
         self._slug = agent
         self._display_name = display_name
+        self._model = model
+        self._framework = framework
+        self._architecture = architecture
+        self._tools = tools
         self._endpoint = endpoint
         self._flush_interval = flush_interval_ms / 1000.0
         self._max_batch = max_batch_size
@@ -224,6 +232,10 @@ class BenchAgent:
         payload = {
             "agent_slug": self._slug,
             "display_name": self._display_name,
+            "model": self._model,
+            "framework": self._framework,
+            "architecture": self._architecture,
+            "tools": self._tools,
             "events": events,
         }
         body = json.dumps(payload, default=str).encode("utf-8")
@@ -249,6 +261,10 @@ class BenchAgent:
         payload = {
             "agent_slug": self._slug,
             "display_name": self._display_name,
+            "model": self._model,
+            "framework": self._framework,
+            "architecture": self._architecture,
+            "tools": self._tools,
             "events": self._buf,
         }
         self._buf = []

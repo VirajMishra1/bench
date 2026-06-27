@@ -72,6 +72,10 @@ export interface AgentRow {
   category?: string | null;
   follower_count?: number;
   repo_url?: string | null;
+  model?: string | null;
+  framework?: string | null;
+  architecture?: string | null;
+  tools?: string | null;
 }
 
 export type TaskStatus = "running" | "success" | "failed";
@@ -129,6 +133,10 @@ export interface IngestEvent {
 export interface IngestBody {
   agent_slug: string;
   display_name?: string;
+  model?: string;
+  framework?: string;
+  architecture?: string;
+  tools?: string[];
   events: IngestEvent[];
 }
 

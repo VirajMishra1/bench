@@ -409,6 +409,8 @@
 const agent = observe({
   apiKey: process.env.BENCH_KEY,
   agent: "my-agent",
+  model: "claude-sonnet-4",
+  tools: ["web-search"],
 });
 
 await agent.task("search", { query }, async (t) => {
@@ -440,7 +442,12 @@ await agent.task("search", { query }, async (t) => {
               <div class="step-title">Wrap any agent</div>
               <pre class="code"><code>from bench import observe
 
-agent = observe(api_key=os.environ["BENCH_KEY"], agent="my-agent")
+agent = observe(
+    api_key=os.environ["BENCH_KEY"],
+    agent="my-agent",
+    model="claude-sonnet-4",
+    tools=["web-search"],
+)
 
 await agent.task("search", {"query": query}, search_fn)
 

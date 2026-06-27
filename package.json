@@ -12,8 +12,11 @@
     "deploy": "npm run deploy --workspace=@bench/worker",
     "db:local": "npm run db:local --workspace=@bench/worker",
     "db:remote": "npm run db:remote --workspace=@bench/worker",
-    "sdk:build": "npm run build --workspace=@bench/sdk",
-    "typecheck": "npx tsc --noEmit -p packages/worker/tsconfig.json && npx tsc --noEmit -p packages/sdk/tsconfig.json && npx tsc --noEmit -p packages/adapters/anthropic/tsconfig.json && npx tsc --noEmit -p packages/adapters/vercel-ai/tsconfig.json"
+    "sdk:build": "npm run build --workspace=@virajmishra1/bench-sdk",
+    "typecheck": "npx tsc --noEmit -p packages/worker/tsconfig.json && npx tsc --noEmit -p packages/sdk/tsconfig.json && npx tsc --noEmit -p packages/adapters/anthropic/tsconfig.json && npx tsc --noEmit -p packages/adapters/mastra/tsconfig.json && npx tsc --noEmit -p packages/adapters/openai/tsconfig.json && npx tsc --noEmit -p packages/adapters/vercel-ai/tsconfig.json"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "tsx": "^4.22.4"
+  }
 }

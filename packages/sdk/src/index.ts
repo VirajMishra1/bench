@@ -150,6 +150,10 @@ export class Agent {
         body: JSON.stringify({
           agent_slug: this.opts.agent,
           display_name: this.opts.displayName,
+          model: this.opts.model,
+          framework: this.opts.framework,
+          architecture: this.opts.architecture,
+          tools: this.opts.tools,
           events,
         }),
         keepalive: true,

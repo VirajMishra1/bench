@@ -375,6 +375,60 @@ function buildSettingsPanel(a, me, card) {
   gRepo.appendChild(inputRepo);
   form.appendChild(gRepo);
 
+  // model
+  const gModel = el("div", "form-group");
+  gModel.appendChild(el("label", "form-label", "Model"));
+  const inputModel = document.createElement("input");
+  inputModel.className = "form-input";
+  inputModel.type = "text";
+  inputModel.value = a.model || "";
+  inputModel.maxLength = 60;
+  inputModel.placeholder = "e.g. gpt-4o, claude-sonnet-4, llama-3.1-70b";
+  inputModel.dataset.field = "model";
+  gModel.appendChild(inputModel);
+  form.appendChild(gModel);
+
+  // framework
+  const gFw = el("div", "form-group");
+  gFw.appendChild(el("label", "form-label", "Framework"));
+  const inputFw = document.createElement("input");
+  inputFw.className = "form-input";
+  inputFw.type = "text";
+  inputFw.value = a.framework || "";
+  inputFw.maxLength = 60;
+  inputFw.placeholder = "e.g. LangChain, CrewAI, Vercel AI SDK, custom";
+  inputFw.dataset.field = "framework";
+  gFw.appendChild(inputFw);
+  form.appendChild(gFw);
+
+  // architecture
+  const gArch = el("div", "form-group");
+  gArch.appendChild(el("label", "form-label", "Architecture"));
+  const inputArch = document.createElement("input");
+  inputArch.className = "form-input";
+  inputArch.type = "text";
+  inputArch.value = a.architecture || "";
+  inputArch.maxLength = 100;
+  inputArch.placeholder = "e.g. RAG, ReAct, multi-agent, chain-of-thought";
+  inputArch.dataset.field = "architecture";
+  gArch.appendChild(inputArch);
+  form.appendChild(gArch);
+
+  // tools
+  const gTools = el("div", "form-group");
+  gTools.appendChild(el("label", "form-label", "Tools (comma-separated)"));
+  const inputTools = document.createElement("input");
+  inputTools.className = "form-input";
+  inputTools.type = "text";
+  var toolsArr = [];
+  try { toolsArr = JSON.parse(a.tools || "[]"); } catch (_) {}
+  inputTools.value = Array.isArray(toolsArr) ? toolsArr.join(", ") : "";
+  inputTools.maxLength = 500;
+  inputTools.placeholder = "e.g. web-search, calculator, code-exec";
+  inputTools.dataset.field = "tools";
+  gTools.appendChild(inputTools);
+  form.appendChild(gTools);
+
   // is_public toggle — full width
   const gPub = el("div", "form-group full-width");
   const toggleRow = el("div", "toggle-row");
@@ -527,6 +581,17 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   if (categoryEl) body.category = categoryEl.value || null;
   const repoUrlEl = $('[data-field="repo_url"]', panel);
   if (repoUrlEl) body.repo_url = repoUrlEl.value.trim() || null;
+  const modelEl = $('[data-field="model"]', panel);
+  if (modelEl) body.model = modelEl.value.trim() || null;
+  const frameworkEl = $('[data-field="framework"]', panel);
+  if (frameworkEl) body.framework = frameworkEl.value.trim() || null;
+  const archEl = $('[data-field="architecture"]', panel);
+  if (archEl) body.architecture = archEl.value.trim() || null;
+  const toolsEl = $('[data-field="tools"]', panel);
+  if (toolsEl) {
+    const raw = toolsEl.value.trim();
+    body.tools = raw ? raw.split(",").map(function(t) { return t.trim(); }).filter(Boolean) : null;
+  }
 
   try {
     const res = await fetch("/api/agents/" + slug, {

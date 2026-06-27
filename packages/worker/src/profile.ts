@@ -316,6 +316,8 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       </div>
     </div>
 
+    ${renderRecipeCard(agent)}
+
     <div class="card" style="padding:16px 20px;margin-bottom:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em">Activity · last 14 days</span>
@@ -702,6 +704,32 @@ document.querySelectorAll("tr.task-row").forEach(function(row) {
 
 </body>
 </html>`;
+}
+
+function renderRecipeCard(agent: AgentRow): string {
+  const tools: string[] = (() => {
+    if (!agent.tools) return [];
+    try { const arr = JSON.parse(agent.tools); return Array.isArray(arr) ? arr : []; } catch { return []; }
+  })();
+  const hasRecipe = agent.model || agent.framework || agent.architecture || tools.length;
+  if (!hasRecipe) return "";
+
+  const pill = (label: string, value: string) =>
+    `<div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-family:var(--mono);background:rgba(229,9,20,.06);border:1px solid rgba(229,9,20,.12)">
+      <span style="color:var(--text-dim);font-size:9px;text-transform:uppercase;letter-spacing:0.12em">${label}</span>
+      <span style="color:#e50914;font-weight:600">${escape(value)}</span>
+    </div>`;
+
+  const pills: string[] = [];
+  if (agent.model) pills.push(pill("MODEL", agent.model));
+  if (agent.framework) pills.push(pill("FRAMEWORK", agent.framework));
+  if (agent.architecture) pills.push(pill("ARCH", agent.architecture));
+  for (const t of tools) pills.push(pill("TOOL", t));
+
+  return `<div class="card" style="padding:16px 20px;margin-bottom:14px">
+    <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px">Recipe</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${pills.join("")}</div>
+  </div>`;
 }
 
 function notFoundPage(what: string): string {

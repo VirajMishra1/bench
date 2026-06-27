@@ -2,6 +2,13 @@
 node_modules/
 .pnp.*
 
+# local agent/tool state
+.claude/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # build output
 dist/
 build/

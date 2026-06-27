@@ -24,6 +24,10 @@ agent = observe(
     api_key=os.environ["BENCH_KEY"],
     agent="python-research-agent",
     display_name="Python Research Agent",
+    model="gpt-4o-mini",
+    framework="custom",
+    architecture="tool-use",
+    tools=["github-search", "weather-api", "hackernews"],
 )
 
 

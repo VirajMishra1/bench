@@ -22,12 +22,20 @@ export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Re
   const cfg = SORTS[sort] ?? SORTS.runs;
 
   const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
+  const modelFilter = c.req.query("model");
+  const fwFilter = c.req.query("framework");
+  let extraWhere = "";
+  const extraBinds: string[] = [];
+  if (modelFilter) { extraWhere += " AND a.model = ?"; extraBinds.push(modelFilter); }
+  if (fwFilter) { extraWhere += " AND a.framework = ?"; extraBinds.push(fwFilter); }
   const sql = `SELECT a.*, u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
-    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}
+    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
     ${cfg.sql} LIMIT 20`;
 
-  const rows = await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
+  const rows = extraBinds.length
+    ? await c.env.DB.prepare(sql).bind(...extraBinds).all<AgentRow & { github_login: string; avatar_url: string | null }>()
+    : await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
 
   return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results, cat: cat ?? null }));
 }
@@ -44,27 +52,39 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
   const cfg = SORTS[sort] ?? SORTS.runs;
 
   const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
+  const modelFilter = c.req.query("model");
+  const fwFilter = c.req.query("framework");
+  let extraWhere = "";
+  const extraBinds: unknown[] = [];
+  if (modelFilter) { extraWhere += " AND a.model = ?"; extraBinds.push(modelFilter); }
+  if (fwFilter) { extraWhere += " AND a.framework = ?"; extraBinds.push(fwFilter); }
   const sql = `SELECT a.slug, a.display_name, a.description, a.category,
                       a.total_runs, a.success_runs, a.total_cost_usd,
                       a.avg_eval_score, a.p50_latency_ms, a.last_event_at,
+                      a.model, a.framework, a.architecture, a.tools,
                       u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
-    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}
+    WHERE a.is_public = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
     ${cfg.sql} LIMIT ?`;
 
-  const rows = await c.env.DB.prepare(sql).bind(limit).all<any>();
+  const binds = [...extraBinds, limit];
+  const rows = await c.env.DB.prepare(sql).bind(...binds).all<any>();
 
   return c.json(
     {
       sort,
       category: cat ?? null,
       count: rows.results.length,
-      agents: rows.results.map((a) => ({
+      agents: rows.results.map((a: any) => ({
         login: a.github_login,
         slug: a.slug,
         display_name: a.display_name,
         description: a.description,
         category: a.category,
+        model: a.model ?? null,
+        framework: a.framework ?? null,
+        architecture: a.architecture ?? null,
+        tools: (() => { try { return JSON.parse(a.tools || "[]"); } catch { return []; } })(),
         total_runs: a.total_runs,
         success_rate: a.total_runs ? a.success_runs / a.total_runs : 0,
         avg_eval_score: a.avg_eval_score,
@@ -100,7 +120,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
   .lb-tab:hover { color: var(--text); border-color: var(--border-strong); }
   .lb-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .lb-table { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  .lb-row { display: grid; grid-template-columns: 40px 1fr 90px 90px 90px 120px; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 13px; }
+  .lb-row { display: grid; grid-template-columns: 40px 1fr 80px 90px 90px 90px 120px; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 13px; }
   .lb-row:last-child { border-bottom: none; }
   .lb-row:hover { background: rgba(255,255,255,.025); }
   .lb-row.head { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); background: #08080a; }
@@ -116,7 +136,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
   .lb-cell.dim { color: var(--text-muted); font-weight: 400; }
   .lb-empty { padding: 60px; text-align: center; color: var(--text-muted); }
   @media (max-width: 720px) {
-    .lb-row { grid-template-columns: 30px 1fr 70px 70px; gap: 10px; padding: 12px 14px; font-size: 12px; }
+    .lb-row { grid-template-columns: 30px 1fr 70px 70px 70px; gap: 10px; padding: 12px 14px; font-size: 12px; }
     .lb-col-hide { display: none; }
   }
 </style>
@@ -155,6 +175,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
       <div class="lb-row head">
         <div>#</div>
         <div>Agent</div>
+        <div>Model</div>
         <div>Runs</div>
         <div class="lb-col-hide">Success</div>
         <div class="lb-col-hide">Score</div>
@@ -209,6 +230,7 @@ function row(a: any, idx: number): string {
       <span class="slug-link">${escape(a.slug)}</span>
       <span class="handle">@${escape(a.github_login)} · ${escape(a.display_name || a.slug)}</span>
     </div>
+    <div class="lb-cell dim" style="font-size:11px">${escape(a.model || '—')}</div>
     <div class="lb-cell">${formatNumber(a.total_runs)}</div>
     <div class="lb-cell lb-col-hide ${successPct >= 80 ? "" : "dim"}">${successPct}%</div>
     <div class="lb-cell lb-col-hide">${score}</div>

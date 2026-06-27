@@ -12,6 +12,10 @@ export interface ObserveOptions {
   apiKey: string;
   agent: string;
   displayName?: string;
+  model?: string;
+  framework?: string;
+  architecture?: string;
+  tools?: string[];
   endpoint?: string;
   flushIntervalMs?: number;
   maxBatchSize?: number;

@@ -36,6 +36,7 @@ export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Respo
     successRate: agent.total_runs ? agent.success_runs / agent.total_runs : 0,
     avgScore: agent.avg_eval_score,
     cost: agent.total_cost_usd,
+    model: agent.model,
   });
 
   await c.env.CACHE.put(cacheKey, svg, { expirationTtl: ttl });
@@ -57,6 +58,7 @@ interface BadgeData {
   successRate: number;
   avgScore: number;
   cost: number;
+  model?: string | null;
 }
 
 /**
@@ -71,6 +73,7 @@ function renderBadge(d: BadgeData): string {
 
   const segments = [
     { label: "name", value: d.name, color: "#e50914" },
+    ...(d.model ? [{ label: "model", value: d.model }] : []),
     { label: "runs", value: runsStr },
     { label: "success", value: rateStr, color: rateStr >= "70" ? "#10b981" : "#f59e0b" },
     { label: "score", value: scoreStr },

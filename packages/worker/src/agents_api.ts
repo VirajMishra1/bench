@@ -107,6 +107,37 @@ export async function patchAgentHandler(c: Context<Ctx>) {
     bindings.push(url);
   }
 
+  if ("model" in body) {
+    const m = body.model == null ? null : String(body.model).trim().slice(0, 60) || null;
+    setClauses.push("model = ?");
+    bindings.push(m);
+  }
+
+  if ("framework" in body) {
+    const fw = body.framework == null ? null : String(body.framework).trim().slice(0, 60) || null;
+    setClauses.push("framework = ?");
+    bindings.push(fw);
+  }
+
+  if ("architecture" in body) {
+    const arch = body.architecture == null ? null : String(body.architecture).trim().slice(0, 100) || null;
+    setClauses.push("architecture = ?");
+    bindings.push(arch);
+  }
+
+  if ("tools" in body) {
+    let toolsJson: string | null = null;
+    if (Array.isArray(body.tools)) {
+      const cleaned = (body.tools as unknown[])
+        .filter((t): t is string => typeof t === "string")
+        .slice(0, 20)
+        .map((t) => t.trim().slice(0, 60));
+      toolsJson = cleaned.length ? JSON.stringify(cleaned) : null;
+    }
+    setClauses.push("tools = ?");
+    bindings.push(toolsJson);
+  }
+
   if (!setClauses.length) return c.json({ error: "nothing to update" }, 400);
 
   bindings.push(user.id, slug);

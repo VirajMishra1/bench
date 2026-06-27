@@ -67,7 +67,13 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     }
   }
 
-  const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name);
+  const recipe = {
+    model: typeof body.model === "string" ? body.model : undefined,
+    framework: typeof body.framework === "string" ? body.framework : undefined,
+    architecture: typeof body.architecture === "string" ? body.architecture : undefined,
+    tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === "string") : undefined,
+  };
+  const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name, recipe);
 
   // ── 1. Write events + tasks to D1 ────────────────────────────────
   await persistEvents(c.env, agent.id, body.events);

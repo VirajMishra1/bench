@@ -109,6 +109,7 @@ function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: strin
     ${statCell(220, "success", successPct, successRate >= 0.7 ? "#10b981" : "#f59e0b")}
     ${statCell(440, "avg score", scoreStr)}
     ${statCell(660, "total cost", costStr)}
+    ${agent.model ? statCell(880, "model", truncate(agent.model, 20)) : ""}
   </g>
 
   <!-- task heatmap label -->

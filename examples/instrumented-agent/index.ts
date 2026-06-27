@@ -9,6 +9,10 @@ const agent = observe({
   apiKey: process.env.BENCH_KEY!,
   agent: "demo-agent",
   displayName: "Demo Agent",
+  model: "gpt-4o",
+  framework: "custom",
+  architecture: "ReAct",
+  tools: ["web-search", "calculator"],
 });
 
 // ── Minimal usage ─────────────────────────────────────────────────────

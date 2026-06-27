@@ -1,0 +1,4 @@
+ALTER TABLE agents ADD COLUMN model TEXT;
+ALTER TABLE agents ADD COLUMN framework TEXT;
+ALTER TABLE agents ADD COLUMN architecture TEXT;
+ALTER TABLE agents ADD COLUMN tools TEXT;
