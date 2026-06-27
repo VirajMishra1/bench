@@ -106,7 +106,7 @@ export async function oauthCallback(c: Context<{ Bindings: Env }>): Promise<Resp
   const sessionCookie = await makeSessionCookie(c.env, userId);
   const clearState = `${STATE_COOKIE}=; Path=/; Max-Age=0`;
   const redirect = apiTokenForDisplay
-    ? `/dashboard?welcome=1&token=${apiTokenForDisplay}`
+    ? `/dashboard?welcome=1#token=${encodeURIComponent(apiTokenForDisplay)}`
     : "/dashboard";
 
   return new Response(null, {

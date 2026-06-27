@@ -175,7 +175,7 @@ function renderProfile(params: {
     ? `<div class="milestone-banner">${escape(agent.slug)} just hit ${stats.total_runs.toLocaleString()} runs</div>`
     : "";
 
-  const badgeMarkdown = `![${agent.slug}](${badgeUrl})`;
+  const badgeMarkdown = `[![${agent.slug}](${badgeUrl})](${profileUrl})`;
   const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
 
   // Task data island — strip to only what the modal needs, cap input/output size.

@@ -121,8 +121,12 @@ export async function getOrCreateAgent(
   const id = uid("agent");
   await env.DB
     .prepare(
-      `INSERT INTO agents (id, user_id, slug, display_name, is_public, model, framework, architecture, tools)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (
+         id, user_id, slug, display_name, is_public,
+         hide_inputs, hide_outputs,
+         model, framework, architecture, tools
+       )
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?)`,
     )
     .bind(
       id,

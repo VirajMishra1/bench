@@ -1,96 +1,418 @@
-# Bench — Plan
+# Bench — Execution Plan
 
-## What it is
-Observability + public profiles for AI agents. One line: `observe(agent)`. Get a live dashboard, README badge, public scoreboard.
+Last updated: 2026-06-27
 
-## Why it exists
-Anyone shipping AI agents has no easy way to know:
-- Is my agent useful?
-- What's it costing me?
-- What tasks are succeeding / failing?
-- Can I show it off?
+This is the canonical handoff document for humans and AI coding agents. Read it
+before changing the product. Update its checkboxes and progress log whenever a
+task is completed.
 
-Enterprise tools (LangSmith, Braintrust, Helicone) solve some of this — but are private-by-default, expensive, and don't have a social / public layer.
+## Mission
 
-Bench is the **public-by-default** version. Built on Cloudflare so it's cheap and fast.
+Bench is the public trust and routing layer for AI agents:
 
-## Who it's for
-1. Indie devs shipping agents (Claude Code users, Agents SDK users, Cursor power users)
-2. Open-source agent maintainers who want public proof of quality
-3. Eventually: anyone wanting to discover + compare agents
+> Find, verify, try, and reuse the best agent for a task.
 
-## Core surfaces
+Bench must not become another generic private observability dashboard. Its
+defensible loop is:
 
-### 1. SDK (`@bench/sdk`)
-```typescript
-import { observe } from "@bench/sdk";
+`instrument -> verify -> publish proof -> discover -> try/use/remix -> compare -> share`
 
-const agent = observe({
-  apiKey: process.env.BENCH_KEY,
-  agent: "my-agent-slug",
-});
+## Initial users
 
-await agent.task("search", { query }, async (t) => {
-  const result = await search(query);
-  t.log("found", result.length);
-  return result;
-});
-```
+1. Open-source agent authors who want monitoring, credible proof, distribution,
+   and attribution.
+2. Developers looking for a proven agent for a specific task.
+3. Later: teams privately comparing internal agent versions.
 
-Must be 2 lines max for the happy path.
+The first launch category should be narrow enough for honest comparisons.
+Prefer coding/repository agents or research agents. Do not launch a global
+"best agent" score across unrelated tasks.
 
-### 2. Ingest API
-`POST /ingest` — batched event stream from SDK. Stores in D1 + streams to AgentDO subscribers.
+## Non-negotiable product rules
 
-### 3. Live dashboard
-Logged-in user sees their agents. Real-time SSE stream from AgentDO. Live task list, event timeline.
+- Production telemetry and controlled benchmark results are different products.
+- Never rank unrelated workloads as if their scores are comparable.
+- Public listing, public telemetry, public source, and callable access must be
+  separate permissions.
+- Raw inputs, outputs, logs, and tool arguments are private unless explicitly
+  published.
+- A reusable agent must have a versioned manifest, provenance, license,
+  schemas, and explicit owner permissions.
+- Bench-verified results must bind to an immutable agent version, benchmark
+  suite version, grader version, and evidence.
+- Do not invent a new agent protocol. Import and extend official A2A Agent
+  Cards; use MCP for discovery/invocation from coding assistants.
+- Do not execute arbitrary third-party repositories in the main Worker.
+- Do not add vanity social features until the prove -> use loop works.
 
-### 4. Public profile
-`bench.dev/@user/agent-slug` — stats, last 10 tasks, eval scores, "view in dashboard" link.
+## Instructions for the next AI
 
-### 5. README badge
-`bench.dev/badge/@user/agent-slug.svg` — animated SVG. Cached 60s in KV. Drop into any README.
+1. Read `PLAN.md`, `README.md`, and the files relevant to the first unchecked
+   P0 item.
+2. Run `git status --short --branch`. Preserve unrelated user work.
+3. Implement one coherent slice at a time.
+4. Add or update tests for trust, auth, privacy, migrations, and accounting.
+5. Run:
 
-### 6. Leaderboard
-Top agents by runs / success rate / latency / cost efficiency.
+   ```bash
+   npm run typecheck
+   npm run sdk:build
+   npm test
+   git diff --check
+   ```
 
-## Cloudflare stack
+6. Do not deploy or publish packages unless the user has authorized that
+   external action in the active request.
+7. Update the checkbox, the "Current facts" section if needed, and append a
+   dated progress-log entry with tests and remaining risks.
+8. Commit cohesive changes. Avoid mixing dependency upgrades with product work.
 
-| Product | Role |
-|---|---|
-| Workers | API + landing + profiles |
-| Durable Objects | One per agent — actor pattern. Ring buffer of recent events, hibernating WS for live subscribers, rolling stats |
-| D1 | users, agents, tasks, events, evals |
-| R2 | Long-tail event archive |
-| KV | Badge cache, API token cache |
-| Workers AI | Llama 3 8B = LLM-as-judge |
-| Workflows | EvalWorkflow — durable retry of judge calls |
-| Realtime / SSE | Live event stream |
-| Browser Rendering | OG image per profile |
+## Definition of launch-ready
 
-## Database schema
-See `packages/worker/migrations/0001_init.sql`.
+- A new user reaches a verified first event in under three minutes.
+- The dashboard immediately shows what to do next.
+- Every public agent has a visible linked badge and clear privacy preview.
+- Duplicate ingest cannot inflate public metrics.
+- Hidden data stays hidden in profiles, replays, APIs, and live streams.
+- At least one benchmark suite compares identical cases and publishes evidence.
+- A visitor can try, fork, or remotely invoke an agent when its owner allows it.
+- SDKs and every advertised adapter are actually installable.
+- CI covers migrations, auth, privacy, ingest idempotency, and public routes.
 
-## Build sequence
+---
 
-| Day | Output |
-|---|---|
-| 1 | Repo + wrangler + D1 migration + Hono skeleton + AgentDO + types |
-| 2 | SDK package + ingest endpoint + task write path |
-| 3 | GitHub OAuth + dashboard + SSE live stream |
-| 4 | Public profile pages + badges + KV caching + OG images |
-| 5 | EvalWorkflow + landing page + deploy + README + demo video |
+## P0 — Trust, correctness, and release integrity
 
-## Distribution
-- Sunil Pai's two public asks (task tracker + event bus for AI agents) are satisfied here. Pitch directly.
-- Tag chain: `@threepointone @CloudflareDev @ritakozlov_ @KentonVarda @dinasaur_404 @AnthropicAI`
-- Cross-post to Cloudflare Discord `#show-and-tell`, r/CloudFlare, Show HN.
-- Ship within 30 days of RealtimeKit + Agents SDK v0.14 launches for max amplification window.
+These tasks block inviting external users.
 
-## Non-goals (v1)
-- Multi-org / team plans
-- SAML / SSO
-- Self-hosting
-- Private cloud
-- Custom eval models (Llama 3 8B only)
-- LangChain / LangGraph adapters (after launch)
+### P0.1 Deterministic database migrations
+
+- [ ] Add the missing migration for `agents.repo_url`.
+- [ ] Reconcile production's manually applied recipe columns with Wrangler's
+      migration ledger without replaying destructive `ALTER TABLE` statements.
+- [ ] Replace the `db:local` and `db:remote` scripts that execute only
+      `0001_init.sql` with proper migration commands.
+- [ ] Add a fresh-database migration test that applies every migration in order.
+- [ ] Document production migration recovery and rollback.
+
+Acceptance criteria:
+
+- A blank database reaches the current schema with one command.
+- Production reports no pending migration that would fail due to an existing
+  column.
+- `repo_url`, recipe, privacy, profile, follower, and notification columns are
+  present in both environments.
+
+### P0.2 Idempotent ingestion and honest accounting
+
+- [x] Count a task completion only once, even if a batch is retried.
+- [x] Make task completion updates owner/agent scoped.
+- [x] Prevent duplicate completion events from adding cost repeatedly.
+- [x] Ensure webhooks, milestones, global metrics, and evaluations are triggered
+      only for newly accepted completions.
+- [ ] Replace the non-atomic KV request counter with an appropriate abuse
+      control before relying on it for enforcement.
+- [ ] Add tests covering duplicate batches, duplicate task IDs, and cross-agent
+      task-ID collisions.
+
+Acceptance criteria:
+
+- Replaying an identical ingest batch does not change total runs, successes, or
+  cost.
+- One user's task ID cannot update another user's task.
+
+### P0.3 Privacy boundaries
+
+- [x] New agents hide raw inputs and outputs by default.
+- [ ] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
+      and WebSocket streams.
+- [ ] Add secret/PII redaction before storage or publication.
+- [ ] Add an explicit "preview public profile" step before publication.
+- [ ] Separate listing visibility from telemetry visibility.
+- [ ] Add tests for owner versus anonymous access at every output boundary.
+
+Acceptance criteria:
+
+- A hidden field cannot be recovered through a secondary endpoint or live
+  stream.
+- Public stats remain useful without exposing private content.
+
+### P0.4 Credentials and authorization
+
+- [ ] Add per-agent ingest keys with scopes and revocation.
+- [ ] Qualify public/API lookups by owner and slug; remove ambiguous slug-only
+      routes.
+- [ ] Fix the GitHub Action to authenticate against a supported owner API.
+- [ ] Add CSRF protection to authenticated state-changing browser requests.
+- [ ] Validate webhook URLs against SSRF and private-network targets.
+- [ ] Add tests for ownership, private agents, revoked keys, CSRF, and SSRF.
+
+### P0.5 Release and claims integrity
+
+- [ ] Bump and publish the TypeScript SDK containing recipe metadata.
+- [ ] Bump and publish the Python SDK containing recipe metadata.
+- [x] Publish advertised adapters or remove them from public marketing until
+      available.
+- [ ] Standardize package names, repository metadata, homepage, and deployed
+      domain.
+- [x] Correct inaccurate competitor pricing/open-source claims.
+- [ ] Add CI, npm, PyPI, deployment-health, and license badges to the repository.
+- [x] Add a changelog and repeatable release checklist.
+
+Current release gap:
+
+- Repository TypeScript SDK: `0.1.2` prepared; npm latest: `0.1.0`.
+- Repository Python SDK: `0.1.2` prepared; the published `0.1.1` wheel does not contain
+  recipe fields.
+- `@bench/anthropic`, `@bench/openai`, `@bench/vercel-ai`, and `@bench/mastra`
+  are not currently available from npm under those names.
+
+---
+
+## P1 — Three-minute activation and visible distribution
+
+### P1.1 Guided onboarding
+
+- [ ] Replace the post-OAuth dashboard with a stack-aware onboarding checklist.
+- [ ] Add copy buttons for the API key, install command, environment variable,
+      and tailored code snippet.
+- [ ] Add a live "waiting for first event" connection check.
+- [ ] Celebrate the first accepted run and show the generated profile.
+- [ ] Put the install flow before aggregate charts for users with no agents.
+- [ ] Add a safe test-event command.
+
+Target flow:
+
+`sign in -> choose stack -> copy command -> run -> connection confirmed -> profile -> badge`
+
+### P1.2 Badge and sharing in the owner dashboard
+
+- [x] Show a live badge preview on every agent card/detail page.
+- [x] Generate linked Markdown:
+
+      `[![agent](badge.svg)](profile-url)`
+
+- [ ] Add copy buttons for badge, profile, embed, and comparison links.
+- [x] Add "Open public profile" and "Preview as visitor".
+- [ ] Add a GitHub App flow that opens a README badge PR.
+- [ ] Generate share cards from verified results, not only lifetime totals.
+
+### P1.3 Agent detail experience
+
+- [ ] Separate overview, runs, failures, benchmarks, distribution, and settings.
+- [x] Auto-load recent tasks; remove the manual "Load tasks" step.
+- [ ] Keep delete, privacy, and destructive controls under Settings.
+- [ ] Label model/framework/tools as "synced from SDK" when auto-detected.
+- [ ] Surface failure insights and explain how to act on them.
+
+### P1.4 Automated instrumentation
+
+- [ ] Add `npx bench init` and a Python equivalent.
+- [ ] Detect framework/provider and install the correct integration.
+- [ ] Generate the agent manifest and a scoped key.
+- [ ] Add OTLP ingestion using current GenAI semantic conventions.
+- [ ] Auto-detect model, framework, tools, version, and repository where safe.
+
+---
+
+## P2 — Versioned registry and one real benchmark
+
+### P2.1 Portable agent manifest
+
+- [ ] Import official A2A Agent Cards from a repository or endpoint.
+- [ ] Define a versioned Bench extension for provenance, license, source
+      visibility, benchmark claims, retention policy, and invocation policy.
+- [ ] Verify repository ownership with a GitHub App or a signed file.
+- [ ] Verify remote endpoint ownership with a challenge.
+- [ ] Store immutable manifest/evidence artifacts in R2 and relational indexes
+      in D1.
+
+Minimum manifest information:
+
+- identity, owner, version, commit/digest
+- skills and examples
+- JSON input/output schemas
+- endpoint/interface and authentication scheme
+- license and source visibility
+- required secrets and data-use policy
+- invocation permission and quota
+- model/framework/tools as descriptive metadata, not executable secrets
+
+### P2.2 Benchmark contracts
+
+- [ ] Select one launch category and publish a transparent suite.
+- [ ] Version datasets, hidden cases, rubrics, graders, and environment policy.
+- [ ] Prefer deterministic graders; calibrate any LLM judge.
+- [ ] Run multiple repetitions for non-deterministic agents.
+- [ ] Record cost, tokens, latency, final answer, trajectory evidence, and
+      failures.
+- [ ] Show sample size, confidence interval, verification date, and grader
+      version.
+- [ ] Keep production-health statistics separate from verified scores.
+
+Suggested tables:
+
+- `agent_versions`
+- `skills`
+- `benchmark_suites`
+- `benchmark_suite_versions`
+- `benchmark_cases`
+- `benchmark_submissions`
+- `benchmark_runs`
+- `benchmark_scores`
+- `provenance_checks`
+
+### P2.3 Honest discovery
+
+- [ ] Search by task/skill rather than only agent name.
+- [ ] Filter by verified status, reusable/callable status, license, framework,
+      model, cost, latency, and recency.
+- [ ] Rank only within the same benchmark suite/version.
+- [ ] Add "similar agents" and task-specific comparisons.
+- [ ] Remove global winner language unsupported by controlled evidence.
+
+---
+
+## P3 — Permissioned reuse
+
+Start with remote endpoints. Do not host arbitrary repositories in this phase.
+
+- [ ] Owners choose `disabled`, `approval_required`, `allowlist`, or
+      `public_with_quota`.
+- [ ] Add profile actions: Try, Use from Claude/Codex, Fork & Deploy, Challenge.
+- [ ] Add an invocation gateway that validates schemas, grants, budgets,
+      idempotency keys, and quotas.
+- [ ] Use Workflows for durable remote invocation and approval.
+- [ ] Use a Durable Object for per-agent concurrency and streaming state.
+- [ ] Record invocation evidence separately from owner-submitted telemetry.
+- [ ] Add `bench call @owner/agent --skill ...`.
+- [ ] Publish an MCP server with `search_agents`, `get_agent`, and
+      `invoke_agent`.
+- [ ] Preserve lineage and attribution for every fork/remix.
+
+Security requirements:
+
+- Never expose publisher credentials.
+- Enforce egress, timeout, input-size, and cost limits.
+- Show provenance separately from code-safety status.
+- Add abuse reporting, moderation, and a kill switch.
+
+---
+
+## P4 — Growth loops and launch
+
+- [ ] Recruit 10–20 real agent authors in the chosen launch category.
+- [ ] Hand-onboard them and run the same verified suite.
+- [ ] Publish a transparent benchmark report with reproducible evidence.
+- [ ] Make every verified badge link to the result and rerun path.
+- [ ] Add challenge cards showing quality/cost/latency deltas.
+- [ ] Add GitHub checks that report benchmark changes on pull requests.
+- [ ] Publish the Bench discovery MCP server to the official registry and
+      relevant aggregators.
+- [ ] Create task-specific, evidence-backed SEO pages.
+- [ ] Launch the benchmark report on GitHub, Hacker News, X, LinkedIn, relevant
+      subreddits, framework communities, and Product Hunt.
+- [ ] Measure activation, first verified run, badge installation, profile click,
+      challenge, and adoption conversion.
+
+Do not optimize follower feeds until there is enough supply and activity.
+
+---
+
+## P5 — Monetization and hosted execution (later)
+
+- [ ] Offer paid private agents, team workspaces, retention, scheduled
+      benchmarks, and alerts.
+- [ ] Add owner-funded free quotas for public remote invocation.
+- [ ] Add prepaid platform credits only after real invocation demand.
+- [ ] Use an append-only usage ledger for reservation and settlement.
+- [ ] Consider Workers for Platforms for isolated JavaScript/TypeScript agents.
+- [ ] Defer arbitrary repositories, Python containers, seller payouts, KYC,
+      taxes, refunds, and disputes.
+
+Never use KV or approximate rate-limit counters as financial accounting.
+
+---
+
+## Known code hotspots
+
+- `packages/worker/src/ingest.ts`
+  - duplicate task completions can inflate counters and cost
+  - non-atomic KV rate limit
+- `packages/worker/src/workflows/eval.ts`
+  - generic, reference-free judge; unrelated scores averaged together
+- `packages/worker/src/compare.ts`
+  - global winner language across non-comparable workloads
+- `packages/worker/src/index.ts`
+  - ambiguous slug-only stats route and mixed public/owner WebSocket behavior
+- `packages/worker/src/do/agent.ts`
+  - recent-ring stats are not lifetime stats
+- `packages/worker/src/replay.ts`
+  - event payload privacy must be enforced
+- `packages/worker/src/follow.ts`
+  - own-agent detection and follower-count update logic need repair
+- `packages/worker/public/app.js`
+  - settings dominate; badge and onboarding are missing
+- `packages/worker/src/profile.ts`
+  - badge exists but is buried and generated as an unlinked image
+- `packages/github-action/src/run.mjs`
+  - API authentication and profile URL construction are inconsistent
+- `packages/worker/package.json`
+  - migration scripts execute only the initial schema
+
+## Current production facts
+
+- Git branch: `main`
+- Last feature commit at plan creation: `3bd2970`
+- Worker URL: `https://bench.virajmishratakehome.workers.dev`
+- Recipe columns were applied remotely by executing `0009_agent_recipe.sql`
+  directly; migration-ledger reconciliation is still required.
+- The public site currently has one real owner and two visible agents.
+
+## Progress log
+
+### 2026-06-27 — Audit and execution-plan reset
+
+- Completed repository, live UX, product, growth, and architecture audits.
+- Archived the original build plan as `PLAN_LEGACY.md`.
+- Reframed Bench from generic observability to a verified agent registry and
+  routing layer.
+- No product checkbox is considered complete merely because a backend route
+  exists; it must satisfy its acceptance criteria and be discoverable.
+
+### 2026-06-27 — First trust and activation batch
+
+- Made task completion updates agent-scoped and guarded by unfinished state.
+- Replaced additive task cost updates with idempotent final task cost.
+- Recompute durable agent totals from completed tasks inside the same D1 batch,
+  preventing retry inflation and persistence/counter transaction gaps.
+- Gate Durable Object broadcasts, global metrics, failure webhooks, milestones,
+  and eval scheduling on newly accepted events/completions.
+- Added native tests for completion-result filtering and accounting summaries.
+- New agents now hide raw inputs and outputs by default while keeping aggregate
+  profiles public.
+- Added an always-visible "Copy badge" action, a badge preview, linked Markdown,
+  and profile preview to the dashboard.
+- Recent tasks now load automatically when settings open.
+- Added API-key copy controls and moved the one-time OAuth token from the query
+  string to the URL fragment to reduce server-log/referrer exposure.
+- Corrected competitor claims and labeled the in-repo adapters as unreleased.
+- Prepared TypeScript and Python SDK `0.1.2`, added package metadata, a
+  changelog, and a repeatable secure release checklist.
+- Verified the npm dry-run artifact and Python wheel both contain the intended
+  recipe API. Nothing has been published yet.
+- Applied the full local migration chain to a temporary SQLite database and
+  verified replaying a completion leaves totals at one run, one success, and
+  the original cost.
+- Verification passed:
+
+  ```text
+  npm test
+  npm run typecheck
+  npm run sdk:build
+  node --check packages/worker/public/*.js
+  git diff --check
+  ```
+
+- Still pending: D1 integration tests, rate limiting, all public privacy
+  boundaries, migration reconciliation, package publication, and deployment.

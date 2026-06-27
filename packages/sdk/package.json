@@ -1,6 +1,6 @@
 {
   "name": "@virajmishra1/bench-sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Observe AI agents. One line, then a live dashboard, public profile, and README badge.",
   "type": "module",
   "main": "./dist/index.js",
@@ -20,6 +20,15 @@
   },
   "devDependencies": {
     "typescript": "^5.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VirajMishra1/bench.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://bench.virajmishratakehome.workers.dev",
+  "bugs": {
+    "url": "https://github.com/VirajMishra1/bench/issues"
   },
   "keywords": ["ai", "agents", "observability", "telemetry", "llm"],
   "license": "MIT"

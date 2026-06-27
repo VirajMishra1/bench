@@ -54,25 +54,23 @@ You shipped an AI agent. Now what?
 - Which tasks succeed? Which fail silently?
 - How do you prove to anyone that it works?
 
-Enterprise tools (LangSmith, Braintrust, Helicone) cost $200/mo and are private by default. There's no GitHub-style social/proof layer for agents.
+Most observability products are designed around private team workflows. There
+is still no widely adopted GitHub-style proof and discovery layer for agents.
 
 **Bench is public-by-default observability** for the agent era. Like GitHub for code, but for AI agents.
 
 ---
 
-## Why not LangSmith, Helicone, Braintrust?
+## What Bench optimizes for
 
-| | LangSmith | Helicone | Braintrust | **Bench** |
-|---|:---:|:---:|:---:|:---:|
-| Free tier that actually works | ~~ | ~~ | no | **yes** |
-| Public profiles | no | no | no | **yes** |
-| Embeddable README badge | no | no | no | **yes** |
-| Realtime streaming | ~~ | no | no | **yes** |
-| Compare agents publicly | no | no | no | **yes** |
-| AI failure clustering | ~~ | no | no | **yes** |
-| Open source | no | no | no | **yes** |
-| One-line SDK | ~~ | yes | ~~ | **yes** |
-| Built on the edge | no | no | no | **yes** |
+Bench is not trying to replace private tracing and evaluation suites. It is
+focused on public proof and distribution:
+
+- Public, shareable agent profiles
+- Linked live badges for project READMEs
+- Replayable runs and transparent cost/latency evidence
+- Agent discovery and task-specific comparisons
+- Open-source infrastructure that can be inspected and extended
 
 ---
 
@@ -178,7 +176,11 @@ Network errors are swallowed silently — observability must never crash your ap
 
 ---
 
-## Framework adapters
+## Framework adapters (unreleased)
+
+The adapter source lives in this repository, but the `@bench/*` packages below
+are not published yet. Use `@virajmishra1/bench-sdk` directly until the release
+checklist marks an adapter as available.
 
 ```typescript
 // @bench/anthropic — auto-instruments every messages.create() call
@@ -297,7 +299,7 @@ bench/
 - [x] Compare URLs (/vs/...)
 - [x] AI failure insights
 - [x] GitHub OAuth + API tokens
-- [x] Framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai, @bench/mastra)
+- [ ] Publish framework adapters (@bench/openai, @bench/anthropic, @bench/vercel-ai, @bench/mastra)
 - [x] User profile pages (/@:login)
 - [x] Profile activity sparkline (14-day inline SVG)
 - [x] Slack / Discord notifications (webhook)

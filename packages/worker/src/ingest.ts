@@ -2,8 +2,9 @@ import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub } from "./types";
 import { getUserByToken, getOrCreateAgent } from "./auth";
-import { nowIso, baseUrl } from "./lib";
+import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
+import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
 
 /**
  * POST /ingest — receives batched events from the SDK.
@@ -76,54 +77,44 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name, recipe);
 
   // ── 1. Write events + tasks to D1 ────────────────────────────────
-  await persistEvents(c.env, agent.id, body.events);
+  const persisted = await persistEvents(c.env, agent.id, body.events);
 
   // ── 2. Forward to AgentDO for ring buffer + WS broadcast ─────────
-  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
-  const msg: DOIngestMessage = { type: "ingest", events: body.events };
-  await stub.rpc(msg);
+  if (persisted.acceptedEvents.length) {
+    const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
+    const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
+    const msg: DOIngestMessage = { type: "ingest", events: persisted.acceptedEvents };
+    await stub.rpc(msg);
+  }
 
-  // ── 3. Bump agent activity counters + timestamp ─────────────────
-  const ends = body.events.filter((e) => e.kind === "task.end");
-  const successDelta = ends.filter((e) => e.status === "success").length;
-  const totalDelta = ends.length;
-  const costDelta = ends.reduce((a, e) => a + (e.cost_usd ?? 0), 0);
-
-  await c.env.DB
-    .prepare(
-      `UPDATE agents
-         SET last_event_at = ?,
-             total_runs    = total_runs + ?,
-             success_runs  = success_runs + ?,
-             total_cost_usd = total_cost_usd + ?
-       WHERE id = ?`,
-    )
-    .bind(nowIso(), totalDelta, successDelta, costDelta, agent.id)
-    .run();
+  // ── 3. Summarize newly applied task completions ─────────────────
+  // Durable aggregate counters were recomputed in the same D1 batch as the
+  // task updates, so retries cannot inflate them and crashes cannot undercount.
+  const completion = summarizeCompletions(persisted.completedEvents);
 
   // ── 4. Report to MetricsDO (global live ticker) ──────────────────
-  c.executionCtx.waitUntil(recordMetrics(c.env, { tasks: totalDelta, agentId: agent.id }));
+  if (completion.total > 0) {
+    c.executionCtx.waitUntil(
+      recordMetrics(c.env, { tasks: completion.total, agentId: agent.id }),
+    );
+  }
 
   // ── 5. Fire failure webhook if user has one configured ──────────
-  const failedTasks = body.events.filter((e) => e.kind === "task.end" && e.status === "failed");
-  if (failedTasks.length) {
-    c.executionCtx.waitUntil(fireWebhookIfConfigured(c.env, user.id, agent.slug, failedTasks));
+  if (completion.failures.length) {
+    c.executionCtx.waitUntil(
+      fireWebhookIfConfigured(c.env, user.id, agent.slug, completion.failures),
+    );
   }
 
   // ── 5b. Milestone crossing — fire one-shot webhook + cache ───────
-  if (totalDelta > 0) {
+  if (completion.total > 0) {
     const prevTotal = agent.total_runs;
-    const newTotal = prevTotal + totalDelta;
+    const newTotal = prevTotal + completion.total;
     c.executionCtx.waitUntil(fireMilestoneIfCrossed(c.env, user.id, agent.slug, prevTotal, newTotal));
   }
 
   // ── 6. Schedule LLM-as-judge eval for each completed task ────────
-  const completedTasks = body.events
-    .filter((e) => e.kind === "task.end" && e.task_id)
-    .map((e) => e.task_id!);
-
-  for (const taskId of completedTasks) {
+  for (const taskId of completion.taskIds) {
     try {
       await c.env.EVAL.create({
         id: `eval_${taskId}`,
@@ -234,10 +225,11 @@ async function persistEvents(
   env: Env,
   agentId: string,
   events: IngestEvent[],
-): Promise<void> {
+): Promise<{ acceptedEvents: IngestEvent[]; completedEvents: IngestEvent[] }> {
   const taskInserts: D1PreparedStatement[] = [];
   const taskUpdates: D1PreparedStatement[] = [];
   const eventInserts: D1PreparedStatement[] = [];
+  const taskEnds: IngestEvent[] = [];
 
   for (const e of events) {
     if (e.kind === "task.start" && e.task_id) {
@@ -258,6 +250,7 @@ async function persistEvents(
     }
 
     if (e.kind === "task.end" && e.task_id) {
+      taskEnds.push(e);
       taskUpdates.push(
         env.DB.prepare(
           `UPDATE tasks
@@ -265,8 +258,8 @@ async function persistEvents(
                  output = ?,
                  ended_at = ?,
                  duration_ms = ?,
-                 cost_usd = COALESCE(cost_usd, 0) + ?
-           WHERE id = ?`,
+                 cost_usd = ?
+           WHERE id = ? AND agent_id = ? AND ended_at IS NULL`,
         ).bind(
           e.status ?? "success",
           e.output != null ? JSON.stringify(e.output) : null,
@@ -274,6 +267,7 @@ async function persistEvents(
           e.duration_ms ?? null,
           e.cost_usd ?? 0,
           e.task_id,
+          agentId,
         ),
       );
     }
@@ -293,7 +287,47 @@ async function persistEvents(
     );
   }
 
-  // Run inserts first (so updates can find their tasks), then updates, then events
-  const all = [...taskInserts, ...taskUpdates, ...eventInserts];
-  if (all.length) await env.DB.batch(all);
+  // Recompute durable aggregates inside the same transaction as task updates.
+  // This is intentionally source-of-truth accounting from tasks; MetricsDO is
+  // only the approximate live ticker.
+  const aggregateUpdate = env.DB.prepare(
+    `UPDATE agents
+       SET total_runs = (
+             SELECT COUNT(*) FROM tasks
+             WHERE agent_id = ? AND ended_at IS NOT NULL
+           ),
+           success_runs = (
+             SELECT COUNT(*) FROM tasks
+             WHERE agent_id = ? AND ended_at IS NOT NULL AND status = 'success'
+           ),
+           total_cost_usd = COALESCE((
+             SELECT SUM(cost_usd) FROM tasks
+             WHERE agent_id = ? AND ended_at IS NOT NULL
+           ), 0),
+           last_event_at = COALESCE((
+             SELECT MAX(ts) FROM events WHERE agent_id = ?
+           ), last_event_at)
+     WHERE id = ?`,
+  ).bind(agentId, agentId, agentId, agentId, agentId);
+
+  // Run inserts first so updates can find their tasks, then store events and
+  // recompute aggregates. D1 batch executes these statements transactionally.
+  const all = [...taskInserts, ...taskUpdates, ...eventInserts, aggregateUpdate];
+  if (!all.length) return { acceptedEvents: [], completedEvents: [] };
+
+  const results = await env.DB.batch(all);
+  const taskUpdateOffset = taskInserts.length;
+  const eventInsertOffset = taskInserts.length + taskUpdates.length;
+  const completedEvents = selectAppliedTaskEnds(
+    taskEnds,
+    taskUpdates.map((_, index) => results[taskUpdateOffset + index]?.meta.changes ?? 0),
+  );
+  const completedEventIds = new Set(completedEvents.map((event) => event.id));
+  const acceptedEvents = events.filter(
+    (event, index) =>
+      (results[eventInsertOffset + index]?.meta.changes ?? 0) > 0
+      && (event.kind !== "task.end" || completedEventIds.has(event.id)),
+  );
+
+  return { acceptedEvents, completedEvents };
 }

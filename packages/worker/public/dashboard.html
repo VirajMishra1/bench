@@ -115,6 +115,24 @@
     }
     .agent-settings-panel.open { display: block; }
 
+    .agent-distribution {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 12px; margin-bottom: 12px;
+      background: var(--bg-deep); border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .agent-distribution-preview {
+      display: flex; align-items: center; min-height: 24px;
+      overflow-x: auto; max-width: 100%;
+    }
+    .agent-distribution-preview img { display: block; max-width: 100%; }
+    .agent-distribution-body { flex: 1; min-width: 220px; }
+    .agent-distribution-title {
+      font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--text-dim); margin-bottom: 6px;
+    }
+    .agent-distribution-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
     .settings-form {
       display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
     }

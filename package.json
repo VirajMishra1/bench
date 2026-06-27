@@ -13,6 +13,7 @@
     "db:local": "npm run db:local --workspace=@bench/worker",
     "db:remote": "npm run db:remote --workspace=@bench/worker",
     "sdk:build": "npm run build --workspace=@virajmishra1/bench-sdk",
+    "test": "tsx --test packages/worker/test/*.test.ts",
     "typecheck": "npx tsc --noEmit -p packages/worker/tsconfig.json && npx tsc --noEmit -p packages/sdk/tsconfig.json && npx tsc --noEmit -p packages/adapters/anthropic/tsconfig.json && npx tsc --noEmit -p packages/adapters/mastra/tsconfig.json && npx tsc --noEmit -p packages/adapters/openai/tsconfig.json && npx tsc --noEmit -p packages/adapters/vercel-ai/tsconfig.json"
   },
   "license": "MIT",

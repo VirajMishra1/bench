@@ -38,6 +38,19 @@ const timeAgo = (iso) => {
   return Math.floor(s / 86400) + "d";
 };
 
+async function copyText(text, button, successLabel = "Copied") {
+  const original = button ? button.textContent : "";
+  try {
+    await navigator.clipboard.writeText(text);
+    if (button) {
+      button.textContent = successLabel;
+      setTimeout(() => { button.textContent = original; }, 1800);
+    }
+  } catch {
+    window.prompt("Copy this text:", text);
+  }
+}
+
 const ON_LANDING = window.location.pathname === "/" || window.location.pathname === "/index.html";
 const ON_DASHBOARD = window.location.pathname.startsWith("/dashboard");
 
@@ -301,6 +314,13 @@ function buildAgentCard(a, me) {
   viewLink.textContent = "Profile →";
   actions.appendChild(viewLink);
 
+  const badgeButton = el("button", "btn btn-ghost btn-xs", "Copy badge");
+  const profileUrl = window.location.origin + "/u/" + me.login + "/" + a.slug;
+  const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
+  const badgeMarkdown = "[![" + a.slug + "](" + badgeUrl + ")](" + profileUrl + ")";
+  badgeButton.addEventListener("click", () => copyText(badgeMarkdown, badgeButton));
+  actions.appendChild(badgeButton);
+
   const toggle = el("button", "settings-toggle", "Settings ");
   toggle.appendChild(makeChevronSvg());
   toggle.addEventListener("click", () => toggleSettingsPanel(card, toggle));
@@ -319,6 +339,8 @@ function buildAgentCard(a, me) {
 function buildSettingsPanel(a, me, card) {
   const panel = el("div", "agent-settings-panel");
   panel.dataset.panelFor = a.slug;
+
+  panel.appendChild(buildDistributionPanel(a, me));
 
   const form = el("div", "settings-form");
 
@@ -497,6 +519,42 @@ function buildSettingsPanel(a, me, card) {
   return panel;
 }
 
+function buildDistributionPanel(a, me) {
+  const profileUrl = window.location.origin + "/u/" + me.login + "/" + a.slug;
+  const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
+  const badgeMarkdown = "[![" + a.slug + "](" + badgeUrl + ")](" + profileUrl + ")";
+
+  const wrap = el("div", "agent-distribution");
+  const previewLink = document.createElement("a");
+  previewLink.className = "agent-distribution-preview";
+  previewLink.href = profileUrl;
+  previewLink.target = "_blank";
+  previewLink.rel = "noopener";
+  const preview = document.createElement("img");
+  preview.src = badgeUrl;
+  preview.alt = a.slug + " README badge";
+  preview.height = 22;
+  previewLink.appendChild(preview);
+  wrap.appendChild(previewLink);
+
+  const body = el("div", "agent-distribution-body");
+  body.appendChild(el("div", "agent-distribution-title", "README badge & public proof"));
+  const actions = el("div", "agent-distribution-actions");
+  const copyButton = el("button", "btn btn-primary btn-xs", "Copy linked Markdown");
+  copyButton.addEventListener("click", () => copyText(badgeMarkdown, copyButton));
+  const profileLink = document.createElement("a");
+  profileLink.className = "btn btn-ghost btn-xs";
+  profileLink.href = profileUrl;
+  profileLink.target = "_blank";
+  profileLink.rel = "noopener";
+  profileLink.textContent = "Preview profile";
+  actions.appendChild(copyButton);
+  actions.appendChild(profileLink);
+  body.appendChild(actions);
+  wrap.appendChild(body);
+  return wrap;
+}
+
 // ── Tasks mini-panel ───────────────────────────────────────────────────
 function buildTasksPanel(a) {
   const wrap = el("div", "tasks-panel");
@@ -561,6 +619,10 @@ function toggleSettingsPanel(card, toggleBtn) {
   const isOpen = panel.classList.contains("open");
   panel.classList.toggle("open", !isOpen);
   toggleBtn.classList.toggle("open", !isOpen);
+  if (!isOpen) {
+    const loadTasksButton = $(".load-tasks-btn", panel);
+    if (loadTasksButton) loadTasksButton.click();
+  }
 }
 
 // ── Save agent settings ────────────────────────────────────────────────
@@ -649,7 +711,7 @@ async function deleteAgent(slug, card) {
 function showTokenBannerIfNew() {
   const url = new URL(window.location.href);
   if (url.searchParams.get("welcome") !== "1") return;
-  const token = url.searchParams.get("token");
+  const token = new URLSearchParams(url.hash.slice(1)).get("token");
   if (!token) return;
   const holder = $("#token-banner-holder");
   if (!holder) return;
@@ -661,11 +723,14 @@ function showTokenBannerIfNew() {
   const code = document.createElement("code");
   code.textContent = token;
   codeWrap.appendChild(code);
+  const copyButton = el("button", "btn btn-primary btn-xs", "Copy key");
+  copyButton.style.marginLeft = "8px";
+  copyButton.addEventListener("click", () => copyText(token, copyButton));
+  codeWrap.appendChild(copyButton);
   banner.appendChild(codeWrap);
   holder.appendChild(banner);
 
   url.searchParams.delete("welcome");
-  url.searchParams.delete("token");
   window.history.replaceState({}, "", url.pathname + (url.search || ""));
 }
 
@@ -734,6 +799,10 @@ function showRotateBanner(token) {
   const code = document.createElement("code");
   code.textContent = token;
   body.appendChild(code);
+  const copyButton = el("button", "btn btn-primary btn-xs", "Copy key");
+  copyButton.style.marginTop = "8px";
+  copyButton.addEventListener("click", () => copyText(token, copyButton));
+  body.appendChild(copyButton);
   const closeBtn = el("button", "rotate-banner-close", "×");
   closeBtn.addEventListener("click", () => banner.remove());
 
