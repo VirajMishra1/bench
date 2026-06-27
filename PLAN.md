@@ -88,9 +88,10 @@ These tasks block inviting external users.
 ### P0.1 Deterministic database migrations
 
 - [x] Add the missing migration for `agents.repo_url`.
-- [ ] Reconcile production's manually applied recipe columns with Wrangler's
+- [x] Reconcile production's manually applied recipe columns with Wrangler's
       migration ledger without replaying destructive `ALTER TABLE` statements.
-      Runbook written in `RELEASING.md`; not yet executed against production.
+      Completed and verified on 2026-06-27; production now reports no pending
+      migrations.
 - [x] Replace the `db:local` and `db:remote` scripts that execute only
       `0001_init.sql` with proper migration commands.
 - [x] Add a fresh-database migration test that applies every migration in order.
@@ -130,7 +131,9 @@ Acceptance criteria:
 - [x] Add secret/PII redaction before storage or publication.
 - [x] Add an explicit "preview public profile" step before publication.
 - [x] Separate listing visibility from telemetry visibility.
-- [x] Add tests for owner versus anonymous access at every output boundary.
+- [ ] Complete owner-versus-anonymous handler tests at every output boundary.
+      Profile and stats are covered; replay, badge, and WebSocket still need
+      direct boundary tests.
 
 Acceptance criteria:
 
@@ -138,7 +141,7 @@ Acceptance criteria:
   stream.
 - Public stats remain useful without exposing private content.
 
-### P0.4 Credentials and authorization (closed)
+### P0.4 Credentials and authorization
 
 - [x] Add per-agent ingest keys with scopes and revocation.
 - [x] Qualify public/API lookups by owner and slug; remove ambiguous slug-only
@@ -146,7 +149,8 @@ Acceptance criteria:
 - [x] Fix the GitHub Action to authenticate against a supported owner API.
 - [x] Add CSRF protection to authenticated state-changing browser requests.
 - [x] Validate webhook URLs against SSRF and private-network targets.
-- [x] Add tests for ownership, private agents, revoked keys, CSRF, and SSRF.
+- [ ] Complete tests for ownership, private agents, revoked keys, CSRF, and
+      SSRF. Everything except dedicated SSRF cases is covered.
 
 ### P0.5 Release and claims integrity
 
@@ -380,36 +384,31 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 ## Known code hotspots
 
-- `packages/worker/src/ingest.ts`
-  - duplicate task completions can inflate counters and cost
-  - non-atomic KV rate limit
 - `packages/worker/src/workflows/eval.ts`
   - generic, reference-free judge; unrelated scores averaged together
 - `packages/worker/src/compare.ts`
   - global winner language across non-comparable workloads
-- `packages/worker/src/index.ts`
-  - ambiguous slug-only stats route (see P0.4); WebSocket/stats privacy
-    filtering fixed in P0.3
 - `packages/worker/src/do/agent.ts`
   - recent-ring stats are not lifetime stats
 - `packages/worker/src/follow.ts`
   - own-agent detection and follower-count update logic need repair
 - `packages/worker/public/app.js`
-  - settings dominate; badge and onboarding are missing
-- `packages/worker/src/profile.ts`
-  - badge exists but is buried and generated as an unlinked image
-- `packages/github-action/src/run.mjs`
-  - API authentication and profile URL construction are inconsistent
-- `packages/worker/package.json`
-  - migration scripts execute only the initial schema
+  - settings still dominate and guided first-event onboarding is missing
+- `packages/worker/test/owner_vs_anon.test.ts`
+  - profile and stats are covered, but replay, badge, and WebSocket privacy
+    boundaries still need direct tests
+- `packages/worker/src/agents_api.ts`
+  - webhook SSRF validation is implemented but lacks dedicated tests; DNS
+    rebinding remains a documented platform limitation
 
 ## Current production facts
 
 - Git branch: `main`
-- Last feature commit at plan creation: `3bd2970`
+- GitHub and local `main`: `9fd5b0e`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Recipe columns were applied remotely by executing `0009_agent_recipe.sql`
-  directly; migration-ledger reconciliation is still required.
+- Worker version: `00e4b546-47ec-44ae-bda6-52181a5f9cc4`
+- Production migration ledger is reconciled through
+  `0012_agent_ingest_keys.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
 
 ## Progress log
@@ -669,5 +668,29 @@ Never use KV or approximate rate-limit counters as financial accounting.
   Origin fails closed). 6 new tests.
 - `npm test` 29/29 pass, `npm run typecheck` clean across `packages/worker`,
   `packages/sdk`, and all 4 adapter packages.
-- P0.4 is now fully closed — all six checklist items done. P0.5 (release and
-  claims integrity) is next and remains untouched.
+- P0.4 implementation is complete. A dedicated SSRF test matrix remains before
+  its verification checklist can be called fully closed.
+
+### 2026-06-27 — Claude recovery, release-integrity pass, and production deploy
+
+- Audited Claude's two dirty worktrees. They are preserved untouched and point
+  to an older ancestor; their changes are already represented (and subsequently
+  refined) in `main`. `git fsck` found no unreachable commits.
+- Verified and pushed five previously local-only commits, from `ea2023b`
+  through `9fd5b0e`. Local `main`, `origin/main`, and GitHub's
+  `refs/heads/main` all resolve to
+  `9fd5b0eebbecaa7c01f573c84d9ddf5504d8df2b`.
+- Verification passed: 29/29 tests, all TypeScript workspaces type-check, the
+  TypeScript SDK builds, browser JavaScript and Python sources parse, and
+  `git diff --check` is clean.
+- Reconciled the manually applied `0009_agent_recipe.sql` and
+  `0010_repo_url.sql` entries only after verifying their columns already
+  existed remotely. Applied `0011_agent_listing.sql` and
+  `0012_agent_ingest_keys.sql` through Wrangler's migration runner.
+- Deployed the pushed tree as Worker version
+  `00e4b546-47ec-44ae-bda6-52181a5f9cc4`. Smoke tests returned 200 for the
+  home page and static app, the live `app.js` SHA-256 matched the repository
+  exactly, the new per-agent key route returned the expected anonymous 401,
+  and production reports no pending migrations.
+- Corrected optimistic checklist claims: replay/badge/WebSocket privacy
+  boundary tests and dedicated SSRF tests remain open.
