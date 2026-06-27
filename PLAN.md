@@ -87,13 +87,14 @@ These tasks block inviting external users.
 
 ### P0.1 Deterministic database migrations
 
-- [ ] Add the missing migration for `agents.repo_url`.
+- [x] Add the missing migration for `agents.repo_url`.
 - [ ] Reconcile production's manually applied recipe columns with Wrangler's
       migration ledger without replaying destructive `ALTER TABLE` statements.
-- [ ] Replace the `db:local` and `db:remote` scripts that execute only
+      Runbook written in `RELEASING.md`; not yet executed against production.
+- [x] Replace the `db:local` and `db:remote` scripts that execute only
       `0001_init.sql` with proper migration commands.
-- [ ] Add a fresh-database migration test that applies every migration in order.
-- [ ] Document production migration recovery and rollback.
+- [x] Add a fresh-database migration test that applies every migration in order.
+- [x] Document production migration recovery and rollback.
 
 Acceptance criteria:
 
@@ -416,3 +417,28 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 - Still pending: D1 integration tests, rate limiting, all public privacy
   boundaries, migration reconciliation, package publication, and deployment.
+
+### 2026-06-27 — P0.1 migration determinism
+
+- Reverted an in-place edit to the already-applied `0007_privacy.sql`
+  (default `0` → `1` on `hide_inputs`/`hide_outputs`). The edit had no
+  behavioral effect since `auth.ts` always inserts explicit `1, 1`, and
+  editing a shipped migration breaks ledger integrity for any environment
+  that re-runs the file fresh. Documented as a past incident in
+  `RELEASING.md` so it isn't repeated.
+- Added `migrations/0010_repo_url.sql` — `agents.repo_url` was read/written
+  by application code with no migration ever adding the column.
+- Replaced `db:local`/`db:remote` in `packages/worker/package.json` with
+  `wrangler d1 migrations apply bench-db --local/--remote`, replacing the
+  prior scripts that only ever executed `0001_init.sql`.
+- Added `packages/worker/test/migrations.test.ts` — applies every migration
+  file in order to a blank in-memory SQLite database (`node:sqlite`) and
+  asserts expected tables/columns exist. Verified passing alongside the
+  existing ingest_logic tests (`npm test`, 3/3 pass).
+- Wrote a migration-ledger reconciliation runbook in `RELEASING.md` covering
+  `0009_agent_recipe.sql` and `0010_repo_url.sql`, both applied to production
+  outside the migration ledger. The runbook is documentation only — running
+  it against the remote database requires explicit user confirmation and
+  has not been executed.
+- Remaining P0.1 gap: production ledger reconciliation itself (the commands
+  in `RELEASING.md` § "Migration ledger reconciliation") has not been run.
