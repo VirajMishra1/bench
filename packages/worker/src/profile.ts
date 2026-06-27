@@ -2,11 +2,14 @@ import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
 import { baseUrl, jsonForScript } from "./lib";
 import { pickPersonality } from "./personality";
+import { getUserFromCookies } from "./auth";
 
 /**
  * GET /@:login/:slug — public agent profile page (server-rendered HTML).
  *
- * Public-by-default. Owners can flip is_public=0 to hide.
+ * Public-by-default. Owners can flip is_public=0 to hide. While private, the
+ * owner can still load this page (preview-before-publish) — everyone else
+ * gets 404, same as before.
  */
 export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Response> {
   const login = c.req.param("login");
@@ -18,11 +21,16 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     .first<UserRow>();
   if (!user) return c.html(notFoundPage(`@${login}`), 404);
 
+  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
   const agent = await c.env.DB
-    .prepare("SELECT * FROM agents WHERE user_id = ? AND slug = ? AND is_public = 1")
-    .bind(user.id, slug)
+    .prepare(
+      `SELECT * FROM agents WHERE user_id = ? AND slug = ?
+       AND (is_public = 1 OR user_id = ?)`,
+    )
+    .bind(user.id, slug, cookieUser?.id ?? "")
     .first<AgentRow>();
   if (!agent) return c.html(notFoundPage(`@${login}/${slug}`), 404);
+  const isPreview = !agent.is_public && cookieUser?.id === agent.user_id;
 
   const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
@@ -74,7 +82,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     .bind(agent.id)
     .all<{ day: string; runs: number }>();
 
-  const html = renderProfile({ env: c.env, user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results });
+  const html = renderProfile({ env: c.env, user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results, isPreview });
   return c.html(html);
 }
 
@@ -133,8 +141,9 @@ function renderProfile(params: {
   recent: any[];
   topAgent: (AgentRow & { github_login: string }) | null;
   activity: { day: string; runs: number }[];
+  isPreview: boolean;
 }): string {
-  const { env, user, agent, stats, recent, topAgent, activity } = params;
+  const { env, user, agent, stats, recent, topAgent, activity, isPreview } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
   const personality = pickPersonality(stats, agent.display_name);
@@ -178,6 +187,15 @@ function renderProfile(params: {
   // Milestone banner
   const milestoneBanner = isMilestone(stats.total_runs)
     ? `<div class="milestone-banner">${escape(agent.slug)} just hit ${stats.total_runs.toLocaleString()} runs</div>`
+    : "";
+
+  // Preview banner — shown only to the owner viewing their own not-yet-public
+  // agent. The page content below is otherwise byte-for-byte what a visitor
+  // would see once published (same hide_inputs/hide_outputs filtering).
+  const previewBanner = isPreview
+    ? `<div class="milestone-banner" style="background:var(--bg-elev);border:1px solid var(--border-strong);color:var(--text)">
+        Private preview — only you can see this. This is exactly what visitors will see once you make it public.
+       </div>`
     : "";
 
   const badgeMarkdown = `[![${agent.slug}](${badgeUrl})](${profileUrl})`;
@@ -291,6 +309,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       <span class="quip-text">${escape(personality)}</span>
     </div>
 
+    ${previewBanner}
     ${milestoneBanner}
 
     <div class="stats-grid">

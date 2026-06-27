@@ -128,7 +128,7 @@ Acceptance criteria:
 - [x] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
       and WebSocket streams.
 - [x] Add secret/PII redaction before storage or publication.
-- [ ] Add an explicit "preview public profile" step before publication.
+- [x] Add an explicit "preview public profile" step before publication.
 - [x] Separate listing visibility from telemetry visibility.
 - [ ] Add tests for owner versus anonymous access at every output boundary.
 
@@ -522,8 +522,34 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Added `is_listed` to the fresh-database migration-column assertion in
   `test/migrations.test.ts`.
 - `npm test` 17/17 pass, `npm run typecheck` clean, `git diff --check` clean.
-- P0.3 remaining: an explicit "preview public profile" step before
-  publication, and broader owner-vs-anonymous access tests across every
-  output boundary (currently only `filterEvent` and `redact` have direct
-  unit coverage; no integration test yet drives a real anonymous request
-  through `/u/:login/:slug`, `/badge`, `/replay`, or `/ws` end to end).
+- P0.3 remaining (at the time): an explicit "preview public profile" step
+  before publication, and broader owner-vs-anonymous access tests across
+  every output boundary (currently only `filterEvent` and `redact` have
+  direct unit coverage; no integration test yet drives a real anonymous
+  request through `/u/:login/:slug`, `/badge`, `/replay`, or `/ws` end to
+  end).
+
+### 2026-06-27 — P0.3 "preview public profile" + P1.2 audit
+
+- Audited P1.2's `- [x] Add "Open public profile" and "Preview as visitor"`
+  claim: grepped `app.js`/`dashboard.html`/`profile.ts` for "preview"/"visitor"
+  — no dedicated feature existed under that name, only the pre-existing
+  "Profile →" link (`public/app.js`, agent-card action button). The checkbox
+  was stale/inaccurate at the time it was marked.
+- `profile.ts` had no owner-aware branching at all (confirmed via grep for
+  `cookieUser`/`isOwner` — zero matches) — `hide_inputs`/`hide_outputs`
+  filtering applied unconditionally to every viewer including the owner. That
+  meant the "Profile →" link already rendered the true visitor view, but the
+  query (`WHERE ... AND is_public = 1`) 404'd for the owner too while the
+  agent was private — so there was no way to preview before first publishing.
+- Fixed `profile.ts`: query now allows `is_public = 1 OR user_id = ?` (owner
+  bypass via `getUserFromCookies`), and renders a "Private preview — only you
+  can see this" banner when a non-public agent is viewed by its owner. Visitor
+  filtering (`hide_inputs`/`hide_outputs`) is unchanged and still unconditional,
+  so the preview is byte-for-byte what publishing will show. This makes P1.2's
+  checkbox accurate in substance (link = "Open public profile", owner-on-private
+  = "Preview as visitor") and closes P0.3's "preview public profile" item.
+- `npm test` 17/17 pass, `npm run typecheck` clean.
+- P0.3 remaining: tests for owner versus anonymous access at every output
+  boundary (profile, stats API, replay, badge, `/ws`) — still only
+  `filterEvent`/`redact` have direct unit coverage.
