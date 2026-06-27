@@ -79,6 +79,9 @@ export interface AgentRow {
   framework?: string | null;
   architecture?: string | null;
   tools?: string | null;
+  ingest_key_hash?: string | null;
+  ingest_key_suffix?: string | null;
+  ingest_key_revoked_at?: string | null;
 }
 
 export type TaskStatus = "running" | "success" | "failed";

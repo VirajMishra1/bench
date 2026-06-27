@@ -210,3 +210,42 @@ export async function mintApiToken(): Promise<{ token: string; hash: string }> {
   const hash = await sha256(raw);
   return { token: raw, hash };
 }
+
+/**
+ * Per-agent ingest keys (bka_ prefix, distinct from the account-wide bk_
+ * token) — scoped to exactly one agent so an owner can revoke a single
+ * agent's ingest access without rotating every other agent's credential.
+ */
+export async function mintAgentIngestKey(): Promise<{ token: string; hash: string; suffix: string }> {
+  const raw = `bka_${crypto.randomUUID().replace(/-/g, "")}`;
+  const hash = await sha256(raw);
+  return { token: raw, hash, suffix: raw.slice(-4) };
+}
+
+/**
+ * Resolve a per-agent ingest key to its agent + owning user. Returns null
+ * for unknown or revoked keys. No KV cache here (unlike getUserByToken) —
+ * agent keys are rotated/revoked far less often than they're minted, and
+ * the ingest path already pays one D1 round trip either way.
+ */
+export async function getAgentByIngestKey(
+  env: Env,
+  token: string,
+): Promise<{ agent: AgentRow; owner: UserRow } | null> {
+  if (!token || !token.startsWith("bka_")) return null;
+
+  const hash = await sha256(token);
+  const agent = await env.DB
+    .prepare("SELECT * FROM agents WHERE ingest_key_hash = ? AND ingest_key_revoked_at IS NULL")
+    .bind(hash)
+    .first<AgentRow>();
+  if (!agent) return null;
+
+  const owner = await env.DB
+    .prepare("SELECT * FROM users WHERE id = ?")
+    .bind(agent.user_id)
+    .first<UserRow>();
+  if (!owner) return null;
+
+  return { agent, owner };
+}

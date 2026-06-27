@@ -8,6 +8,7 @@ import {
   clearSessionCookie,
   mintApiToken,
 } from "./auth";
+import { resolveAuthedUser, csrfOk } from "./request_auth";
 import { oauthStart, oauthCallback } from "./oauth";
 import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
@@ -35,6 +36,9 @@ import {
   saveSettingsHandler,
   testWebhookHandler,
   getAgentStatsHandler,
+  getAgentKeyHandler,
+  rotateAgentKeyHandler,
+  revokeAgentKeyHandler,
 } from "./agents_api";
 import { uid, nowIso, baseUrl } from "./lib";
 
@@ -108,10 +112,20 @@ app.post("/api/dev/signup", async (c) => {
 });
 
 // ── Auth middleware ─────────────────────────────────────────────────
+// See request_auth.ts for the cookie/token resolution and CSRF check.
 async function requireUser(c: any, next: any) {
-  const user = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
-  if (!user) return c.json({ error: "not signed in" }, 401);
-  c.set("user", user);
+  const resolved = await resolveAuthedUser(
+    c.env,
+    c.req.header("cookie") ?? null,
+    c.req.header("X-Bench-Key") ?? null,
+  );
+  if (!resolved) return c.json({ error: "not signed in" }, 401);
+
+  if (resolved.viaCookie && !csrfOk(c.req.method, c.req.header("Origin"), new URL(c.req.url).origin)) {
+    return c.json({ error: "CSRF check failed — missing or mismatched Origin header" }, 403);
+  }
+
+  c.set("user", resolved.user);
   await next();
 }
 
@@ -143,6 +157,11 @@ app.get("/api/agents/:slug/task/:taskId", requireUser, getTaskDetailHandler);
 // ── API key management ──────────────────────────────────────────────
 app.get("/api/me/key", requireUser, getKeyHandler);
 app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
+
+// ── Per-agent ingest key management ──────────────────────────────────
+app.get("/api/agents/:slug/key", requireUser, getAgentKeyHandler);
+app.post("/api/agents/:slug/key/rotate", requireUser, rotateAgentKeyHandler);
+app.post("/api/agents/:slug/key/revoke", requireUser, revokeAgentKeyHandler);
 
 // ── Notification settings ───────────────────────────────────────────
 app.get("/api/me/settings", requireUser, getSettingsHandler);
@@ -203,7 +222,9 @@ app.get("/api/agents/:login/:slug/ws", async (c) => {
 });
 
 // ── Agent stats (mixed auth — owner sees private; everyone sees public) ──
-app.get("/api/agents/:slug/stats", getAgentStatsHandler);
+// Path-scoped by :login — see getAgentStatsHandler for why a slug-only
+// route would be ambiguous across users.
+app.get("/api/agents/:login/:slug/stats", getAgentStatsHandler);
 
 // ── Recent activity globally (drives landing-page ticker) ───────────
 app.get("/api/recent", async (c) => {

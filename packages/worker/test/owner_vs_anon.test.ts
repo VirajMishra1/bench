@@ -181,13 +181,13 @@ test("stats endpoint requests filtered output for anonymous viewers, raw for the
   const env = makeEnv(sqlite);
   const ownerCookie = await makeSessionCookie(env, "user_a");
 
-  const anon = makeContext({ env, params: { slug: "bot" } });
+  const anon = makeContext({ env, params: { login: "alice", slug: "bot" } });
   await getAgentStatsHandler(anon.c as any);
   const anonBody = anon.getCaptured().body as { stats: any };
   assert.equal(anonBody.stats._requestedHideInputs, true);
   assert.equal(anonBody.stats._requestedHideOutputs, true);
 
-  const owner = makeContext({ env, params: { slug: "bot" }, cookie: ownerCookie });
+  const owner = makeContext({ env, params: { login: "alice", slug: "bot" }, cookie: ownerCookie });
   await getAgentStatsHandler(owner.c as any);
   const ownerBody = owner.getCaptured().body as { stats: any };
   assert.equal(ownerBody.stats._requestedHideInputs, false);
@@ -199,7 +199,7 @@ test("stats endpoint hides a private agent from anonymous viewers entirely", asy
   seedUserAndAgent(sqlite, { userId: "user_a", login: "alice", agentId: "agent_a", slug: "bot", isPublic: 0 });
   const env = makeEnv(sqlite);
 
-  const anon = makeContext({ env, params: { slug: "bot" } });
+  const anon = makeContext({ env, params: { login: "alice", slug: "bot" } });
   await getAgentStatsHandler(anon.c as any);
   assert.equal(anon.getCaptured().status, 404);
 });

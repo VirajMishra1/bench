@@ -16,7 +16,7 @@
 
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
-import { mintApiToken, getUserFromCookies } from "./auth";
+import { mintApiToken, mintAgentIngestKey, getUserFromCookies, getUserByToken } from "./auth";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 
@@ -37,9 +37,57 @@ async function resolveOwnedAgent(
     .first<AgentRow>();
 }
 
-function maskToken(suffix: string | null | undefined): string {
-  if (!suffix || suffix.length < 2) return "bk_•••••••••••••••";
-  return `bk_•••••••••••${suffix}`;
+function maskToken(suffix: string | null | undefined, prefix = "bk_"): string {
+  if (!suffix || suffix.length < 2) return `${prefix}•••••••••••••••`;
+  return `${prefix}•••••••••••${suffix}`;
+}
+
+// SSRF guard: block webhook URLs aimed at localhost, private/link-local
+// ranges, and the cloud metadata IP. Literal-hostname/IP checks only — we
+// have no DNS resolver in the Workers runtime to catch rebinding, but this
+// stops the overwhelmingly common case of someone pointing the webhook at
+// an internal service or 169.254.169.254.
+function isBlockedWebhookHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === "localhost" || h.endsWith(".localhost") || h === "0.0.0.0") return true;
+
+  // IPv4 literal
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [parseInt(v4[1], 10), parseInt(v4[2], 10)];
+    if (a === 127) return true; // loopback
+    if (a === 10) return true; // RFC1918
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 168) return true; // RFC1918
+    if (a === 169 && b === 254) return true; // link-local incl. cloud metadata
+    if (a === 0) return true;
+    return false;
+  }
+
+  // IPv6 literal (bracketed host, e.g. "[::1]")
+  const v6 = h.startsWith("[") && h.endsWith("]") ? h.slice(1, -1) : null;
+  if (v6) {
+    if (v6 === "::1" || v6 === "::") return true;
+    if (v6.startsWith("fc") || v6.startsWith("fd")) return true; // fc00::/7 unique local
+    if (v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb")) return true; // fe80::/10 link-local
+    return false;
+  }
+
+  return false;
+}
+
+function validateWebhookUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "webhook url must be a valid URL";
+  }
+  if (parsed.protocol !== "https:") return "webhook url must be https";
+  if (isBlockedWebhookHost(parsed.hostname)) {
+    return "webhook url must not target localhost or a private/link-local address";
+  }
+  return null;
 }
 
 // ── PATCH /api/agents/:slug ───────────────────────────────────────────────────
@@ -211,6 +259,62 @@ export async function rotateKeyHandler(c: Context<Ctx>) {
   return c.json({ token });
 }
 
+// ── GET /api/agents/:slug/key — per-agent ingest key (masked) ───────────────
+
+export async function getAgentKeyHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  const slug = c.req.param("slug") ?? "";
+
+  const agent = await resolveOwnedAgent(c, user.id, slug);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+
+  return c.json({
+    masked: agent.ingest_key_hash ? maskToken(agent.ingest_key_suffix, "bka_") : null,
+    revoked: !!agent.ingest_key_revoked_at,
+  });
+}
+
+// ── POST /api/agents/:slug/key/rotate ────────────────────────────────────────
+// Mints a new agent-scoped ingest key, returns the raw token ONCE.
+
+export async function rotateAgentKeyHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  const slug = c.req.param("slug") ?? "";
+
+  const agent = await resolveOwnedAgent(c, user.id, slug);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+
+  const { token, hash, suffix } = await mintAgentIngestKey();
+  await c.env.DB
+    .prepare(
+      `UPDATE agents SET ingest_key_hash = ?, ingest_key_suffix = ?, ingest_key_revoked_at = NULL
+       WHERE id = ?`,
+    )
+    .bind(hash, suffix, agent.id)
+    .run();
+
+  return c.json({ token });
+}
+
+// ── POST /api/agents/:slug/key/revoke ────────────────────────────────────────
+// Keeps the hash on file (audit trail) but rejects it at ingest from now on.
+
+export async function revokeAgentKeyHandler(c: Context<Ctx>) {
+  const user = getUser(c);
+  const slug = c.req.param("slug") ?? "";
+
+  const agent = await resolveOwnedAgent(c, user.id, slug);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+  if (!agent.ingest_key_hash) return c.json({ error: "no ingest key to revoke" }, 400);
+
+  await c.env.DB
+    .prepare(`UPDATE agents SET ingest_key_revoked_at = ? WHERE id = ?`)
+    .bind(new Date().toISOString(), agent.id)
+    .run();
+
+  return c.json({ ok: true });
+}
+
 // ── GET /api/me/settings ─────────────────────────────────────────────────────
 // Returns user-level notification settings.
 
@@ -244,8 +348,8 @@ export async function saveSettingsHandler(c: Context<Ctx>) {
     const url = body.notify_webhook_url ?? null;
     if (url !== null) {
       if (typeof url !== "string" || url.length > 500) return c.json({ error: "invalid webhook url" }, 400);
-      try { new URL(url); } catch { return c.json({ error: "webhook url must be a valid URL" }, 400); }
-      if (!url.startsWith("https://")) return c.json({ error: "webhook url must be https" }, 400);
+      const error = validateWebhookUrl(url);
+      if (error) return c.json({ error }, 400);
     }
     setClauses.push("notify_webhook_url = ?");
     bindings.push(url);
@@ -290,6 +394,8 @@ export async function testWebhookHandler(c: Context<Ctx>) {
 
   const url = row?.notify_webhook_url;
   if (!url) return c.json({ error: "no webhook URL configured" }, 400);
+  const error = validateWebhookUrl(url);
+  if (error) return c.json({ error }, 400);
 
   const payload = {
     text: "Bench test notification — your webhook is working!",
@@ -363,28 +469,45 @@ export async function getTaskDetailHandler(c: Context<Ctx>) {
   return c.json(task);
 }
 
-// ── GET /api/agents/:slug/stats ───────────────────────────────────────────────
+// ── GET /api/agents/:login/:slug/stats ────────────────────────────────────────
 // Mixed auth: owner sees raw input/output through the DO stats, everyone
 // else gets the hide_inputs/hide_outputs-filtered view. Extracted out of
 // index.ts (rather than left inline) so the owner-vs-anonymous boundary can
 // be driven directly in tests without a Workers runtime.
+//
+// Path-scoped by :login (not slug-only) — slugs are only unique per owner,
+// so a bare ?slug= lookup across all users would resolve to whichever row
+// D1 happened to return first on a collision. Same shape as the /ws route.
+// Accepts cookie OR account X-Bench-Key (lets the GitHub Action and other
+// server-to-server callers authenticate without a browser session).
 
 export async function getAgentStatsHandler(c: Context<{ Bindings: Env }>) {
+  const login = c.req.param("login") ?? "";
   const slug = c.req.param("slug") ?? "";
+
   const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
+  let authedUser: UserRow | null = cookieUser;
+  if (!authedUser) {
+    const token = c.req.header("X-Bench-Key");
+    if (token) authedUser = await getUserByToken(c.env, token);
+  }
+
+  const owner = await c.env.DB
+    .prepare("SELECT * FROM users WHERE github_login = ?")
+    .bind(login)
+    .first<UserRow>();
+  if (!owner) return c.json({ error: "agent not found" }, 404);
 
   const agent = await c.env.DB
     .prepare(
-      cookieUser
-        ? `SELECT * FROM agents WHERE slug = ? AND (is_public = 1 OR user_id = ?)`
-        : `SELECT * FROM agents WHERE slug = ? AND is_public = 1`,
+      `SELECT * FROM agents WHERE user_id = ? AND slug = ?
+       AND (is_public = 1 OR user_id = ?)`,
     )
-    .bind(...(cookieUser ? [slug, cookieUser.id] : [slug]))
+    .bind(owner.id, slug, authedUser?.id ?? "")
     .first<AgentRow>();
-
   if (!agent) return c.json({ error: "agent not found" }, 404);
 
-  const isOwner = cookieUser?.id === agent.user_id;
+  const isOwner = authedUser?.id === agent.user_id;
   const doId = c.env.AGENT.idFromName(`${agent.user_id}:${agent.slug}`);
   const stub = c.env.AGENT.get(doId) as unknown as AgentStub;
   const stats = await stub.stats({

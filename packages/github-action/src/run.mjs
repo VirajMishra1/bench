@@ -23,15 +23,28 @@ async function main() {
     process.exit(1);
   }
 
-  // ── 1. Fetch agent stats from Bench ─────────────────────────────────
+  // ── 1. Resolve our own login, then fetch agent stats from Bench ─────
+  // /api/agents/:login/:slug/stats is path-scoped by owner (slugs are only
+  // unique per account), so we need our own github_login first. /tasks is
+  // already account-scoped server-side via the X-Bench-Key, no login needed.
   let stats, tasks;
   try {
+    const meRes = await fetch(`${BENCH_URL}/api/me`, {
+      headers: { "X-Bench-Key": BENCH_KEY },
+    });
+    if (!meRes.ok) {
+      const body = await meRes.text().catch(() => meRes.status);
+      console.error(`::warning::Bench auth failed (${meRes.status}): ${body}`);
+      process.exit(0); // Don't fail CI just because bench is unreachable
+    }
+    const me = await meRes.json();
+
     const [statsRes, tasksRes] = await Promise.all([
-      fetch(`${BENCH_URL}/api/agents/${encodeURIComponent(BENCH_AGENT)}/stats`, {
+      fetch(`${BENCH_URL}/api/agents/${encodeURIComponent(me.login)}/${encodeURIComponent(BENCH_AGENT)}/stats`, {
         headers: { "X-Bench-Key": BENCH_KEY },
       }),
       fetch(`${BENCH_URL}/api/agents/${encodeURIComponent(BENCH_AGENT)}/tasks`, {
-        headers: { "X-Bench-Key": BENCH_KEY, Cookie: "" },
+        headers: { "X-Bench-Key": BENCH_KEY },
       }),
     ]);
 

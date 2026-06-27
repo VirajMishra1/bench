@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub } from "./types";
-import { getUserByToken, getOrCreateAgent, sha256 } from "./auth";
+import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub, UserRow } from "./types";
+import { getUserByToken, getAgentByIngestKey, getOrCreateAgent, sha256 } from "./auth";
 import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
 import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
@@ -20,8 +20,22 @@ import { redactEvent } from "./redact";
  */
 export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Response> {
   const token = c.req.header("X-Bench-Key") ?? "";
-  const user = await getUserByToken(c.env, token);
-  if (!user) return c.json({ error: "invalid api key" }, 401);
+
+  // Two credential shapes: account-wide `bk_` token (any agent_slug,
+  // auto-creates) or a per-agent `bka_` ingest key (locked to the one
+  // agent it was minted for — checked once body.agent_slug is parsed below).
+  let user: UserRow;
+  let scopedAgentSlug: string | null = null;
+  if (token.startsWith("bka_")) {
+    const resolved = await getAgentByIngestKey(c.env, token);
+    if (!resolved) return c.json({ error: "invalid api key" }, 401);
+    user = resolved.owner;
+    scopedAgentSlug = resolved.agent.slug;
+  } else {
+    const found = await getUserByToken(c.env, token);
+    if (!found) return c.json({ error: "invalid api key" }, 401);
+    user = found;
+  }
 
   // ── Rate limit: 120 ingest requests / minute per API key ─────────
   // Cloudflare's RateLimit binding is atomic (unlike a KV get-then-put
@@ -56,6 +70,9 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   // ── Validate agent_slug + event shape ──────────────────────────
   if (!/^[a-zA-Z0-9_-]{1,60}$/.test(body.agent_slug)) {
     return c.json({ error: "agent_slug must match /^[a-zA-Z0-9_-]{1,60}$/" }, 400);
+  }
+  if (scopedAgentSlug !== null && body.agent_slug !== scopedAgentSlug) {
+    return c.json({ error: "this ingest key is scoped to a different agent" }, 403);
   }
   for (const e of body.events) {
     if (typeof e.id !== "string" || !e.id || e.id.length > 64) {
