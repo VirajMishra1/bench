@@ -1518,10 +1518,22 @@ async function saveCapabilityPolicy(panel) {
   }
 }
 
+async function findComparisonRival(a, me) {
+  try {
+    const data = await fetch("/api/leaderboard?sort=runs&limit=5").then((r) => r.ok ? r.json() : null);
+    const rival = (data?.agents || []).find((rival) => !(rival.login === me.login && rival.slug === a.slug));
+    return rival || null;
+  } catch {
+    return null;
+  }
+}
+
 function buildDistributionPanel(a, me) {
   const profileUrl = window.location.origin + "/u/" + me.login + "/" + a.slug;
   const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
+  const embedUrl = window.location.origin + "/embed/" + me.login + "/" + a.slug;
   const badgeMarkdown = "[![" + a.slug + "](" + badgeUrl + ")](" + profileUrl + ")";
+  const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
 
   const wrap = el("div", "agent-distribution");
   const previewLink = document.createElement("a");
@@ -1539,16 +1551,43 @@ function buildDistributionPanel(a, me) {
   const body = el("div", "agent-distribution-body");
   body.appendChild(el("div", "agent-distribution-title", "README badge & public proof"));
   const actions = el("div", "agent-distribution-actions");
+
   const copyButton = el("button", "btn btn-primary btn-xs", "Copy linked Markdown");
   copyButton.addEventListener("click", () => copyText(badgeMarkdown, copyButton));
+
   const profileLink = document.createElement("a");
   profileLink.className = "btn btn-ghost btn-xs";
   profileLink.href = profileUrl;
   profileLink.target = "_blank";
   profileLink.rel = "noopener";
   profileLink.textContent = "Preview profile";
+
+  const profileCopyButton = el("button", "btn btn-ghost btn-xs", "Copy profile URL");
+  profileCopyButton.type = "button";
+  profileCopyButton.addEventListener("click", () => copyText(profileUrl, profileCopyButton, "URL copied"));
+
+  const embedCopyButton = el("button", "btn btn-ghost btn-xs", "Copy embed");
+  embedCopyButton.type = "button";
+  embedCopyButton.addEventListener("click", () => copyText(embedCode, embedCopyButton, "Embed copied"));
+
+  const compareCopyButton = el("button", "btn btn-ghost btn-xs", "Copy comparison link");
+  compareCopyButton.type = "button";
+  compareCopyButton.addEventListener("click", async () => {
+    const rival = await findComparisonRival(a, me);
+    if (!rival) {
+      compareCopyButton.textContent = "No rival yet";
+      setTimeout(() => { compareCopyButton.textContent = "Copy comparison link"; }, 1800);
+      return;
+    }
+    const compareUrl = window.location.origin + "/vs/" + me.login + "/" + a.slug + "/" + rival.login + "/" + rival.slug;
+    copyText(compareUrl, compareCopyButton, "Link copied");
+  });
+
   actions.appendChild(copyButton);
   actions.appendChild(profileLink);
+  actions.appendChild(profileCopyButton);
+  actions.appendChild(embedCopyButton);
+  actions.appendChild(compareCopyButton);
   body.appendChild(actions);
   wrap.appendChild(body);
   return wrap;

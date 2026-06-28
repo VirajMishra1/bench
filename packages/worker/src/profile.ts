@@ -468,6 +468,14 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
       <div class="share-block">
         <div class="share-row">
+          <span class="share-label">Profile URL</span>
+          <button class="copy-btn" data-copy="${escape(profileUrl)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(profileUrl)}</pre>
+      </div>
+
+      <div class="share-block">
+        <div class="share-row">
           <span class="share-label">Badge markdown</span>
           <button class="copy-btn" data-copy="${escape(badgeMarkdown)}">Copy</button>
         </div>
