@@ -65,6 +65,14 @@ export function createBenchMcpServer(env: Env) {
           .describe("True returns agents whose owners configured an invocation policy and capability manifest."),
         verified: z.boolean().optional()
           .describe("True returns agents with at least one trusted-runner-verified benchmark submission."),
+        license: z.string().trim().max(40).optional()
+          .describe("Exact SPDX-style license id from the agent's manifest provenance, such as MIT or Apache-2.0."),
+        liveCallable: z.boolean().optional()
+          .describe("True returns agents with a reusable invocation policy and an owner-verified, currently reachable endpoint."),
+        maxCostPerRunUsd: z.number().min(0).optional()
+          .describe("Upper bound on lifetime total_cost_usd / total_runs, i.e. average observed cost per run."),
+        maxP50LatencyMs: z.number().int().min(0).optional()
+          .describe("Upper bound on the agent's observed p50 latency in milliseconds."),
         sort: z.enum(["verified", "recent", "runs"]).default("verified"),
         limit: z.number().int().min(1).max(20).default(10),
       },

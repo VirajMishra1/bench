@@ -17,6 +17,10 @@ export interface AgentSearchInput {
   model?: string;
   reusable?: boolean;
   verified?: boolean;
+  license?: string;
+  liveCallable?: boolean;
+  maxCostPerRunUsd?: number;
+  maxP50LatencyMs?: number;
   sort?: AgentSearchSort;
   limit?: number;
 }
@@ -47,11 +51,13 @@ interface DiscoveryRow {
   manifest_schema_version: "1" | null;
   manifest_json: string | null;
   manifest_created_at: string | null;
+  manifest_provenance_json: string | null;
   policy_mode: InvocationPolicyMode | null;
   public_daily_quota: number | null;
   policy_updated_at: string | null;
   verified_submissions: number;
   latest_verified_at: string | null;
+  endpoint_verified: number;
 }
 
 const SEARCH_LIMIT = 20;
@@ -79,7 +85,7 @@ function manifestFromRow(row: DiscoveryRow) {
     version: row.manifest_version,
     schema_version: row.manifest_schema_version,
     manifest_json: row.manifest_json,
-    provenance_json: null,
+    provenance_json: row.manifest_provenance_json,
     r2_key: null,
     created_at: row.manifest_created_at,
   } satisfies CapabilityManifestRow);
@@ -96,8 +102,11 @@ function policyFromRow(row: DiscoveryRow): AgentInvocationPolicyRow {
   };
 }
 
-function invocationSummary(env: Env, row: DiscoveryRow, hasManifest: boolean) {
-  const policy = serializePublicPolicy(policyFromRow(row));
+function invocationSummary(
+  env: Env,
+  hasManifest: boolean,
+  policy: ReturnType<typeof serializePublicPolicy>,
+) {
   const configured = hasManifest && policy.invocable;
   const available = configured
     && env.REMOTE_INVOCATION_ENABLED === "true"
@@ -155,6 +164,8 @@ function commonAgent(env: Env, row: DiscoveryRow) {
   const base = baseUrl(env);
   const handle = `@${row.github_login}/${row.slug}`;
   const manifest = manifestFromRow(row);
+  const hasManifest = !!manifest;
+  const policy = serializePublicPolicy(policyFromRow(row));
   return {
     handle,
     display_name: row.display_name,
@@ -171,7 +182,8 @@ function commonAgent(env: Env, row: DiscoveryRow) {
     protocols: manifest
       ? [...new Set(manifest.interfaces.map((entry) => entry.protocol))]
       : [],
-    invocation: invocationSummary(env, row, !!manifest),
+    invocation: invocationSummary(env, hasManifest, policy),
+    live_callable: hasManifest && !!row.endpoint_verified && policy.invocable,
     owner_telemetry: telemetry(row),
     verified_benchmark_summary: {
       source: "controlled_benchmarks",
@@ -206,6 +218,11 @@ const DISCOVERY_SELECT = `
       AND v.published_at IS NOT NULL
       AND b.is_public = 1
     GROUP BY s.agent_id
+  ),
+  endpoint_verification AS (
+    SELECT agent_id, manifest_version, status
+    FROM agent_manifest_verifications
+    WHERE kind = 'endpoint'
   )
   SELECT
     a.id, u.github_login, a.slug, a.display_name, a.description, a.category,
@@ -214,15 +231,17 @@ const DISCOVERY_SELECT = `
     a.p95_latency_ms, a.avg_eval_score, a.created_at, a.last_event_at,
     m.id AS manifest_id, m.version AS manifest_version,
     m.schema_version AS manifest_schema_version, m.manifest_json,
-    m.created_at AS manifest_created_at,
+    m.created_at AS manifest_created_at, m.provenance_json AS manifest_provenance_json,
     p.mode AS policy_mode, p.public_daily_quota, p.updated_at AS policy_updated_at,
     COALESCE(v.verified_submissions, 0) AS verified_submissions,
-    v.latest_verified_at
+    v.latest_verified_at,
+    CASE WHEN ev.status = 'verified' THEN 1 ELSE 0 END AS endpoint_verified
   FROM agents a
   JOIN users u ON u.id = a.user_id
   LEFT JOIN latest_manifest m ON m.agent_id = a.id
   LEFT JOIN agent_invocation_policies p ON p.agent_id = a.id
-  LEFT JOIN verified v ON v.agent_id = a.id`;
+  LEFT JOIN verified v ON v.agent_id = a.id
+  LEFT JOIN endpoint_verification ev ON ev.agent_id = m.agent_id AND ev.manifest_version = m.version`;
 
 export async function searchPublicAgents(env: Env, input: AgentSearchInput = {}) {
   const query = cleanOptional(input.query, 120);
@@ -272,6 +291,26 @@ export async function searchPublicAgents(env: Env, input: AgentSearchInput = {})
     conditions.push("COALESCE(v.verified_submissions, 0) > 0");
   } else if (input.verified === false) {
     conditions.push("COALESCE(v.verified_submissions, 0) = 0");
+  }
+  const license = cleanOptional(input.license, 40);
+  if (license) {
+    conditions.push("lower(json_extract(m.provenance_json, '$.license')) = ?");
+    bindings.push(license.toLowerCase());
+  }
+  const liveCallableCondition =
+    "m.id IS NOT NULL AND COALESCE(p.mode, 'disabled') != 'disabled' AND ev.status = 'verified'";
+  if (input.liveCallable === true) {
+    conditions.push(liveCallableCondition);
+  } else if (input.liveCallable === false) {
+    conditions.push(`NOT (${liveCallableCondition})`);
+  }
+  if (typeof input.maxCostPerRunUsd === "number" && Number.isFinite(input.maxCostPerRunUsd)) {
+    conditions.push("a.total_runs > 0 AND (a.total_cost_usd / a.total_runs) <= ?");
+    bindings.push(Math.max(input.maxCostPerRunUsd, 0));
+  }
+  if (typeof input.maxP50LatencyMs === "number" && Number.isFinite(input.maxP50LatencyMs)) {
+    conditions.push("a.total_runs > 0 AND a.p50_latency_ms <= ?");
+    bindings.push(Math.max(Math.trunc(input.maxP50LatencyMs), 0));
   }
 
   const orderBy = input.sort === "recent"

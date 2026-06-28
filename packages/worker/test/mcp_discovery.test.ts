@@ -217,6 +217,59 @@ test("verified filters and details include only trusted verified submissions", a
   );
 });
 
+test("license, live-callable, cost, and latency filters narrow search results", async () => {
+  const sqlite = freshDb();
+  seedDiscoveryAgents(sqlite);
+  sqlite.prepare("UPDATE agents SET p50_latency_ms = 800, p95_latency_ms = 1200 WHERE id = ?")
+    .run("agent_research");
+  sqlite.prepare("UPDATE agent_capability_manifests SET provenance_json = ? WHERE id = ?")
+    .run(
+      JSON.stringify({ source_repository: null, license: "MIT", provider_name: null }),
+      "manifest_research",
+    );
+  sqlite.prepare(
+    `INSERT INTO agent_manifest_verifications
+       (agent_id, manifest_version, kind, method, target, challenge_token, status, verified_at, updated_at)
+     VALUES (?, 1, 'endpoint', 'http_challenge', ?, 'tok', 'verified', ?, ?)`,
+  ).run(
+    "agent_research",
+    "https://agent.example.com/mcp",
+    "2026-06-28T08:10:00.000Z",
+    "2026-06-28T08:10:00.000Z",
+  );
+  const env = mcpEnv(sqlite);
+
+  const mitSearch = await searchPublicAgents(env, { license: "mit" });
+  assert.deepEqual(mitSearch.agents.map((agent) => agent.handle), ["@alice/researcher"]);
+  const wrongLicenseSearch = await searchPublicAgents(env, { license: "Apache-2.0" });
+  assert.equal(wrongLicenseSearch.count, 0);
+
+  const liveCallableSearch = await searchPublicAgents(env, { liveCallable: true });
+  assert.deepEqual(liveCallableSearch.agents.map((agent) => agent.handle), ["@alice/researcher"]);
+  assert.equal(liveCallableSearch.agents[0].live_callable, true);
+  // The landing-page demo seed agents (migrations/0002_seed.sql) have no
+  // manifest at all, so they're correctly swept up by "not live-callable"
+  // alongside any agent without a verified endpoint — assert on membership
+  // rather than an exact count that would couple this test to seed data.
+  const notLiveCallableSearch = await searchPublicAgents(env, { liveCallable: false });
+  assert.ok(!notLiveCallableSearch.agents.some((agent) => agent.handle === "@alice/researcher"));
+
+  const agent = await getPublicAgent(env, "@alice/researcher");
+  assert.equal(agent?.live_callable, true);
+  assert.equal(agent?.capability_manifest?.provenance.license, "MIT");
+
+  // total_cost_usd 1.25 / total_runs 12 ~= 0.104 avg cost per run.
+  const cheapEnough = await searchPublicAgents(env, { maxCostPerRunUsd: 0.2 });
+  assert.ok(cheapEnough.agents.some((a) => a.handle === "@alice/researcher"));
+  const tooExpensive = await searchPublicAgents(env, { maxCostPerRunUsd: 0.05 });
+  assert.ok(!tooExpensive.agents.some((a) => a.handle === "@alice/researcher"));
+
+  const fastEnough = await searchPublicAgents(env, { maxP50LatencyMs: 1000 });
+  assert.ok(fastEnough.agents.some((a) => a.handle === "@alice/researcher"));
+  const tooSlow = await searchPublicAgents(env, { maxP50LatencyMs: 500 });
+  assert.ok(!tooSlow.agents.some((a) => a.handle === "@alice/researcher"));
+});
+
 test("MCP protocol lists and calls the read-only discovery tools", async () => {
   const sqlite = freshDb();
   seedDiscoveryAgents(sqlite);
