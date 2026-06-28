@@ -12,6 +12,7 @@ from typing import Any, AsyncGenerator, Callable, Coroutine, TypeVar
 DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 DEFAULT_FLUSH_MS = 2000
 DEFAULT_BATCH = 50
+_SDK_VERSION = "0.1.2"
 
 T = TypeVar("T")
 
@@ -245,7 +246,7 @@ class BenchAgent:
             headers={
                 "Content-Type": "application/json",
                 "X-Bench-Key": self._api_key,
-                "User-Agent": "bench-sdk-python/0.1.0",
+                "User-Agent": f"bench-sdk-python/{_SDK_VERSION}",
             },
             method="POST",
         )
@@ -275,7 +276,7 @@ class BenchAgent:
             headers={
                 "Content-Type": "application/json",
                 "X-Bench-Key": self._api_key,
-                "User-Agent": "bench-sdk-python/0.1.0",
+                "User-Agent": f"bench-sdk-python/{_SDK_VERSION}",
             },
             method="POST",
         )

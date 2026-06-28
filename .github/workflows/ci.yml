@@ -94,3 +94,19 @@ jobs:
 
       - run: npm ci
       - run: npm test
+
+  python-test:
+    name: Python SDK + CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run bench-observe + CLI tests
+        run: python3 -m unittest discover -s test -v
+        working-directory: packages/python-sdk
+        env:
+          PYTHONPATH: src
