@@ -147,6 +147,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
     <header style="display:flex;justify-content:space-between;align-items:center">
       <a href="/" class="brand">bench</a>
       <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
+        <a href="/benchmarks" class="link-muted">benchmarks</a>
         <a href="/" class="link-muted">home</a>
         <a id="lb-cta" href="/auth/github" class="btn btn-primary" style="padding:6px 12px;font-size:13px">Sign in</a>
       </nav>

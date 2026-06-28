@@ -37,7 +37,7 @@ import {
   rejectInvocationHandler,
   remoteInvocationHandler,
 } from "./remote_invocation";
-import { listBenchmarksHandler, getBenchmarkHandler } from "./benchmarks";
+import { listBenchmarksHandler, getBenchmarkHandler, benchmarksPage } from "./benchmarks";
 import { benchMcpHandler } from "./mcp";
 import { otlpTraceIngestHandler } from "./otlp_ingest";
 import {
@@ -240,6 +240,7 @@ app.post("/api/agents/:login/:slug/invoke", (c) => {
 });
 
 // ── Verified benchmark registry (read-only; trusted runner writes) ──
+app.get("/benchmarks", benchmarksPage);
 app.get("/api/benchmarks", listBenchmarksHandler);
 app.get("/api/benchmarks/:suiteId", getBenchmarkHandler);
 app.get("/api/benchmarks/:suiteId/:version", getBenchmarkHandler);

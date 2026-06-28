@@ -12,6 +12,7 @@ import type {
 import { baseUrl, jsonForScript } from "./lib";
 import { pickPersonality } from "./personality";
 import { getUserFromCookies } from "./auth";
+import { listPublicBenchmarks } from "./benchmarks";
 
 /**
  * GET /@:login/:slug — public agent profile page (server-rendered HTML).
@@ -113,6 +114,9 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     }
   }
 
+  const verifiedBenchmarks = (await listPublicBenchmarks(c.env, { agentId: agent.id }))
+    .filter((benchmark) => benchmark.submissions.length > 0);
+
   const html = renderProfile({
     env: c.env,
     user,
@@ -124,6 +128,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     isPreview,
     capability,
     invocationPolicy,
+    verifiedBenchmarks,
   });
   return c.html(html);
 }
@@ -186,6 +191,7 @@ function renderProfile(params: {
   isPreview: boolean;
   capability: CapabilityManifestV1 | null;
   invocationPolicy: AgentInvocationPolicyRow | null;
+  verifiedBenchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>;
 }): string {
   const {
     env,
@@ -198,6 +204,7 @@ function renderProfile(params: {
     isPreview,
     capability,
     invocationPolicy,
+    verifiedBenchmarks,
   } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
@@ -400,6 +407,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
     </div>
 
     ${renderRecipeCard(agent)}
+    ${renderVerifiedBenchmarkCard(verifiedBenchmarks)}
     ${renderCapabilityCard(
       capability,
       invocationPolicy,
@@ -862,6 +870,39 @@ function renderRecipeCard(agent: AgentRow): string {
   return `<div class="card" style="padding:16px 20px;margin-bottom:14px">
     <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px">Recipe</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">${pills.join("")}</div>
+  </div>`;
+}
+
+function renderVerifiedBenchmarkCard(
+  verifiedBenchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>,
+): string {
+  if (!verifiedBenchmarks.length) return "";
+
+  const rows = verifiedBenchmarks.flatMap((benchmark) =>
+    benchmark.submissions.map((s) => {
+      const ci = s.measurement.score_ci95
+        ? `${Math.round(s.measurement.score_ci95.lower * 100)}–${Math.round(s.measurement.score_ci95.upper * 100)}%`
+        : "—";
+      const score = s.measurement.score == null ? "—" : `${Math.round(s.measurement.score * 100)}%`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)">
+        <div style="min-width:0">
+          <div style="font-size:13px;font-weight:600">${escape(benchmark.title)} <span style="color:var(--text-dim);font-family:var(--mono);font-size:11px">v${escape(benchmark.version.version)}</span></div>
+          <div style="color:var(--text-muted);font-size:11px;margin-top:2px">${s.measurement.sample_size}/${s.measurement.expected_sample_size} runs · grader v${escape(benchmark.version.grader.version)} · verified ${escape(s.verification.verified_at.slice(0, 10))}</div>
+        </div>
+        <div style="text-align:right;white-space:nowrap">
+          <div style="font-size:15px;font-weight:700;color:var(--accent)">${score}</div>
+          <div style="color:var(--text-dim);font-family:var(--mono);font-size:10.5px">CI ${ci}</div>
+        </div>
+      </div>`;
+    }),
+  ).join("");
+
+  return `<div class="card" style="padding:16px 20px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em">Verified benchmarks</span>
+      <a href="/benchmarks" class="link-muted" style="font-size:11px">methodology →</a>
+    </div>
+    ${rows}
   </div>`;
 }
 

@@ -87,6 +87,20 @@ function median(sorted: number[]): number | null {
     : round((sorted[middle - 1] + sorted[middle]) / 2, 2);
 }
 
+/** 95% CI on the mean score via normal approximation. Needs >=2 samples to have a defined spread. */
+function scoreConfidenceInterval95(scores: number[]): { mean: number; lower: number; upper: number } | null {
+  if (scores.length < 2) return null;
+  const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
+  const variance = scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / (scores.length - 1);
+  const standardError = Math.sqrt(variance / scores.length);
+  const margin = 1.96 * standardError;
+  return {
+    mean: round(mean),
+    lower: round(Math.max(0, mean - margin)),
+    upper: round(Math.min(1, mean + margin)),
+  };
+}
+
 function safeContractMetadata(raw: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(raw);
@@ -186,6 +200,7 @@ function aggregateSubmissions(
       const latencies = [...submission.latencies].sort((a, b) => a - b);
       const expectedSampleSize = suite.case_count * suite.required_repetitions;
       const sampleSize = submission.run_ids.size;
+      const ci95 = scoreConfidenceInterval95(submission.scores);
       const eachRepetitionComplete =
         submission.cases_by_repetition.size === suite.required_repetitions
         && [...submission.cases_by_repetition.values()]
@@ -198,6 +213,7 @@ function aggregateSubmissions(
           score: submission.scores.length
             ? round(submission.scores.reduce((sum, score) => sum + score, 0) / submission.scores.length)
             : null,
+          score_ci95: ci95 ? { lower: ci95.lower, upper: ci95.upper } : null,
           sample_size: sampleSize,
           distinct_cases: submission.case_ids.size,
           completed_repetitions: submission.repetition_ids.size,
@@ -340,6 +356,141 @@ export async function listPublicBenchmarks(
 /** GET /api/benchmarks — all published contracts and their measured submissions. */
 export async function listBenchmarksHandler(c: Context<Ctx>) {
   return c.json({ benchmarks: await listPublicBenchmarks(c.env) });
+}
+
+/** GET /benchmarks — public, server-rendered registry page. */
+export async function benchmarksPage(c: Context<Ctx>) {
+  const benchmarks = await listPublicBenchmarks(c.env);
+  return c.html(renderBenchmarksPage(benchmarks));
+}
+
+function escapeHtml(s: string): string {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function fmtPct(score: number | null): string {
+  return score == null ? "—" : `${Math.round(score * 100)}%`;
+}
+
+function fmtCost(usd: number): string {
+  return usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`;
+}
+
+function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Verified benchmarks — Bench</title>
+<meta name="description" content="Controlled, versioned benchmark suites with reproducible grading, repetition counts, confidence intervals, and verification dates — kept separate from owner production telemetry." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  .bm-shell { max-width: 920px; margin: 0 auto; padding: 50px 24px 80px; }
+  .bm-suite { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 22px; }
+  .bm-suite-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .bm-suite-title { font-size: 18px; margin: 0 0 4px; }
+  .bm-suite-desc { color: var(--text-muted); font-size: 13px; margin: 0; max-width: 560px; line-height: 1.5; }
+  .bm-meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .bm-meta-item { display: flex; flex-direction: column; gap: 2px; }
+  .bm-meta-label { font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); }
+  .bm-meta-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .bm-digest { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
+  .bm-table { margin-top: 14px; width: 100%; border-collapse: collapse; }
+  .bm-table th { text-align: left; font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .bm-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .bm-table tr:last-child td { border-bottom: none; }
+  .bm-agent-link { color: var(--text); font-weight: 600; text-decoration: none; }
+  .bm-agent-link:hover { color: var(--accent); }
+  .bm-coverage { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 10px; }
+  .bm-coverage.complete { background: rgba(16,185,129,.12); color: var(--green); }
+  .bm-coverage.partial { background: rgba(245,158,11,.12); color: var(--amber); }
+  .bm-empty { padding: 50px; text-align: center; color: var(--text-muted); }
+</style>
+</head>
+<body class="theme-dark">
+  <div class="bm-shell">
+    <header style="display:flex;justify-content:space-between;align-items:center">
+      <a href="/" class="brand">bench</a>
+      <nav style="display:flex;gap:14px;align-items:center;font-size:13.5px">
+        <a href="/leaderboard" class="link-muted">leaderboard</a>
+        <a href="/" class="link-muted">home</a>
+      </nav>
+    </header>
+
+    <div style="margin-top:40px">
+      <div class="muted" style="font-size:11.5px;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px">Controlled suites</div>
+      <h1 style="font-size:32px;margin:0 0 8px;letter-spacing:-0.02em">Verified benchmarks</h1>
+      <p class="muted" style="margin:0;max-width:620px">Versioned datasets, deterministic graders where possible, and required repetitions for non-deterministic agents. Every score below is reproducible against a specific suite version and grader version, and is reported separately from production telemetry on agent profiles.</p>
+    </div>
+
+    ${benchmarks.length === 0 ? `<div class="bm-empty" style="margin-top:30px">No published benchmark suites yet.</div>` : benchmarks.map(suiteBlock).join("")}
+
+    <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
+      bench · open source · MIT · <a href="https://github.com/VirajMishra1/bench" class="link-muted">github</a>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
+function suiteBlock(benchmark: Awaited<ReturnType<typeof listPublicBenchmarks>>[number]): string {
+  const v = benchmark.version;
+  const meta = (label: string, value: string) =>
+    `<div class="bm-meta-item"><span class="bm-meta-label">${label}</span><span class="bm-meta-value">${value}</span></div>`;
+
+  const rows = benchmark.submissions.map((s) => {
+    const coverageClass = s.measurement.coverage_complete ? "complete" : "partial";
+    const coverageLabel = s.measurement.coverage_complete
+      ? "complete"
+      : `${s.measurement.sample_size}/${s.measurement.expected_sample_size}`;
+    const ci = s.measurement.score_ci95
+      ? `${Math.round(s.measurement.score_ci95.lower * 100)}–${Math.round(s.measurement.score_ci95.upper * 100)}%`
+      : "—";
+    return `<tr>
+      <td><a class="bm-agent-link" href="/@${encodeURIComponent(s.agent.login)}/${encodeURIComponent(s.agent.slug)}">${escapeHtml(s.agent.display_name)}</a><br/><span class="bm-digest">@${escapeHtml(s.agent.login)}</span></td>
+      <td>${fmtPct(s.measurement.score)}</td>
+      <td>${ci}</td>
+      <td><span class="bm-coverage ${coverageClass}">${coverageLabel}</span></td>
+      <td>${fmtCost(s.measurement.cost_usd)}</td>
+      <td>${s.measurement.latency_ms.median ?? "—"}ms</td>
+      <td>${escapeHtml(s.verification.runner_version)}</td>
+      <td>${escapeHtml(s.verification.verified_at.slice(0, 10))}</td>
+    </tr>`;
+  }).join("");
+
+  return `<section class="bm-suite">
+    <div class="bm-suite-head">
+      <div>
+        <h2 class="bm-suite-title">${escapeHtml(benchmark.title)}</h2>
+        <p class="bm-suite-desc">${escapeHtml(benchmark.description)}</p>
+      </div>
+      <span class="bm-digest">${escapeHtml(benchmark.task_type)} · ${escapeHtml(benchmark.license)}</span>
+    </div>
+    <div class="bm-meta">
+      ${meta("Version", escapeHtml(v.version))}
+      ${meta("Cases", String(v.case_count))}
+      ${meta("Repetitions", String(v.required_repetitions))}
+      ${meta("Grader", `${escapeHtml(v.grader.id)} v${escapeHtml(v.grader.version)}${v.grader.deterministic ? " · deterministic" : ""}`)}
+      ${meta("Published", escapeHtml((v.published_at ?? "").slice(0, 10)))}
+      ${meta("Cases digest", `<span class="bm-digest">${escapeHtml(v.digests.cases.slice(0, 12))}…</span>`)}
+      ${meta("Grader digest", `<span class="bm-digest">${escapeHtml(v.digests.grader.slice(0, 12))}…</span>`)}
+    </div>
+    ${benchmark.submissions.length === 0
+      ? `<p class="muted" style="margin-top:14px;font-size:12.5px">No verified submissions yet for this version.</p>`
+      : `<table class="bm-table">
+        <thead><tr>
+          <th>Agent</th><th>Score</th><th>95% CI</th><th>Coverage</th><th>Cost</th><th>Latency (p50)</th><th>Runner</th><th>Verified</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`}
+  </section>`;
 }
 
 /**

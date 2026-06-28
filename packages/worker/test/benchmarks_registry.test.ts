@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 // @ts-expect-error -- experimental Node API, no @types/node coverage yet
 import { DatabaseSync } from "node:sqlite";
 import type { Env } from "../src/types";
-import { getBenchmarkHandler, listBenchmarksHandler } from "../src/benchmarks";
+import { getBenchmarkHandler, listBenchmarksHandler, benchmarksPage } from "../src/benchmarks";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, "..", "migrations");
@@ -50,6 +50,10 @@ function fakeContext(
       },
     },
     json(body: unknown, status = 200) {
+      captured = { body, status };
+      return captured;
+    },
+    html(body: string, status = 200) {
       captured = { body, status };
       return captured;
     },
@@ -191,6 +195,9 @@ test("public handlers report versioned measurement coverage, cost, latency, and 
     assert.equal(benchmark.submissions.length, 1);
 
     const submission = benchmark.submissions[0];
+    assert.equal(submission.measurement.score, 0.9);
+    assert.equal(submission.measurement.score_ci95.lower, 0.7952);
+    assert.equal(submission.measurement.score_ci95.upper, 1);
     assert.equal(submission.measurement.sample_size, 15);
     assert.equal(submission.measurement.distinct_cases, 5);
     assert.equal(submission.measurement.completed_repetitions, 3);
@@ -239,6 +246,72 @@ test("public handlers exclude unverified submissions and private agents", async 
     const list = fakeContext(sqlite);
     await listBenchmarksHandler(list.context as any);
     assert.deepEqual(list.response().body.benchmarks[0].submissions, []);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("score_ci95 is null when fewer than two scored runs are present", async () => {
+  const sqlite = freshDb();
+  try {
+    seedAgent(sqlite, {
+      userId: "user_single",
+      login: "carol",
+      agentId: "agent_single",
+      slug: "lonely",
+    });
+    sqlite
+      .prepare(
+        `INSERT INTO benchmark_submissions
+         (id, suite_version_id, agent_id, status, submitted_at, completed_at,
+          verified_at, verification_method, runner_version)
+         VALUES ('submission_single', 'suitever_grounded_research_1_0_0', 'agent_single', 'completed',
+                 '2026-06-27T01:00:00.000Z', '2026-06-27T01:05:00.000Z', '2026-06-27T01:06:00.000Z',
+                 'bench-controlled-runner', '1.0.0')`,
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO benchmark_repetitions (id, submission_id, repetition_index, status, started_at, completed_at)
+         VALUES ('rep_single_1', 'submission_single', 1, 'completed', '2026-06-27T01:00:00.000Z', '2026-06-27T01:05:00.000Z')`,
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO benchmark_runs (id, repetition_id, case_id, score, grader_valid, duration_ms, cost_usd, started_at, completed_at)
+         VALUES ('run_single_1', 'rep_single_1', 'gr-001', 1, 1, 100, 0.001, '2026-06-27T01:00:00.000Z', '2026-06-27T01:05:00.000Z')`,
+      )
+      .run();
+
+    const ctx = fakeContext(sqlite);
+    await listBenchmarksHandler(ctx.context as any);
+    const submission = ctx.response().body.benchmarks[0].submissions[0];
+    assert.equal(submission.measurement.score, 1);
+    assert.equal(submission.measurement.score_ci95, null);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("benchmarksPage renders published suites, methodology metadata, and verified agents", async () => {
+  const sqlite = freshDb();
+  try {
+    seedAgent(sqlite, {
+      userId: "user_page",
+      login: "dana",
+      agentId: "agent_page",
+      slug: "pager",
+    });
+    seedVerifiedSubmission(sqlite, "agent_page", "submission_page");
+
+    const ctx = fakeContext(sqlite);
+    await benchmarksPage(ctx.context as any);
+    const html = ctx.response().body as string;
+    assert.match(html, /Grounded Research Briefs/);
+    assert.match(html, /Verified benchmarks/i);
+    assert.match(html, /dana/);
+    assert.match(html, /90%/);
+    assert.match(html, /<table/);
   } finally {
     sqlite.close();
   }
