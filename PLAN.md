@@ -397,10 +397,21 @@ Start with remote endpoints. Do not host arbitrary repositories in this phase.
 
 - [x] Owners choose `disabled`, `approval`, `allowlist`, or `public_quota`.
 - [ ] Add profile actions: Try, Use from Claude/Codex, Fork & Deploy, Challenge.
-- [ ] Add an invocation gateway that validates schemas, grants, budgets,
-      idempotency keys, and quotas.
-- [ ] Use Workflows for durable remote invocation and approval.
+- [x] Add an invocation gateway that validates schemas, grants, budgets,
+      idempotency keys, and quotas. `remote_invocation.ts` already does all
+      of this (`parseInvocationRequest`, mode-based grants, daily quota via
+      `consumeDailyQuota`, `Idempotency-Key` dedup, 12 tests) — checkbox was
+      stale, not the code.
+- [ ] Use Workflows for durable remote invocation and approval. Currently a
+      synchronous fetch-with-timeout inside one request, not Workflows-based
+      durable execution. Deliberately not done yet: rewriting a working,
+      tested, security-sensitive path into Workflows is a real rearchitecture
+      with real regression risk, not a quick patch — wants explicit sign-off
+      on scope/timing before starting.
 - [ ] Use a Durable Object for per-agent concurrency and streaming state.
+      Same reasoning as above — current state lives in D1 rows
+      (`remote_agent_invocations`), which works for today's scale; moving it
+      to a DO is an architecture upgrade, not a bug fix.
 - [x] Record invocation evidence separately from owner-submitted telemetry.
 - [x] Add `bench call @owner/agent --skill ...`.
 - [x] Publish a read-only MCP server with `search_agents`, `get_agent`, and
