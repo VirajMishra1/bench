@@ -125,9 +125,6 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
   .lb-row:hover { background: rgba(255,255,255,.025); }
   .lb-row.head { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); background: #08080a; }
   .lb-rank { color: var(--text-dim); font-weight: 600; font-family: ui-monospace, monospace; font-size: 12.5px; }
-  .lb-rank.gold { color: #fbbf24; }
-  .lb-rank.silver { color: #d4d4d8; }
-  .lb-rank.bronze { color: #d97706; }
   .lb-agent { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .lb-agent .slug-link { color: var(--text); text-decoration: none; font-weight: 600; }
   .lb-agent .slug-link:hover { color: var(--accent); }
@@ -219,14 +216,13 @@ function filterLb(q) {
 
 function row(a: any, idx: number): string {
   const rank = idx + 1;
-  const rankClass = rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : "";
   const successPct = a.total_runs ? Math.round((a.success_runs / a.total_runs) * 100) : 0;
   const score = a.avg_eval_score ? a.avg_eval_score.toFixed(2) : "—";
   const costPerRun = a.total_runs ? a.total_cost_usd / a.total_runs : 0;
   const costStr = costPerRun < 0.01 ? `$${costPerRun.toFixed(4)}` : `$${costPerRun.toFixed(2)}`;
 
   return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" data-q="${escape(a.slug)} ${escape(a.github_login)} ${escape(a.display_name || '')}" style="text-decoration:none;color:inherit">
-    <div class="lb-rank ${rankClass}">${rank}</div>
+    <div class="lb-rank">${rank}</div>
     <div class="lb-agent">
       <span class="slug-link">${escape(a.slug)}</span>
       <span class="handle">@${escape(a.github_login)} · ${escape(a.display_name || a.slug)}</span>
