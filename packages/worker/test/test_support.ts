@@ -24,6 +24,8 @@ export function makeFakeDB(sqlite: any) {
     prepare(sql: string) {
       let boundArgs: unknown[] = [];
       const stmt = {
+        sql,
+        get args() { return boundArgs; },
         bind(...args: unknown[]) {
           boundArgs = args;
           return stmt;
@@ -40,6 +42,12 @@ export function makeFakeDB(sqlite: any) {
         },
       };
       return stmt;
+    },
+    async batch(stmts: Array<{ sql: string; args: unknown[] }>) {
+      return stmts.map((stmt) => {
+        const info = sqlite.prepare(stmt.sql).run(...stmt.args);
+        return { meta: { changes: info.changes } };
+      });
     },
   };
 }

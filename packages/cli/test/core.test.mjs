@@ -12,6 +12,7 @@ import {
   invokeRemoteAgent,
   loginCli,
   publishManifest,
+  runBenchmarkSuite,
   sendTestEvent,
   slugify,
 } from "../src/core.mjs";
@@ -170,4 +171,57 @@ test("call invokes an allowed remote agent with replay-safe headers", async () =
   assert.equal(captured.options.headers["Idempotency-Key"], "client-request-123456");
   assert.equal(captured.body.skill, "research");
   assert.equal(result.body.status, "succeeded");
+});
+
+test("grade calls the agent endpoint, grades locally, and submits the result", async () => {
+  const dir = tempProject();
+  writeFileSync(join(dir, "suite.json"), JSON.stringify({ id: "test-suite", version: "1.0.0", repetitions: 2 }));
+  writeFileSync(join(dir, "cases.json"), JSON.stringify([
+    { id: "c1", input: { x: 1 } },
+    { id: "c2", input: { x: 2 } },
+  ]));
+  writeFileSync(
+    join(dir, "grader.mjs"),
+    "export function gradeCase(testCase, output) { return { score: output?.ok ? 1 : 0, valid: true, errors: [] }; }",
+  );
+
+  const agentCalls = [];
+  let submitted;
+  const result = await runBenchmarkSuite(
+    dir,
+    { agentHandle: "@alice/researcher", skill: "research", endpointUrl: "https://agent.example/run" },
+    { BENCH_RUNNER_TOKEN: "runner-secret", BENCH_ENDPOINT: "https://bench.example" },
+    async (url, options) => {
+      if (url === "https://agent.example/run") {
+        agentCalls.push(JSON.parse(options.body));
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      submitted = { url, options, body: JSON.parse(options.body) };
+      return new Response(JSON.stringify({ submission_id: "submission_1" }), { status: 201 });
+    },
+  );
+
+  assert.equal(agentCalls.length, 4); // 2 cases x 2 repetitions
+  assert.equal(agentCalls[0].skill, "research");
+  assert.deepEqual(agentCalls[0].input, { x: 1 });
+  assert.equal(submitted.url, "https://bench.example/api/benchmarks/submissions");
+  assert.equal(submitted.options.headers.Authorization, "Bearer runner-secret");
+  assert.equal(submitted.body.suite_id, "test-suite");
+  assert.equal(submitted.body.agent_handle, "@alice/researcher");
+  assert.equal(submitted.body.repetitions.length, 2);
+  assert.equal(submitted.body.repetitions[0].runs.length, 2);
+  assert.equal(submitted.body.repetitions[0].runs[0].score, 1);
+  assert.equal(result.submission_id, "submission_1");
+  assert.equal(result.mean_score, 1);
+  assert.equal(result.cases_graded, 4);
+});
+
+test("grade requires BENCH_RUNNER_TOKEN", async () => {
+  const dir = tempProject();
+  writeFileSync(join(dir, "suite.json"), JSON.stringify({ id: "test-suite", version: "1.0.0", repetitions: 1 }));
+  writeFileSync(join(dir, "cases.json"), JSON.stringify([{ id: "c1", input: {} }]));
+  await assert.rejects(
+    runBenchmarkSuite(dir, { agentHandle: "@a/b", skill: "x", endpointUrl: "https://x" }, {}),
+    /BENCH_RUNNER_TOKEN/,
+  );
 });

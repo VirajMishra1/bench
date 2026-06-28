@@ -42,6 +42,7 @@ import {
   remoteInvocationHandler,
 } from "./remote_invocation";
 import { listBenchmarksHandler, getBenchmarkHandler, benchmarksPage } from "./benchmarks";
+import { postBenchmarkSubmissionHandler } from "./benchmark_runner";
 import { benchMcpHandler } from "./mcp";
 import { otlpTraceIngestHandler } from "./otlp_ingest";
 import {
@@ -257,6 +258,7 @@ app.get("/benchmarks", benchmarksPage);
 app.get("/api/benchmarks", listBenchmarksHandler);
 app.get("/api/benchmarks/:suiteId", getBenchmarkHandler);
 app.get("/api/benchmarks/:suiteId/:version", getBenchmarkHandler);
+app.post("/api/benchmarks/submissions", postBenchmarkSubmissionHandler);
 
 // ── Recent activity globally (drives landing-page ticker) ───────────
 app.get("/api/recent", async (c) => {

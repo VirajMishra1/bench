@@ -5,6 +5,7 @@ export interface Env extends WorkerBindings {
   ARCHIVE?: R2Bucket;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
   SESSION_SECRET: string;
+  BENCHMARK_RUNNER_TOKEN?: string;
 }
 
 // ── DB row types ────────────────────────────────────────────────────

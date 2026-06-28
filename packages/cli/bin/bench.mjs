@@ -9,6 +9,7 @@ import {
   invokeRemoteAgent,
   loginCli,
   publishManifest,
+  runBenchmarkSuite,
   sendTestEvent,
 } from "../src/core.mjs";
 
@@ -31,6 +32,7 @@ Usage:
   bench test
   bench publish
   bench call @owner/agent --skill skill-id --input '{"question":"..."}'
+  bench grade <suite-dir> @owner/agent --skill skill-id --endpoint-url https://...
 
 Start:
   npx @virajmishra1/bench-cli init
@@ -38,7 +40,10 @@ Start:
 
 \`bench login\` opens your browser, mints a scoped ingest key for the agent in
 bench.agent.json, and writes it to BENCH_KEY in .env. Alternatively, set
-BENCH_KEY manually in your secret manager or local environment.`);
+BENCH_KEY manually in your secret manager or local environment.
+
+\`bench grade\` requires BENCH_RUNNER_TOKEN to be set — the trusted-runner
+secret configured server-side, distinct from BENCH_KEY.`);
 }
 
 const args = process.argv.slice(2);
@@ -120,6 +125,15 @@ try {
       console.log("\nApproval requested. After the owner approves it, rerun this exact command:");
       console.log(retry);
     }
+  } else if (command === "grade") {
+    const suiteDir = args[1];
+    const target = args[2];
+    const result = await runBenchmarkSuite(suiteDir, {
+      agentHandle: target,
+      skill: valueAfter(args, "--skill"),
+      endpointUrl: valueAfter(args, "--endpoint-url"),
+    });
+    console.log(`✓ Submission ${result.submission_id} (mean score ${result.mean_score.toFixed(4)} over ${result.cases_graded} runs)`);
   } else {
     help();
   }

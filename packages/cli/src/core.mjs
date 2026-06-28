@@ -2,6 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 export const DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev";
 
@@ -438,4 +440,99 @@ export async function invokeRemoteAgent(
     throw new Error(`Invocation failed (${response.status}): ${body.error || text.slice(0, 300)}`);
   }
   return { statusCode: response.status, idempotencyKey, body };
+}
+
+function sha256Hex(text) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/**
+ * Runs every case in suiteDir's cases.json against options.endpointUrl for
+ * suite.json's required repetition count, grades each with the suite's own
+ * grader.mjs, and submits the result to Bench's trusted-runner endpoint.
+ *
+ * The agent endpoint contract mirrors remote_invocation.ts's dispatch shape
+ * (POST { invocation_id, skill, input }, response body is the raw output) so
+ * a suite graded this way matches what Bench's own gateway would have sent.
+ *
+ * ponytail: cost_usd/tokens are not inferable from a generic HTTP response,
+ * so they're recorded as 0/null unless self-reported in `output._bench_usage`.
+ * Upgrade path: once agents commonly report usage, read it here.
+ */
+export async function runBenchmarkSuite(suiteDir, options, env = process.env, fetchImpl = fetch) {
+  const suite = readJson(join(suiteDir, "suite.json"));
+  if (!suite) throw new Error(`suite.json not found in ${suiteDir}`);
+  const cases = readJson(join(suiteDir, "cases.json"));
+  if (!Array.isArray(cases) || !cases.length) throw new Error(`cases.json not found or empty in ${suiteDir}`);
+  if (!env.BENCH_RUNNER_TOKEN) throw new Error("BENCH_RUNNER_TOKEN is not set in this shell.");
+  const grader = await import(pathToFileURL(join(suiteDir, "grader.mjs")).href);
+
+  const repetitions = [];
+  for (let repetitionIndex = 0; repetitionIndex < suite.repetitions; repetitionIndex++) {
+    const runs = [];
+    for (const testCase of cases) {
+      const startedAt = new Date();
+      let output = null;
+      try {
+        const response = await fetchImpl(options.endpointUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invocation_id: crypto.randomUUID(), skill: options.skill, input: testCase.input }),
+        });
+        const text = await response.text();
+        try { output = JSON.parse(text); } catch { output = null; }
+      } catch {
+        output = null;
+      }
+      const completedAt = new Date();
+      const graded = grader.gradeCase(testCase, output);
+      const usage = output?._bench_usage;
+      runs.push({
+        case_id: testCase.id,
+        score: graded.score,
+        grader_valid: graded.valid,
+        duration_ms: completedAt.getTime() - startedAt.getTime(),
+        cost_usd: typeof usage?.cost_usd === "number" ? usage.cost_usd : 0,
+        input_tokens: typeof usage?.input_tokens === "number" ? usage.input_tokens : null,
+        output_tokens: typeof usage?.output_tokens === "number" ? usage.output_tokens : null,
+        output_digest: output ? sha256Hex(JSON.stringify(output)) : null,
+        grader_details: { errors: graded.errors, matched_terms: graded.matched_terms ?? [] },
+        started_at: startedAt.toISOString(),
+        completed_at: completedAt.toISOString(),
+      });
+    }
+    repetitions.push({ runs });
+  }
+
+  const endpoint = String(env.BENCH_ENDPOINT || DEFAULT_ENDPOINT).replace(/\/+$/, "");
+  const response = await fetchImpl(`${endpoint}/api/benchmarks/submissions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.BENCH_RUNNER_TOKEN}`,
+    },
+    body: JSON.stringify({
+      suite_id: suite.id,
+      suite_version: suite.version,
+      agent_handle: options.agentHandle,
+      runner_version: "bench-runner/0.1.0",
+      repetitions,
+    }),
+  });
+  const text = await response.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = { error: text.slice(0, 300) };
+  }
+  if (!response.ok) {
+    throw new Error(`Submission failed (${response.status}): ${body.error || text.slice(0, 300)}`);
+  }
+  const allScores = repetitions.flatMap((r) => r.runs.map((run) => run.score));
+  return {
+    ...body,
+    mean_score: allScores.reduce((sum, s) => sum + s, 0) / allScores.length,
+    cases_graded: allScores.length,
+  };
 }
