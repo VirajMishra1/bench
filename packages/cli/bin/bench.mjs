@@ -7,6 +7,7 @@ import {
   initProject,
   installSpec,
   invokeRemoteAgent,
+  loginCli,
   publishManifest,
   sendTestEvent,
 } from "../src/core.mjs";
@@ -25,6 +26,7 @@ function help() {
 
 Usage:
   bench init [--agent slug] [--name "Display Name"] [--install] [--force]
+  bench login
   bench doctor
   bench test
   bench publish
@@ -32,9 +34,11 @@ Usage:
 
 Start:
   npx @virajmishra1/bench-cli init
+  npx @virajmishra1/bench-cli login
 
-The CLI never writes your API key to disk. Set BENCH_KEY in your secret manager
-or local environment before running \`bench test\`.`);
+\`bench login\` opens your browser, mints a scoped ingest key for the agent in
+bench.agent.json, and writes it to BENCH_KEY in .env. Alternatively, set
+BENCH_KEY manually in your secret manager or local environment.`);
 }
 
 const args = process.argv.slice(2);
@@ -59,11 +63,14 @@ try {
     } else {
       console.log(`1. Install\n\n   ${result.install}\n`);
     }
-    console.log("2. Add BENCH_KEY to your secret manager or local environment.");
-    console.log(`   A blank entry was added to ${result.envPath}.\n`);
+    console.log("2. Get a key\n\n   npx @virajmishra1/bench-cli login\n");
+    console.log(`   Or set BENCH_KEY manually — a blank entry was added to ${result.envPath}.\n`);
     console.log(`3. Instrument\n\n${result.snippet.split("\n").map((line) => `   ${line}`).join("\n")}\n`);
     console.log("4. Verify\n\n   BENCH_KEY=… npx @virajmishra1/bench-cli test\n");
     console.log(`Portable manifest: ${result.manifestPath}`);
+  } else if (command === "login") {
+    const result = await loginCli(cwd());
+    console.log(`\n✓ BENCH_KEY written to ${result.envPath} for ${result.agent}.\n`);
   } else if (command === "doctor") {
     const result = diagnose(cwd());
     if (!result.ok) {

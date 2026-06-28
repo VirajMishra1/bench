@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { createServer } from "node:http";
+import { execFile } from "node:child_process";
 
 export const DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev";
 
@@ -207,6 +209,91 @@ export function initProject(cwd, options = {}) {
     snippet: instrumentationSnippet(project, agent),
     manifestCreated: !existingManifest || !!options.force,
   };
+}
+
+function openBrowser(url) {
+  try {
+    if (process.platform === "darwin") execFile("open", [url]);
+    else if (process.platform === "win32") execFile("cmd", ["/c", "start", "", url]);
+    else execFile("xdg-open", [url]);
+  } catch {
+    // best effort — the caller already prints the URL as a fallback
+  }
+}
+
+/**
+ * Browser-mediated login ("bench login"): starts a loopback-only HTTP
+ * server, opens the worker's /cli-auth approval page, and waits for the
+ * worker to redirect the browser back here with a freshly minted scoped
+ * ingest key. Mirrors `gh auth login -w` / `vercel login`.
+ */
+export async function loginCli(cwd, env = process.env, openFn = openBrowser) {
+  const manifest = readJson(join(cwd, "bench.agent.json"));
+  if (!manifest || !slugify(manifest.slug || "")) {
+    throw new Error("bench.agent.json is missing or invalid. Run `bench init` first.");
+  }
+
+  const endpoint = String(env.BENCH_ENDPOINT || DEFAULT_ENDPOINT).replace(/\/+$/, "");
+  const state = crypto.randomUUID().replace(/-/g, "");
+
+  return new Promise((resolve, reject) => {
+    const server = createServer((req, res) => {
+      const url = new URL(req.url, "http://127.0.0.1");
+      if (url.pathname !== "/callback") {
+        res.writeHead(404).end();
+        return;
+      }
+
+      const returnedState = url.searchParams.get("state");
+      const key = url.searchParams.get("key");
+      const returnedSlug = url.searchParams.get("slug") || manifest.slug;
+
+      if (returnedState !== state || !key) {
+        res.writeHead(400, { "Content-Type": "text/plain" }).end(
+          "State mismatch or missing key. Close this tab and run `bench login` again.",
+        );
+        server.close();
+        reject(new Error("CLI login state mismatch."));
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "text/html" }).end(
+        "<html><body style=\"font-family:sans-serif;padding:40px\">" +
+        "<h2>Bench CLI connected</h2><p>You can close this tab and return to your terminal.</p>" +
+        "</body></html>",
+      );
+      server.close();
+
+      const envPath = join(cwd, ".env");
+      const existing = readText(envPath);
+      const line = `BENCH_KEY=${key}`;
+      const next = /(^|\n)BENCH_KEY=.*/.test(existing)
+        ? existing.replace(/(^|\n)BENCH_KEY=.*/, `$1${line}`)
+        : `${existing}${existing && !existing.endsWith("\n") ? "\n" : ""}${line}\n`;
+      writeFileSync(envPath, next, "utf8");
+
+      resolve({ agent: returnedSlug, envPath });
+    });
+
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      const authUrl = new URL("/cli-auth", endpoint);
+      authUrl.searchParams.set("state", state);
+      authUrl.searchParams.set("port", String(port));
+      authUrl.searchParams.set("slug", manifest.slug);
+      authUrl.searchParams.set("name", manifest.display_name || manifest.slug);
+
+      console.log(`Opening ${authUrl.toString()}`);
+      openFn(authUrl.toString());
+
+      const timer = setTimeout(() => {
+        server.close();
+        reject(new Error("Timed out waiting for browser approval. Run `bench login` again."));
+      }, 5 * 60 * 1000);
+      timer.unref?.();
+    });
+  });
 }
 
 export function diagnose(cwd, env = process.env) {

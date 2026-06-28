@@ -10,6 +10,7 @@ import {
   installCommand,
   installSpec,
   invokeRemoteAgent,
+  loginCli,
   publishManifest,
   sendTestEvent,
   slugify,
@@ -113,6 +114,38 @@ test("publish sends capability and deny-by-default policy separately", async () 
   assert.equal(calls[0].body.schema_version, "1");
   assert.equal(calls[1].body.mode, "disabled");
   assert.equal(result.capability.manifest.version, 1);
+});
+
+test("login mints a key via a loopback callback and writes it to .env", async () => {
+  const dir = tempProject();
+  initProject(dir, { agent: "demo" });
+  const result = await loginCli(dir, {}, (url) => {
+    const parsed = new URL(url);
+    const port = parsed.searchParams.get("port");
+    const state = parsed.searchParams.get("state");
+    fetch(`http://127.0.0.1:${port}/callback?state=${state}&key=bka_test123&slug=demo`).catch(() => {});
+  });
+  assert.equal(result.agent, "demo");
+  const env = readFileSync(join(dir, ".env"), "utf8");
+  assert.match(env, /BENCH_KEY=bka_test123/);
+});
+
+test("login rejects a callback with mismatched state", async () => {
+  const dir = tempProject();
+  initProject(dir, { agent: "demo" });
+  await assert.rejects(
+    loginCli(dir, {}, (url) => {
+      const parsed = new URL(url);
+      const port = parsed.searchParams.get("port");
+      fetch(`http://127.0.0.1:${port}/callback?state=wrong&key=bka_test123&slug=demo`).catch(() => {});
+    }),
+    /state mismatch/i,
+  );
+});
+
+test("login requires an existing manifest", async () => {
+  const dir = tempProject();
+  await assert.rejects(loginCli(dir, {}), /bench init/);
 });
 
 test("call invokes an allowed remote agent with replay-safe headers", async () => {

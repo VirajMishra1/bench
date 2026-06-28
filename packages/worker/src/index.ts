@@ -9,6 +9,7 @@ import {
 } from "./auth";
 import { resolveAuthedUser, csrfOk } from "./request_auth";
 import { oauthStart, oauthCallback } from "./oauth";
+import { cliAuthPage, cliAuthApproveHandler } from "./cli_auth";
 import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
@@ -99,6 +100,11 @@ app.post("/v1/traces", otlpTraceIngestHandler);
 // ── GitHub OAuth ────────────────────────────────────────────────────
 app.get("/auth/github", oauthStart);
 app.get("/auth/github/callback", oauthCallback);
+
+// ── CLI device-link login ("bench login") ───────────────────────────
+// Page checks cookie auth itself (anonymous visitors see a sign-in prompt
+// instead of a bare 401), the approve POST is requireUser-gated below.
+app.get("/cli-auth", cliAuthPage);
 
 // ── TEMP dev signup — used until OAuth credentials are set ───────────
 app.post("/api/dev/signup", async (c) => {
@@ -199,6 +205,7 @@ app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
 app.get("/api/agents/:slug/key", requireUser, getAgentKeyHandler);
 app.post("/api/agents/:slug/key/rotate", requireUser, rotateAgentKeyHandler);
 app.post("/api/agents/:slug/key/revoke", requireUser, revokeAgentKeyHandler);
+app.post("/api/cli-auth/approve", requireUser, cliAuthApproveHandler);
 
 // ── Notification settings ───────────────────────────────────────────
 app.get("/api/me/settings", requireUser, getSettingsHandler);
