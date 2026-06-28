@@ -371,8 +371,13 @@ Suggested tables:
       first rendered page.
 - [x] Filter by verified status, reusable configuration, framework, and model;
       sort by verified evidence, runs, or recency.
-- [ ] Add license, cost, latency, and live-callable filters once those fields
-      have comparable contracts rather than ambiguous lifetime values.
+- [x] Add license, cost, latency, and live-callable filters once those fields
+      have comparable contracts rather than ambiguous lifetime values. License
+      filters the agent's latest manifest provenance; cost and latency filter
+      on normalized per-run metrics (`total_cost_usd / total_runs`,
+      `p50_latency_ms`), not raw lifetime totals; live-callable requires a
+      reusable invocation policy plus an owner-verified, currently-claimed
+      endpoint from P2.1's `agent_manifest_verifications`.
 - [x] Rank only within the same benchmark suite/version.
 - [x] Add "similar agents" and task-specific comparisons.
 - [x] Remove global winner language unsupported by controlled evidence.
@@ -1224,3 +1229,53 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Verification passed: 130 Worker tests (15 new for this slice), 10 CLI
   tests, 3 benchmark-grader tests, full `npm run typecheck` across
   worker/sdk/adapters.
+
+### 2026-06-28 — P2.3 license, cost, latency, and live-callable discovery filters
+
+- Closes P2.3's last open checkbox, unblocked by P2.1's `provenance_json` and
+  `agent_manifest_verifications`. `packages/worker/src/mcp_discovery.ts`'s
+  `DISCOVERY_SELECT` now selects the latest manifest's `provenance_json` (it
+  was previously hardcoded to `null` in this discovery path even though
+  `serializeManifest()` already supported it) and joins a new
+  `endpoint_verification` CTE (`agent_manifest_verifications` filtered to
+  `kind = 'endpoint'`) on `(agent_id, manifest_version)`.
+- Chose normalized, comparable metrics rather than the raw lifetime
+  aggregates PLAN.md flagged as ambiguous: cost filters on
+  `total_cost_usd / total_runs` (avg cost per run) instead of lifetime
+  `total_cost_usd`; latency filters directly on `p50_latency_ms`, which was
+  already a per-agent percentile and needed no normalization. License
+  filters on the manifest's claimed `provenance.license` via
+  `json_extract(m.provenance_json, '$.license')`, exact match,
+  case-insensitive. Live-callable mirrors the same definition
+  `capabilities.ts`'s public capability route already uses
+  (`endpoint_verified && invocable`), now reachable from search instead of
+  only the single-agent capability endpoint.
+- New `AgentSearchInput` fields — `license`, `liveCallable`,
+  `maxCostPerRunUsd`, `maxP50LatencyMs` — wired into `searchPublicAgents()`'s
+  existing dynamic `conditions`/`bindings` pattern (all four are
+  fully parameter-bound; the `liveCallable` toggle only ever selects between
+  two hardcoded SQL fragments, never interpolates the input value itself)
+  and exposed on the `search_agents` MCP tool's zod schema with bounds
+  matching the server-side guards (`license` capped at 40 chars, matching
+  `LICENSE_ID`'s max in `capabilities.ts`).
+- `commonAgent()` now also returns `live_callable` per agent in search
+  results and `get_agent`, not just the owner/public capability routes;
+  `invocationSummary()` was refactored to take a pre-computed `policy`
+  instead of recomputing it, since `live_callable` needed the same value.
+- Security-reviewer and typescript-reviewer passes on the diff: both came
+  back clean (no injection risk — every filter value is bound, the
+  `liveCallable` boolean only branches between static SQL fragments; no type
+  safety issues). Typescript-reviewer flagged one pre-existing, non-blocking
+  inconsistency worth a follow-up: `live_callable`'s definition is now
+  duplicated near-identically between `mcp_discovery.ts` and
+  `capabilities.ts`'s public capability handler — not a bug today, but worth
+  consolidating into one helper if they need to stay in sync later.
+- New test in `packages/worker/test/mcp_discovery.test.ts` covers all four
+  filters plus the `live_callable` field on both `search_agents` and
+  `get_agent`. Asserts membership rather than exact counts for the
+  cost/latency/`liveCallable: false` cases specifically because
+  `migrations/0002_seed.sql`'s landing-page demo agents have no manifest and
+  would otherwise make exact-count assertions couple to incidental seed
+  data.
+- Verification passed: 131 Worker tests (1 new for this slice), full
+  `npm run typecheck` across worker/sdk/adapters.
