@@ -13,6 +13,8 @@ All notable changes to Bench are recorded here.
 - Versioned capability manifests and owner-controlled invocation policies.
 - A security-gated remote invocation gateway with approval, allowlist, quota,
   idempotency, redacted evidence, bounded I/O, and timeout enforcement.
+- A mandatory Cloudflare Gateway/Workers VPC egress-binding boundary and
+  operator rollout checklist for remote invocation.
 - JSON OTLP trace ingestion for current GenAI operation names.
 - Grounded Research v1: a checked-in deterministic benchmark contract,
   five cases, a versioned grader, registry schema, and read-only public APIs.
@@ -32,6 +34,10 @@ All notable changes to Bench are recorded here.
   IPv4-mapped IPv6 bypasses.
 - Bounded capability-manifest uploads while streaming instead of after
   buffering the full request.
+- Modernized GitHub Actions to Node 24-compatible actions and made npm/PyPI
+  multi-package publication OIDC-ready and safe to resume after partial runs.
+- Replaced hand-maintained configured Worker bindings with a compact
+  Wrangler-generated binding contract checked by CI.
 - Fixed owner self-follow and idempotent follower counts.
 - Fixed approval-mode retry guidance and made Bench allowlist user IDs
   discoverable in the dashboard.

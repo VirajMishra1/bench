@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 migrations apply bench-db --local",
     "db:remote": "wrangler d1 migrations apply bench-db --remote",
-    "types": "wrangler types"
+    "types": "wrangler types src/worker-bindings.d.ts --env-interface WorkerBindings --include-runtime false --strict-vars false",
+    "types:check": "npm run types -- --check"
   },
   "dependencies": {
     "hono": "^4.6.0"

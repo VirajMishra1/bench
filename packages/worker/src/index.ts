@@ -220,7 +220,7 @@ app.post("/api/agents/:login/:slug/invoke", (c) => {
   }
   // The gateway resolves its own optional caller auth and intentionally does
   // not consume the dashboard's required `user` context variable.
-  return remoteInvocationHandler(c as any);
+  return remoteInvocationHandler(c);
 });
 
 // ── Verified benchmark registry (read-only; trusted runner writes) ──

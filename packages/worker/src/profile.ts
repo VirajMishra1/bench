@@ -405,7 +405,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       invocationPolicy,
       user.github_login,
       agent.slug,
-      env.REMOTE_INVOCATION_ENABLED === "true",
+      env.REMOTE_INVOCATION_ENABLED === "true" && !!env.EGRESS,
     )}
 
     <div class="card" style="padding:16px 20px;margin-bottom:14px">

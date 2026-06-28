@@ -303,7 +303,7 @@ function decodedOutput(evidence: EvidenceRow | null): unknown {
 }
 
 async function respondForInvocation(
-  c: Context<{ Bindings: Env }>,
+  c: Context<{ Bindings: Env; Variables: { user: UserRow } }>,
   invocation: InvocationRow,
   replayed: boolean,
 ) {
@@ -379,13 +379,21 @@ async function storeEvidence(
 }
 
 export function createRemoteInvocationHandler(deps: GatewayDeps = {}) {
-  const fetcher = deps.fetcher ?? ((input, init) => fetch(input, init));
   const clock = deps.now ?? nowIso;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   return async function remoteInvocationHandler(
-    c: Context<{ Bindings: Env }>,
+    c: Context<{ Bindings: Env; Variables: { user: UserRow } }>,
   ) {
+    if (!deps.fetcher && !c.env.EGRESS) {
+      return c.json({
+        error: "remote invocation requires a policy-enforced egress binding",
+        code: "remote_invocation_egress_unavailable",
+      }, 503);
+    }
+    const fetcher: InvocationFetch = deps.fetcher
+      ?? ((input, init) => c.env.EGRESS!.fetch(input, init));
+
     const login = c.req.param("login") ?? "";
     const slug = c.req.param("slug") ?? "";
     const agent = await c.env.DB

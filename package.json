@@ -4,7 +4,7 @@
   "private": true,
   "description": "Observability + public profiles for AI agents",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.14.0"
   },
   "workspaces": [
     "packages/*",

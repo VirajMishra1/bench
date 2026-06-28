@@ -9,20 +9,27 @@ jobs:
   publish:
     name: Publish packages
     runs-on: ubuntu-latest
+    env:
+      # npm CLI prefers OIDC when a trusted publisher is configured. This
+      # secret is only the bootstrap fallback for packages not yet on npm.
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     permissions:
       contents: read
-      id-token: write  # for npm provenance
+      id-token: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
-          cache: "npm"
+          package-manager-cache: false
 
+      - name: Use an OIDC-capable npm CLI
+        run: npm install --global npm@latest
       - run: npm ci
+      - run: npm test
 
       - name: Build all packages
         run: |
@@ -32,38 +39,23 @@ jobs:
           npm run build -w packages/adapters/openai
           npm run build -w packages/adapters/mastra
 
-      - name: Publish @virajmishra1/bench-sdk
-        run: npm publish --access public --provenance
-        working-directory: packages/sdk
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish missing package versions
+        shell: bash
+        run: |
+          publish_workspace() {
+            directory="$1"
+            name="$(node -p "require('./${directory}/package.json').name")"
+            version="$(node -p "require('./${directory}/package.json').version")"
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "${name}@${version} is already published; skipping."
+            else
+              npm publish "./${directory}" --access public --provenance
+            fi
+          }
 
-      - name: Publish @virajmishra1/bench-anthropic
-        run: npm publish --access public --provenance
-        working-directory: packages/adapters/anthropic
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @virajmishra1/bench-vercel-ai
-        run: npm publish --access public --provenance
-        working-directory: packages/adapters/vercel-ai
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @virajmishra1/bench-openai
-        run: npm publish --access public --provenance
-        working-directory: packages/adapters/openai
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @virajmishra1/bench-mastra
-        run: npm publish --access public --provenance
-        working-directory: packages/adapters/mastra
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @virajmishra1/bench-cli
-        run: npm publish --access public --provenance
-        working-directory: packages/cli
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          publish_workspace packages/sdk
+          publish_workspace packages/adapters/anthropic
+          publish_workspace packages/adapters/vercel-ai
+          publish_workspace packages/adapters/openai
+          publish_workspace packages/adapters/mastra
+          publish_workspace packages/cli

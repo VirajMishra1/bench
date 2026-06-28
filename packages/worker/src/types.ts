@@ -1,44 +1,12 @@
-import type {
-  D1Database,
-  KVNamespace,
-  R2Bucket,
-  Ai,
-  Fetcher,
-  DurableObjectNamespace,
-  RateLimit,
-} from "@cloudflare/workers-types";
+import type { Fetcher, R2Bucket } from "@cloudflare/workers-types";
 
-export interface Env {
-  DB: D1Database;
-  CACHE: KVNamespace;
-  SESSIONS: KVNamespace;
+/** Configured bindings come from Wrangler-generated `worker-bindings.d.ts`. */
+export interface Env extends WorkerBindings {
   ARCHIVE?: R2Bucket;
-  AI: Ai;
-  BROWSER: Fetcher;
-  ASSETS: Fetcher;
-  AGENT: DurableObjectNamespace;
-  METRICS: DurableObjectNamespace;
-  EVAL: Workflow;
-  CLUSTER: Workflow;
-  INGEST_RATE_LIMITER: RateLimit;
-
-  JUDGE_MODEL: string;
-  EVENT_RING_SIZE: string;
-  BADGE_CACHE_TTL: string;
-  BASE_URL: string;
-  REMOTE_INVOCATION_ENABLED?: string;
-  GITHUB_OAUTH_CLIENT_ID: string;
+  /** Cloudflare Gateway/VPC-controlled public egress for remote invocations. */
+  EGRESS?: Fetcher;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
   SESSION_SECRET: string;
-}
-
-export interface Workflow {
-  create(opts: { id?: string; params?: unknown }): Promise<WorkflowInstance>;
-  get(id: string): Promise<WorkflowInstance>;
-}
-export interface WorkflowInstance {
-  id: string;
-  status(): Promise<{ status: string; output?: unknown; error?: unknown }>;
 }
 
 // ── DB row types ────────────────────────────────────────────────────

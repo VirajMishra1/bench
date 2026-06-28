@@ -170,6 +170,56 @@ function ownerContext(opts: {
 
 const key = (suffix: string) => `invoke-key-${suffix.padEnd(16, "x")}`;
 
+test("production handler fails closed without a policy-enforced egress binding", async () => {
+  const sqlite = freshDb();
+  seedGateway(sqlite, { mode: "public_quota", quota: 10 });
+  const handler = createRemoteInvocationHandler();
+  const request = gatewayContext({
+    env: gatewayEnv(sqlite),
+    idempotencyKey: key("no-egress"),
+    body: { skill: "research", input: { q: "hello" } },
+  });
+
+  await handler(request.c as any);
+  assert.equal(request.response().status, 503);
+  assert.equal(
+    request.response().body.code,
+    "remote_invocation_egress_unavailable",
+  );
+  const invocationCount = sqlite
+    .prepare("SELECT COUNT(*) AS count FROM remote_agent_invocations")
+    .get() as { count: number };
+  assert.equal(invocationCount.count, 0);
+});
+
+test("production handler dispatches exclusively through the egress binding", async () => {
+  const sqlite = freshDb();
+  seedGateway(sqlite, { mode: "public_quota", quota: 10 });
+  let egressFetches = 0;
+  const env = {
+    ...gatewayEnv(sqlite),
+    EGRESS: {
+      async fetch() {
+        egressFetches += 1;
+        return new Response(JSON.stringify({ result: "ok" }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    },
+  } as unknown as Env;
+  const handler = createRemoteInvocationHandler();
+  const request = gatewayContext({
+    env,
+    idempotencyKey: key("bound-egress"),
+    body: { skill: "research", input: { q: "hello" } },
+  });
+
+  await handler(request.c as any);
+  assert.equal(request.response().status, 200);
+  assert.equal(request.response().body.status, "succeeded");
+  assert.equal(egressFetches, 1);
+});
+
 test("disabled policy denies before dispatch", async () => {
   const sqlite = freshDb();
   seedGateway(sqlite, { mode: "disabled" });

@@ -398,9 +398,10 @@ Never use KV or approximate rate-limit counters as financial accounting.
   - webhook literal-host SSRF validation is tested; DNS rebinding remains a
     documented platform limitation
 - `packages/worker/src/remote_invocation.ts`
-  - gateway remains production-disabled until DNS-aware egress enforcement is
-    available; termination recovery and concurrent manifest publishing remain
-    future hardening work
+  - gateway requires a Cloudflare Gateway/Workers VPC `EGRESS` binding and
+    remains production-disabled until the account policy is configured;
+    termination recovery and concurrent manifest publishing remain future
+    hardening work
 
 ## Current production facts
 
@@ -724,3 +725,15 @@ Never use KV or approximate rate-limit counters as financial accounting.
   `node:sqlite`) and building SDK declarations before adapter type-checks.
   The corrected workflow and subsequent documentation commit passed all
   GitHub Actions jobs.
+- Added a second fail-closed remote-invocation boundary: production execution
+  now requires an `EGRESS` binding, and the handler never falls back to global
+  `fetch()`. Documented the Workers VPC/Cloudflare Gateway policy and staged
+  rollout in `REMOTE_INVOCATION.md`.
+- Updated CI/release actions for Node 24, npm trusted publishing (OIDC with a
+  one-time token bootstrap for new packages), resumable exact-version npm
+  publishing, and resumable PyPI trusted publishing. Replaced the stale
+  migration/release guide with the current production state and `v0.1.2` tag
+  trigger.
+- Replaced the configured portion of the handwritten Worker `Env` interface
+  with `worker-bindings.d.ts` generated from `wrangler.jsonc`; CI now fails if
+  the binding contract drifts.

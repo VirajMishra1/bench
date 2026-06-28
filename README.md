@@ -174,14 +174,15 @@ Public surfaces:
 
 The remote-invocation implementation never forwards a Bench key or publisher
 credential. It is disabled in production with `REMOTE_INVOCATION_ENABLED=false`
-until a DNS-aware egress layer is in place. When enabled in a controlled
-deployment, requests
+and refuses to run without an `EGRESS` binding backed by Cloudflare
+Gateway/Workers VPC policy. When enabled in a controlled deployment, requests
 require an idempotency key, are limited to 32 KiB, responses are streamed up to
 1 MiB, redirects are disabled, execution times out after 30 seconds, stored
 evidence is redacted, and owners can leave invocation disabled while still
 publishing capabilities. The current HTTPS MVP documents a DNS-rebinding
 limitation; do not enable it for arbitrary endpoints without an
-egress-enforcing proxy.
+egress-enforcing proxy. See [REMOTE_INVOCATION.md](./REMOTE_INVOCATION.md) for
+the fail-closed Cloudflare Gateway/Workers VPC rollout.
 
 ### Cloudflare products used (9, every one earns its place)
 
