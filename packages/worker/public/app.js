@@ -205,18 +205,16 @@ function activationSlug(value) {
   return cleaned || "my-agent";
 }
 
-function activationBundle(language, token, slug) {
+function activationParts(language, token, slug) {
   const key = token || "bk_your_token_here";
   const safeSlug = activationSlug(slug);
+  const envLine = `export BENCH_KEY="${key}"`;
   if (language === "py") {
-    return `# 1. Install
-pip install bench-observe
-
-# 2. Set your key
-export BENCH_KEY="${key}"
-
-# 3. Add to your agent
-from bench import observe
+    return {
+      key,
+      install: "pip install bench-observe",
+      envLine,
+      snippet: `from bench import observe
 import asyncio
 import os
 
@@ -232,17 +230,15 @@ async def main():
     await agent.task("first-run", {"ready": True}, first_run)
     await agent.flush()
 
-asyncio.run(main())`;
+asyncio.run(main())`,
+    };
   }
 
-  return `# 1. Install
-npm install @virajmishra1/bench-sdk
-
-# 2. Set your key
-export BENCH_KEY="${key}"
-
-# 3. Add to your agent
-import { observe } from "@virajmishra1/bench-sdk";
+  return {
+    key,
+    install: "npm install @virajmishra1/bench-sdk",
+    envLine,
+    snippet: `import { observe } from "@virajmishra1/bench-sdk";
 
 const agent = observe({
   apiKey: process.env.BENCH_KEY,
@@ -252,7 +248,20 @@ const agent = observe({
 await agent.task("first-run", { ready: true }, async () => {
   return { ok: true };
 });
-await agent.flush();`;
+await agent.flush();`,
+  };
+}
+
+function activationBundle(language, token, slug) {
+  const { install, envLine, snippet } = activationParts(language, token, slug);
+  return `# 1. Install
+${install}
+
+# 2. Set your key
+${envLine}
+
+# 3. Add to your agent
+${snippet}`;
 }
 
 function stopActivationPolling() {
@@ -334,6 +343,21 @@ function renderActivationSetup(agents, me) {
   controls.appendChild(tabs);
   card.appendChild(controls);
 
+  const quickCopy = el("div", "activation-quick-copy");
+  const keyButton = el("button", "btn btn-ghost btn-sm", "Copy API key");
+  keyButton.type = "button";
+  const installButton = el("button", "btn btn-ghost btn-sm", "Copy install command");
+  installButton.type = "button";
+  const envButton = el("button", "btn btn-ghost btn-sm", "Copy env line");
+  envButton.type = "button";
+  const snippetButton = el("button", "btn btn-ghost btn-sm", "Copy snippet");
+  snippetButton.type = "button";
+  quickCopy.appendChild(keyButton);
+  quickCopy.appendChild(installButton);
+  quickCopy.appendChild(envButton);
+  quickCopy.appendChild(snippetButton);
+  card.appendChild(quickCopy);
+
   const codeWrap = el("div", "activation-code-wrap");
   const codeBlock = el("pre", "code activation-code");
   const code = document.createElement("code");
@@ -351,7 +375,10 @@ function renderActivationSetup(agents, me) {
   status.appendChild(el("span", "", "Listening for your first completed task…"));
   card.appendChild(status);
 
+  let parts = activationParts(activationLanguage, activationToken, slugInput.value);
+
   function refreshBundle() {
+    parts = activationParts(activationLanguage, activationToken, slugInput.value);
     code.textContent = activationBundle(activationLanguage, activationToken, slugInput.value);
   }
 
@@ -366,6 +393,10 @@ function renderActivationSetup(agents, me) {
     refreshBundle();
   });
   copyButton.addEventListener("click", () => copyText(code.textContent, copyButton, "Setup copied"));
+  keyButton.addEventListener("click", () => copyText(parts.key, keyButton, "Key copied"));
+  installButton.addEventListener("click", () => copyText(parts.install, installButton, "Command copied"));
+  envButton.addEventListener("click", () => copyText(parts.envLine, envButton, "Line copied"));
+  snippetButton.addEventListener("click", () => copyText(parts.snippet, snippetButton, "Snippet copied"));
   refreshBundle();
 
   holder.appendChild(card);
