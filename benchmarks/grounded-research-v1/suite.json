@@ -1,0 +1,52 @@
+{
+  "id": "grounded-research",
+  "version": "1.0.0",
+  "title": "Grounded Research Briefs",
+  "description": "Measures whether an agent can answer from supplied evidence and cite the correct source IDs without inventing sources.",
+  "license": "CC0-1.0",
+  "task_type": "structured-research",
+  "input_schema": {
+    "type": "object",
+    "required": ["question", "sources"],
+    "properties": {
+      "question": { "type": "string" },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "text"],
+          "properties": {
+            "id": { "type": "string" },
+            "text": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "required": ["answer", "citations"],
+    "properties": {
+      "answer": { "type": "string" },
+      "citations": {
+        "type": "array",
+        "items": { "type": "string" },
+        "uniqueItems": true
+      }
+    }
+  },
+  "grader": {
+    "id": "grounded-research-deterministic",
+    "version": "1.0.0",
+    "answer_weight": 0.7,
+    "citation_weight": 0.3,
+    "llm_judge": false
+  },
+  "repetitions": 3,
+  "reporting": {
+    "minimum_completed_cases": 5,
+    "show_sample_size": true,
+    "show_confidence_interval": true,
+    "separate_from_owner_telemetry": true
+  }
+}

@@ -27,7 +27,7 @@ async function main() {
   // /api/agents/:login/:slug/stats is path-scoped by owner (slugs are only
   // unique per account), so we need our own github_login first. /tasks is
   // already account-scoped server-side via the X-Bench-Key, no login needed.
-  let stats, tasks;
+  let stats, tasks, benchLogin;
   try {
     const meRes = await fetch(`${BENCH_URL}/api/me`, {
       headers: { "X-Bench-Key": BENCH_KEY },
@@ -38,6 +38,7 @@ async function main() {
       process.exit(0); // Don't fail CI just because bench is unreachable
     }
     const me = await meRes.json();
+    benchLogin = me.login;
 
     const [statsRes, tasksRes] = await Promise.all([
       fetch(`${BENCH_URL}/api/agents/${encodeURIComponent(me.login)}/${encodeURIComponent(BENCH_AGENT)}/stats`, {
@@ -75,7 +76,7 @@ async function main() {
     ? (stats.total_cost_usd / stats.total_runs).toFixed(4)
     : null;
 
-  const profileUrl = `${BENCH_URL}/u/${encodeURIComponent(BENCH_AGENT)}`;
+  const profileUrl = `${BENCH_URL}/u/${encodeURIComponent(benchLogin)}/${encodeURIComponent(BENCH_AGENT)}`;
   const shortSha = (GITHUB_SHA ?? "").slice(0, 7);
 
   const scoreEmoji = (s) => {

@@ -93,7 +93,8 @@
       padding: 0 14px 0 0;
     }
 
-    /* Settings toggle */
+    /* Agent panel toggles */
+    .agent-panel-toggle,
     .settings-toggle {
       background: transparent;
       border: 1px solid var(--border); color: var(--text-dim);
@@ -103,17 +104,141 @@
       display: flex; align-items: center; gap: 4px;
       transition: border-color 120ms, color 120ms;
     }
+    .agent-panel-toggle:hover,
     .settings-toggle:hover { border-color: var(--border-strong); color: var(--text-muted); }
+    .agent-panel-toggle svg,
     .settings-toggle svg { transition: transform 200ms; }
+    .agent-panel-toggle.open svg,
     .settings-toggle.open svg { transform: rotate(180deg); }
 
-    /* Settings panel */
+    /* Agent detail + settings panels */
+    .agent-detail-panel,
+    .agent-reuse-panel,
     .agent-settings-panel {
       border-top: 1px solid var(--border);
       padding: 14px; background: rgba(0,0,0,0.15);
       display: none;
     }
+    .agent-detail-panel.open,
+    .agent-reuse-panel.open,
     .agent-settings-panel.open { display: block; }
+    .agent-panel-heading {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 12px; margin-bottom: 12px;
+    }
+    .agent-panel-title {
+      font-size: 13px; font-weight: 650; color: var(--text);
+      margin: 0 0 2px;
+    }
+    .agent-panel-copy {
+      color: var(--text-dim); font-size: 11px; margin: 0;
+    }
+    .recipe-sync-note {
+      grid-column: 1 / -1;
+      padding: 8px 10px;
+      border-left: 2px solid var(--green);
+      background: rgba(16,185,129,0.05);
+      color: var(--text-muted); font-size: 11px;
+    }
+
+    .capability-safety {
+      padding: 10px 12px; margin-bottom: 12px;
+      border: 1px solid rgba(16,185,129,0.2);
+      border-left: 2px solid var(--green);
+      background: rgba(16,185,129,0.045);
+      color: var(--text-muted); font-size: 11px;
+    }
+    .capability-safety strong { color: var(--text); }
+    .capability-section {
+      border: 1px solid var(--border); background: var(--bg-elev);
+      padding: 12px; margin-bottom: 10px;
+    }
+    .capability-section-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 10px; margin-bottom: 10px;
+    }
+    .capability-section-title {
+      margin: 0; font-family: var(--mono); font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--text);
+    }
+    .capability-version {
+      font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    }
+    .capability-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .capability-grid .wide { grid-column: 1 / -1; }
+    .capability-help {
+      display: block; margin-top: 2px; color: var(--text-dim);
+      font-size: 10px; line-height: 1.45;
+    }
+    .capability-actions {
+      display: flex; align-items: center; gap: 8px;
+      flex-wrap: wrap; margin-top: 12px;
+    }
+    .capability-status {
+      min-height: 18px; color: var(--text-dim);
+      font-family: var(--mono); font-size: 10px;
+    }
+    .capability-policy-state {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--text-dim); font-family: var(--mono); font-size: 10px;
+    }
+    .capability-policy-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint);
+    }
+    .capability-policy-state.enabled .capability-policy-dot { background: var(--amber); }
+    .capability-mode-fields {
+      grid-column: 1 / -1;
+      padding-top: 2px;
+    }
+    .capability-mode-fields[hidden] { display: none; }
+    .pending-invocations {
+      margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .pending-invocations[hidden] { display: none; }
+    .pending-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .pending-title {
+      margin: 0; font-size: 12px; font-weight: 650; color: var(--text);
+    }
+    .pending-list { display: flex; flex-direction: column; gap: 6px; }
+    .pending-empty {
+      border: 1px dashed var(--border-strong); padding: 14px;
+      color: var(--text-dim); font-size: 11px; text-align: center;
+    }
+    .pending-request {
+      border: 1px solid var(--border); background: var(--bg-deep);
+      padding: 10px 11px;
+    }
+    .pending-request-head {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; margin-bottom: 8px;
+    }
+    .pending-caller { font-size: 12px; color: var(--text); font-weight: 600; }
+    .pending-meta {
+      color: var(--text-dim); font-family: var(--mono);
+      font-size: 10px; overflow-wrap: anywhere;
+    }
+    .pending-time {
+      color: var(--text-faint); font-family: var(--mono);
+      font-size: 10px; white-space: nowrap;
+    }
+    .pending-input {
+      max-height: 130px; margin: 0 0 8px; padding: 8px 9px;
+      overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.015);
+      color: var(--text-muted); font-family: var(--mono);
+      font-size: 10px; line-height: 1.5;
+    }
+    .pending-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pending-notice {
+      min-height: 18px; margin-top: 8px; color: var(--text-dim);
+      font-size: 10px; line-height: 1.5;
+    }
 
     .agent-distribution {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -192,6 +317,104 @@
     }
     .load-tasks-btn:hover { color: var(--accent-hover); }
 
+    /* First-event activation */
+    .activation-card {
+      border: 1px solid rgba(229,9,20,0.3);
+      background: linear-gradient(135deg, rgba(229,9,20,0.08), rgba(15,15,18,0.98) 42%);
+      padding: 18px; margin: 0 0 20px;
+    }
+    .activation-card.success {
+      border-color: rgba(16,185,129,0.35);
+      background: linear-gradient(135deg, rgba(16,185,129,0.09), rgba(15,15,18,0.98) 42%);
+    }
+    .activation-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 14px; margin-bottom: 16px;
+    }
+    .activation-eyebrow {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--accent); margin-bottom: 4px;
+    }
+    .activation-card.success .activation-eyebrow { color: var(--green); }
+    .activation-title { font-size: 18px; color: #fff; margin: 0 0 4px; }
+    .activation-subtitle {
+      color: var(--text-muted); font-size: 12px; margin: 0; max-width: 600px;
+    }
+    .activation-progress {
+      font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+      white-space: nowrap; padding-top: 3px;
+    }
+    .activation-steps {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .activation-step {
+      background: var(--bg-elev); padding: 10px 12px;
+      display: flex; gap: 9px; min-width: 0;
+    }
+    .activation-step-mark {
+      width: 18px; height: 18px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex: 0 0 18px; margin-top: 1px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-dim); font-family: var(--mono); font-size: 9px;
+    }
+    .activation-step.done .activation-step-mark {
+      border-color: rgba(16,185,129,0.4);
+      background: rgba(16,185,129,0.12); color: var(--green);
+    }
+    .activation-step.active .activation-step-mark {
+      border-color: rgba(229,9,20,0.45);
+      background: var(--accent-dim); color: var(--accent);
+    }
+    .activation-step strong {
+      display: block; font-size: 11px; color: var(--text); margin-bottom: 1px;
+    }
+    .activation-step span:last-child {
+      display: block; font-size: 10px; color: var(--text-dim);
+      overflow-wrap: anywhere;
+    }
+    .activation-controls {
+      display: flex; align-items: end; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .activation-field {
+      min-width: 180px; flex: 1; max-width: 300px;
+      display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+    }
+    .activation-tabs { display: flex; gap: 4px; }
+    .activation-tab {
+      padding: 5px 10px; border: 1px solid var(--border);
+      background: var(--bg-deep); color: var(--text-muted);
+      border-radius: var(--radius); cursor: pointer;
+      font-family: var(--mono); font-size: 11px;
+    }
+    .activation-tab[aria-pressed="true"] {
+      border-color: rgba(229,9,20,0.3);
+      background: var(--accent-dim); color: var(--accent);
+    }
+    .activation-code-wrap { position: relative; }
+    .activation-code {
+      max-height: 250px; margin: 0 0 10px; padding-right: 128px;
+      white-space: pre; overflow: auto;
+    }
+    .activation-copy {
+      position: absolute; top: 8px; right: 8px;
+    }
+    .activation-status {
+      display: flex; align-items: center; gap: 8px;
+      color: var(--text-muted); font-family: var(--mono); font-size: 11px;
+    }
+    .activation-status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--amber); animation: pulse 1.5s ease-in-out infinite;
+    }
+    .activation-success-actions {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px;
+    }
+
     /* API key */
     .key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .key-display {
@@ -251,6 +474,24 @@
     }
 
     .dash-h { margin-bottom: 16px; }
+
+    @media (max-width: 720px) {
+      .agent-card-top { align-items: flex-start; flex-wrap: wrap; }
+      .agent-card-actions { width: 100%; padding: 0 0 0 19px; flex-wrap: wrap; }
+      .activation-steps { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .activation-card { padding: 14px; }
+      .activation-header { flex-direction: column; }
+      .activation-progress { padding: 0; }
+      .activation-controls { align-items: stretch; flex-direction: column; }
+      .activation-field { max-width: none; width: 100%; }
+      .activation-code { padding: 48px 12px 12px; font-size: 11px; }
+      .activation-copy { left: 8px; right: auto; }
+      .task-cost { display: none; }
+      .capability-grid { grid-template-columns: 1fr; }
+      .capability-grid .wide { grid-column: auto; }
+    }
   </style>
 </head>
 <body>
@@ -288,6 +529,8 @@
           <a href="/" class="btn btn-ghost btn-xs">home</a>
         </div>
       </div>
+
+      <div id="activation-holder" aria-live="polite"></div>
 
       <!-- Aggregate stats -->
       <div class="agg-stats" id="agg-stats">

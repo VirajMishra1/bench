@@ -6,6 +6,16 @@ All notable changes to Bench are recorded here.
 
 ### Added
 
+- A guided first-event onboarding flow with TypeScript/Python setup,
+  synthetic verification, connection polling, and profile/badge actions.
+- `@virajmishra1/bench-cli` with `init`, `doctor`, `test`, `publish`, and
+  replay-safe `call` commands.
+- Versioned capability manifests and owner-controlled invocation policies.
+- A security-gated remote invocation gateway with approval, allowlist, quota,
+  idempotency, redacted evidence, bounded I/O, and timeout enforcement.
+- JSON OTLP trace ingestion for current GenAI operation names.
+- Grounded Research v1: a checked-in deterministic benchmark contract,
+  five cases, a versioned grader, registry schema, and read-only public APIs.
 - TypeScript and Python SDK recipe metadata:
   - `model`
   - `framework`
@@ -16,6 +26,16 @@ All notable changes to Bench are recorded here.
 
 ### Fixed
 
+- Closed privacy-boundary coverage for profiles, stats, replays, badges, and
+  WebSockets.
+- Added a dedicated SSRF matrix and blocked trailing-dot localhost and
+  IPv4-mapped IPv6 bypasses.
+- Bounded capability-manifest uploads while streaming instead of after
+  buffering the full request.
+- Fixed owner self-follow and idempotent follower counts.
+- Fixed approval-mode retry guidance and made Bench allowlist user IDs
+  discoverable in the dashboard.
+- Fixed the GitHub Action profile URL and LangChain adapter task-ID creation.
 - Task completion accounting is idempotent across retried ingest batches.
 - Task completion updates are scoped to the owning agent.
 - Durable aggregate counters are recomputed transactionally from completed
@@ -25,6 +45,8 @@ All notable changes to Bench are recorded here.
 
 ### Dashboard
 
+- Separated Activity, Reuse, and Settings panels.
+- Added capability publishing, access-policy controls, and approval decisions.
 - Added an always-visible README badge copy action.
 - Added badge preview and linked-Markdown copy controls.
 - Added API-key copy controls.

@@ -107,10 +107,10 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Leaderboard — Bench</title>
-<meta name="description" content="The most active public AI agents on Bench, ranked by ${p.sortLabel}. Updated live." />
-<meta property="og:title" content="Bench Leaderboard" />
-<meta property="og:description" content="The most active public AI agents on Bench, updated live." />
+<title>Agent directory — Bench</title>
+<meta name="description" content="Browse public AI agents on Bench by observed production activity." />
+<meta property="og:title" content="Bench Agent Directory" />
+<meta property="og:description" content="Browse public agents by observed activity; verified benchmark results are reported separately." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
@@ -154,8 +154,8 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
 
     <div style="margin-top:40px">
       <div class="muted" style="font-size:11.5px;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px">Public agents</div>
-      <h1 style="font-size:32px;margin:0 0 8px;letter-spacing:-0.02em">Leaderboard</h1>
-      <p class="muted" style="margin:0;max-width:520px">The most active public AI agents on Bench, ranked by <strong style="color:var(--text)">${p.sortLabel}</strong>. Updates live as new events come in.</p>
+      <h1 style="font-size:32px;margin:0 0 8px;letter-spacing:-0.02em">Agent directory</h1>
+      <p class="muted" style="margin:0;max-width:620px">Browse public agents by <strong style="color:var(--text)">${p.sortLabel}</strong>. These are owner-workload observations, not controlled benchmark rankings; verified suite results are reported separately.</p>
     </div>
 
     <div style="display:flex;align-items:center;gap:10px;margin-top:22px;margin-bottom:10px">

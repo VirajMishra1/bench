@@ -96,32 +96,7 @@ function fmtCost(n: number): string {
 }
 
 function buildVerdict(a: AgentRow, b: AgentRow): string {
-  const successA = a.total_runs ? a.success_runs / a.total_runs : 0;
-  const successB = b.total_runs ? b.success_runs / b.total_runs : 0;
-  const cpRunA = a.total_runs ? a.total_cost_usd / a.total_runs : 0;
-  const cpRunB = b.total_runs ? b.total_cost_usd / b.total_runs : 0;
-
-  const aWins: string[] = [];
-  const bWins: string[] = [];
-
-  if (successA > successB + 0.02) aWins.push(`higher success (+${Math.round((successA - successB) * 100)}pp)`);
-  else if (successB > successA + 0.02) bWins.push(`higher success (+${Math.round((successB - successA) * 100)}pp)`);
-
-  if (a.p50_latency_ms < b.p50_latency_ms * 0.85) aWins.push(`faster p50 (-${b.p50_latency_ms - a.p50_latency_ms}ms)`);
-  else if (b.p50_latency_ms < a.p50_latency_ms * 0.85) bWins.push(`faster p50 (-${a.p50_latency_ms - b.p50_latency_ms}ms)`);
-
-  if (cpRunA && cpRunB) {
-    if (cpRunA < cpRunB * 0.7) aWins.push(`cheaper per run (${fmtCost(cpRunA)} vs ${fmtCost(cpRunB)})`);
-    else if (cpRunB < cpRunA * 0.7) bWins.push(`cheaper per run (${fmtCost(cpRunB)} vs ${fmtCost(cpRunA)})`);
-  }
-
-  if (a.avg_eval_score > b.avg_eval_score + 0.05) aWins.push(`smarter (avg score ${a.avg_eval_score.toFixed(2)} vs ${b.avg_eval_score.toFixed(2)})`);
-  else if (b.avg_eval_score > a.avg_eval_score + 0.05) bWins.push(`smarter (avg score ${b.avg_eval_score.toFixed(2)} vs ${a.avg_eval_score.toFixed(2)})`);
-
-  if (!aWins.length && !bWins.length) return "These two are basically twins. Pick by vibes.";
-  if (aWins.length > bWins.length) return `${a.slug} wins overall — ${aWins.join(", ")}.`;
-  if (bWins.length > aWins.length) return `${b.slug} wins overall — ${bWins.join(", ")}.`;
-  return `Split — ${a.slug}: ${aWins.join(", ")}. ${b.slug}: ${bWins.join(", ")}.`;
+  return `Observed activity for ${a.slug} and ${b.slug}. These agents ran different owner workloads, so this is context—not a controlled benchmark or an overall verdict.`;
 }
 
 function render(p: {
@@ -205,7 +180,7 @@ function render(p: {
     ${renderRecipeComparison(p.a.agent, p.b.agent)}
 
     <div class="verdict-card">
-      <span class="vlabel">verdict</span>
+      <span class="vlabel">context — not a benchmark verdict</span>
       ${escape(p.verdict)}
     </div>
 
@@ -219,7 +194,7 @@ function render(p: {
     </div>
 
     <div class="vs-actions">
-      <a href="${tweetUrl}" target="_blank" rel="noopener" class="btn btn-primary">Share verdict on X</a>
+      <a href="${tweetUrl}" target="_blank" rel="noopener" class="btn btn-primary">Share comparison</a>
       <a href="/leaderboard" class="btn btn-ghost">Browse leaderboard</a>
     </div>
 
@@ -234,12 +209,10 @@ function render(p: {
 }
 
 function row(m: MetricRow): string {
-  const aWin = m.winner === "a";
-  const bWin = m.winner === "b";
   return `<div class="vs-row">
-    <div class="vs-cell left ${aWin ? "win" : (bWin ? "lose" : "")}">${escape(String(m.vA))}</div>
+    <div class="vs-cell left">${escape(String(m.vA))}</div>
     <div class="vs-label">${escape(m.label)}</div>
-    <div class="vs-cell right ${bWin ? "win" : (aWin ? "lose" : "")}">${escape(String(m.vB))}</div>
+    <div class="vs-cell right">${escape(String(m.vB))}</div>
   </div>`;
 }
 

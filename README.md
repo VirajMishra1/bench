@@ -19,6 +19,24 @@ One line of code. Live dashboard, public profile, README badge.
 
 ---
 
+## Three-minute setup
+
+Sign in to the [Bench dashboard](https://bench.virajmishratakehome.workers.dev),
+save the one-time account key, then run:
+
+```bash
+npx @virajmishra1/bench-cli init
+BENCH_KEY=bka_... npx @virajmishra1/bench-cli test
+```
+
+The CLI detects OpenAI, Anthropic, Vercel AI SDK, Mastra, or LangChain;
+generates a private-safe `bench.agent.json`; prepares `.env.example`; and
+prints the exact install command and code snippet. The test event contains only
+synthetic setup data. After the first event creates the agent, rotate to its
+scoped `bka_` ingest key from the dashboard.
+
+Manual instrumentation remains one small API:
+
 ```typescript
 import { observe } from "@virajmishra1/bench-sdk";
 
@@ -32,7 +50,19 @@ await agent.task("search", { query }, async (t) => {
 });
 ```
 
-That's the whole API.
+That's the whole runtime API.
+
+Already using OpenTelemetry? Bench accepts OTLP/HTTP JSON GenAI spans:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://bench.virajmishratakehome.workers.dev
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_EXPORTER_OTLP_HEADERS="X-Bench-Key=bka_...,X-Bench-Agent=my-agent"
+```
+
+The `/v1/traces` receiver understands current `gen_ai.operation.name` values,
+including `invoke_agent`, `invoke_workflow`, `execute_tool`, `chat`, and
+`retrieval`. Unsupported spans receive an OTLP partial-success response.
 
 After that, you get:
 
@@ -41,8 +71,12 @@ After that, you get:
 - **README badge** — SVG, KV-cached 60s, GitHub camo-friendly
 - **LLM-as-judge eval** — every task auto-scored 0–1 by Llama 3.3 70B
 - **AI failure insights** — k-means clustering + LLM describes your failure patterns
-- **Compare agents** via shareable URLs (`/vs/@a/agent1/@b/agent2`)
-- **Leaderboard** of the most active public agents (5 sort modes)
+- **Compare observed activity** via shareable URLs, clearly separated from benchmarks
+- **Agent directory** of public agents with five activity sort modes
+- **Permissioned reuse** — owners publish capabilities and choose disabled,
+  approval, allowlist, or public daily quota
+- **Controlled benchmarks** — versioned suite/grader contracts kept separate
+  from owner telemetry
 - **Embeddable widget** — `<iframe>`-ready mini-dashboard (3 sizes, dark/light)
 - **Test-drive sandbox** — `/try`, no signup required
 
@@ -87,8 +121,10 @@ focused on public proof and distribution:
 | **Embeddable widget** | iframe-ready mini-dashboard at `/embed/:login/:slug` (3 sizes, dark/light) |
 | **LLM eval** | Every task auto-scored 0–1 by Llama 3.3 70B (Workers AI) |
 | **AI failure insights** | k-means clustering + LLM describes failure patterns |
-| **Compare URLs** | `/vs/@a/agent1/@b/agent2` — shareable benchmarks |
-| **Leaderboard** | Top agents by runs / success rate / eval score / cost — 5 sort modes |
+| **Compare URLs** | `/vs/@a/agent1/@b/agent2` — shareable activity context, not benchmark verdicts |
+| **Agent directory** | Browse by runs / success rate / eval score / cost — 5 observed-activity sorts |
+| **Permissioned reuse** | Immutable capability manifests, deny-by-default policies, quotas, idempotent remote calls |
+| **Verified benchmark registry** | Versioned contracts, repeated runs, evidence coverage, cost and latency without global winner claims |
 | **Test-drive sandbox** | `/try` — no signup, see it live in 10 seconds |
 | **OG share cards** | 1200x630 SVG share images, KV-cached, via Browser Rendering |
 
@@ -130,8 +166,22 @@ Public surfaces:
   /leaderboard             -> discovery (5 sort modes)
   /vs/:a/:b                -> compare two agents
   /try                     -> test-drive sandbox
+  /api/agents/:l/:s/capability -> public skills + coarse invocation policy
+  /api/agents/:l/:s/invoke     -> security-gated remote invocation preview
+  /api/benchmarks               -> versioned verified benchmark registry
   /api/agents/:l/:s/insights -> failure pattern analysis (JSON)
 ```
+
+The remote-invocation implementation never forwards a Bench key or publisher
+credential. It is disabled in production with `REMOTE_INVOCATION_ENABLED=false`
+until a DNS-aware egress layer is in place. When enabled in a controlled
+deployment, requests
+require an idempotency key, are limited to 32 KiB, responses are streamed up to
+1 MiB, redirects are disabled, execution times out after 30 seconds, stored
+evidence is redacted, and owners can leave invocation disabled while still
+publishing capabilities. The current HTTPS MVP documents a DNS-rebinding
+limitation; do not enable it for arbitrary endpoints without an
+egress-enforcing proxy.
 
 ### Cloudflare products used (9, every one earns its place)
 

@@ -12,23 +12,26 @@ export async function followHandler(c: Context<Ctx>): Promise<Response> {
 
   const target = await c.env.DB
     .prepare(
-      `SELECT a.id FROM agents a JOIN users u ON u.id = a.user_id
+      `SELECT a.id, a.user_id FROM agents a JOIN users u ON u.id = a.user_id
        WHERE u.github_login = ? AND a.slug = ? AND a.is_public = 1`,
     )
     .bind(login, slug)
-    .first<{ id: string }>();
+    .first<{ id: string; user_id: string }>();
   if (!target) return c.json({ error: "agent not found" }, 404);
-  if (target.id === user.id) return c.json({ error: "cannot follow own agent" }, 400);
+  if (target.user_id === user.id) return c.json({ error: "cannot follow own agent" }, 400);
 
-  await c.env.DB.batch([
-    c.env.DB.prepare(
+  const inserted = await c.env.DB.prepare(
       `INSERT OR IGNORE INTO follows (follower_id, agent_id, created_at) VALUES (?, ?, ?)`,
-    ).bind(user.id, target.id, nowIso()),
-    c.env.DB.prepare(
-      `UPDATE agents SET follower_count = follower_count + 1 WHERE id = ? AND NOT EXISTS (
-         SELECT 1 FROM follows WHERE follower_id = ? AND agent_id = ?)`,
-    ).bind(target.id, user.id, target.id),
-  ]);
+    )
+    .bind(user.id, target.id, nowIso())
+    .run();
+
+  if (inserted.meta.changes > 0) {
+    await c.env.DB
+      .prepare("UPDATE agents SET follower_count = follower_count + 1 WHERE id = ?")
+      .bind(target.id)
+      .run();
+  }
 
   const count = await c.env.DB
     .prepare("SELECT follower_count FROM agents WHERE id = ?")

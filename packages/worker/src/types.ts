@@ -26,6 +26,7 @@ export interface Env {
   EVENT_RING_SIZE: string;
   BADGE_CACHE_TTL: string;
   BASE_URL: string;
+  REMOTE_INVOCATION_ENABLED?: string;
   GITHUB_OAUTH_CLIENT_ID: string;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
   SESSION_SECRET: string;
@@ -82,6 +83,62 @@ export interface AgentRow {
   ingest_key_hash?: string | null;
   ingest_key_suffix?: string | null;
   ingest_key_revoked_at?: string | null;
+}
+
+// ── Permissioned agent reuse ───────────────────────────────────────
+export type CapabilityInterfaceProtocol = "a2a" | "mcp" | "https";
+
+export interface CapabilitySkill {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  input_modes: string[];
+  output_modes: string[];
+  examples: string[];
+}
+
+export interface CapabilityInterface {
+  protocol: CapabilityInterfaceProtocol;
+  url: string;
+}
+
+export interface CapabilityManifestV1 {
+  schema_version: "1";
+  description: string;
+  skills: CapabilitySkill[];
+  interfaces: CapabilityInterface[];
+}
+
+export interface CapabilityManifestRow {
+  id: string;
+  agent_id: string;
+  version: number;
+  schema_version: "1";
+  manifest_json: string;
+  created_at: string;
+}
+
+export type InvocationPolicyMode =
+  | "disabled"
+  | "approval"
+  | "allowlist"
+  | "public_quota";
+
+export interface AgentInvocationPolicyRow {
+  agent_id: string;
+  mode: InvocationPolicyMode;
+  allowed_caller_ids: string;
+  public_daily_quota: number;
+  approval_message: string | null;
+  updated_at: string;
+}
+
+export interface InvocationPolicyInput {
+  mode: InvocationPolicyMode;
+  allowed_caller_ids: string[];
+  public_daily_quota: number;
+  approval_message: string | null;
 }
 
 export type TaskStatus = "running" | "success" | "failed";

@@ -48,7 +48,7 @@ function maskToken(suffix: string | null | undefined, prefix = "bk_"): string {
 // stops the overwhelmingly common case of someone pointing the webhook at
 // an internal service or 169.254.169.254.
 function isBlockedWebhookHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
+  const h = hostname.toLowerCase().replace(/\.+$/, "");
   if (h === "localhost" || h.endsWith(".localhost") || h === "0.0.0.0") return true;
 
   // IPv4 literal
@@ -70,13 +70,14 @@ function isBlockedWebhookHost(hostname: string): boolean {
     if (v6 === "::1" || v6 === "::") return true;
     if (v6.startsWith("fc") || v6.startsWith("fd")) return true; // fc00::/7 unique local
     if (v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb")) return true; // fe80::/10 link-local
+    if (v6.startsWith("::ffff:")) return true; // IPv4-mapped literals can hide blocked IPv4 ranges
     return false;
   }
 
   return false;
 }
 
-function validateWebhookUrl(url: string): string | null {
+export function validateWebhookUrl(url: string): string | null {
   let parsed: URL;
   try {
     parsed = new URL(url);

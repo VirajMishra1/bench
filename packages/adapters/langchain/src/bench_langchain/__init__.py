@@ -50,7 +50,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         name = serialized.get("name") or serialized.get("id", ["chain"])[-1]
-        task_id = _uid("task")
+        task_id = _uid()
         self._runs[str(run_id)] = {
             "name": name,
             "start": time.monotonic(),
@@ -60,7 +60,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
             "cost": 0.0,
         }
         self._bench._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": "task.start",
             "task_id": task_id,
             "parent_task_id": str(parent_run_id) if parent_run_id else None,
@@ -99,7 +99,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         name = f"llm:{serialized.get('name', 'unknown')}"
-        task_id = _uid("task")
+        task_id = _uid()
         self._runs[str(run_id)] = {
             "name": name,
             "start": time.monotonic(),
@@ -109,7 +109,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
             "cost": 0.0,
         }
         self._bench._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": "task.start",
             "task_id": task_id,
             "parent_task_id": str(parent_run_id) if parent_run_id else None,
@@ -158,7 +158,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         name = f"tool:{serialized.get('name', 'unknown')}"
-        task_id = _uid("task")
+        task_id = _uid()
         self._runs[str(run_id)] = {
             "name": name,
             "start": time.monotonic(),
@@ -168,7 +168,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
             "cost": 0.0,
         }
         self._bench._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": "task.start",
             "task_id": task_id,
             "parent_task_id": str(parent_run_id) if parent_run_id else None,
@@ -197,7 +197,7 @@ class BenchCallbackHandler(BaseCallbackHandler):
             return
         duration_ms = int((time.monotonic() - run["start"]) * 1000)
         self._bench._push({
-            "id": _uid("ev"),
+            "id": _uid(),
             "kind": "task.end",
             "task_id": run["task_id"],
             "parent_task_id": run["parent_task_id"],

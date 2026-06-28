@@ -153,7 +153,26 @@ function renderUser(me) {
   holder.appendChild(el("span", "", "@" + me.login));
 
   const sep = el("span", "dim", "·");
-  sep.style.cssText = "margin-left:auto;margin-right:4px";
+  const userId = el("button", "btn-link dim", me.id);
+  userId.type = "button";
+  userId.title = "Copy your Bench user ID for agent allowlists";
+  userId.setAttribute("aria-label", "Copy Bench user ID " + me.id);
+  userId.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(me.id);
+      userId.textContent = "Copied user ID";
+      setTimeout(() => { userId.textContent = me.id; }, 1400);
+    } catch {
+      userId.textContent = "Copy failed";
+      setTimeout(() => { userId.textContent = me.id; }, 1400);
+    }
+  });
+  holder.appendChild(sep);
+  holder.appendChild(userId);
+
+  const sep2 = el("span", "dim", "·");
+  sep2.style.cssText = "margin-left:auto;margin-right:4px";
+  holder.appendChild(sep2);
   const out = el("a", "dim", "out");
   out.href = "#";
   out.style.fontSize = "11px";
@@ -162,7 +181,6 @@ function renderUser(me) {
     await fetch("/auth/signout", { method: "POST" });
     window.location.href = "/";
   });
-  holder.appendChild(sep);
   holder.appendChild(out);
 }
 
@@ -170,6 +188,256 @@ async function loadAgents() {
   try {
     return await fetch("/api/agents").then((r) => r.ok ? r.json() : []);
   } catch { return []; }
+}
+
+let activationPollTimer = null;
+let activationToken = null;
+let activationLanguage = "ts";
+let activationWasWaiting = false;
+
+function activationSlug(value) {
+  const cleaned = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return cleaned || "my-agent";
+}
+
+function activationBundle(language, token, slug) {
+  const key = token || "bk_your_token_here";
+  const safeSlug = activationSlug(slug);
+  if (language === "py") {
+    return `# 1. Install
+pip install bench-observe
+
+# 2. Set your key
+export BENCH_KEY="${key}"
+
+# 3. Add to your agent
+from bench import observe
+import asyncio
+import os
+
+agent = observe(
+    api_key=os.environ["BENCH_KEY"],
+    agent="${safeSlug}",
+)
+
+async def first_run(_task):
+    return {"ok": True}
+
+async def main():
+    await agent.task("first-run", {"ready": True}, first_run)
+    await agent.flush()
+
+asyncio.run(main())`;
+  }
+
+  return `# 1. Install
+npm install @virajmishra1/bench-sdk
+
+# 2. Set your key
+export BENCH_KEY="${key}"
+
+# 3. Add to your agent
+import { observe } from "@virajmishra1/bench-sdk";
+
+const agent = observe({
+  apiKey: process.env.BENCH_KEY,
+  agent: "${safeSlug}",
+});
+
+await agent.task("first-run", { ready: true }, async () => {
+  return { ok: true };
+});
+await agent.flush();`;
+}
+
+function stopActivationPolling() {
+  if (activationPollTimer) {
+    window.clearInterval(activationPollTimer);
+    activationPollTimer = null;
+  }
+}
+
+function buildActivationStep(number, title, copy, state) {
+  const step = el("div", "activation-step " + state);
+  const mark = el("span", "activation-step-mark", state === "done" ? "✓" : number);
+  mark.setAttribute("aria-hidden", "true");
+  const body = el("div");
+  body.appendChild(el("strong", "", title));
+  body.appendChild(el("span", "", copy));
+  step.appendChild(mark);
+  step.appendChild(body);
+  return step;
+}
+
+function renderActivationSetup(agents, me) {
+  const holder = $("#activation-holder");
+  if (!holder) return;
+  while (holder.firstChild) holder.removeChild(holder.firstChild);
+
+  const knownAgent = agents.find((a) => a.last_event_at) || agents[0] || null;
+  const card = el("section", "card activation-card");
+  card.setAttribute("aria-labelledby", "activation-title");
+
+  const header = el("div", "activation-header");
+  const headerCopy = el("div");
+  headerCopy.appendChild(el("div", "activation-eyebrow", "First event setup"));
+  const title = el("h2", "activation-title", knownAgent ? "Finish your first run." : "Connect your first agent.");
+  title.id = "activation-title";
+  headerCopy.appendChild(title);
+  headerCopy.appendChild(el(
+    "p",
+    "activation-subtitle",
+    "Copy one setup bundle, run your agent, and leave this page open. Bench will notice the first event automatically.",
+  ));
+  header.appendChild(headerCopy);
+  header.appendChild(el("div", "activation-progress", knownAgent ? "2 of 3 complete" : "1 of 3 complete"));
+  card.appendChild(header);
+
+  const steps = el("div", "activation-steps");
+  steps.appendChild(buildActivationStep("1", "API key", activationToken ? "Ready and included below" : "Use your saved key", "done"));
+  steps.appendChild(buildActivationStep("2", "Instrument", knownAgent ? "Agent connected" : "Copy and run the setup", knownAgent ? "done" : "active"));
+  steps.appendChild(buildActivationStep("3", "First run", "Waiting for a completed task", knownAgent ? "active" : ""));
+  card.appendChild(steps);
+
+  const controls = el("div", "activation-controls");
+  const field = el("label", "activation-field");
+  field.appendChild(el("span", "form-label", "Agent slug"));
+  const slugInput = document.createElement("input");
+  slugInput.className = "form-input";
+  slugInput.type = "text";
+  slugInput.value = knownAgent ? knownAgent.slug : "my-agent";
+  slugInput.maxLength = 60;
+  slugInput.pattern = "[a-zA-Z0-9_-]{1,60}";
+  slugInput.autocomplete = "off";
+  slugInput.setAttribute("aria-describedby", "activation-slug-help");
+  field.appendChild(slugInput);
+  const slugHelp = el("span", "agent-panel-copy", "Letters, numbers, hyphens, and underscores.");
+  slugHelp.id = "activation-slug-help";
+  field.appendChild(slugHelp);
+  controls.appendChild(field);
+
+  const tabs = el("div", "activation-tabs");
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", "SDK language");
+  ["ts", "py"].forEach((language) => {
+    const tab = el("button", "activation-tab", language === "ts" ? "TypeScript" : "Python");
+    tab.type = "button";
+    tab.dataset.language = language;
+    tab.setAttribute("aria-pressed", language === activationLanguage ? "true" : "false");
+    tabs.appendChild(tab);
+  });
+  controls.appendChild(tabs);
+  card.appendChild(controls);
+
+  const codeWrap = el("div", "activation-code-wrap");
+  const codeBlock = el("pre", "code activation-code");
+  const code = document.createElement("code");
+  codeBlock.appendChild(code);
+  const copyButton = el("button", "btn btn-primary btn-sm activation-copy", "Copy all setup");
+  copyButton.type = "button";
+  codeWrap.appendChild(codeBlock);
+  codeWrap.appendChild(copyButton);
+  card.appendChild(codeWrap);
+
+  const status = el("div", "activation-status");
+  const statusDot = el("span", "activation-status-dot");
+  statusDot.setAttribute("aria-hidden", "true");
+  status.appendChild(statusDot);
+  status.appendChild(el("span", "", "Listening for your first completed task…"));
+  card.appendChild(status);
+
+  function refreshBundle() {
+    code.textContent = activationBundle(activationLanguage, activationToken, slugInput.value);
+  }
+
+  slugInput.addEventListener("input", refreshBundle);
+  tabs.addEventListener("click", (event) => {
+    const tab = event.target.closest(".activation-tab");
+    if (!tab) return;
+    activationLanguage = tab.dataset.language;
+    $$(".activation-tab", tabs).forEach((item) => {
+      item.setAttribute("aria-pressed", item === tab ? "true" : "false");
+    });
+    refreshBundle();
+  });
+  copyButton.addEventListener("click", () => copyText(code.textContent, copyButton, "Setup copied"));
+  refreshBundle();
+
+  holder.appendChild(card);
+  activationWasWaiting = true;
+  startActivationPolling(me);
+}
+
+function renderActivationSuccess(agent, me) {
+  const holder = $("#activation-holder");
+  if (!holder) return;
+  stopActivationPolling();
+  while (holder.firstChild) holder.removeChild(holder.firstChild);
+
+  const card = el("section", "card activation-card success");
+  card.setAttribute("role", "status");
+  const header = el("div", "activation-header");
+  const copy = el("div");
+  copy.appendChild(el("div", "activation-eyebrow", "First event received"));
+  copy.appendChild(el("h2", "activation-title", (agent.display_name || agent.slug) + " is live."));
+  copy.appendChild(el(
+    "p",
+    "activation-subtitle",
+    fmt(agent.total_runs || 1) + " run" + ((agent.total_runs || 1) === 1 ? "" : "s") + " recorded. Your dashboard, profile, and README badge are ready.",
+  ));
+  header.appendChild(copy);
+  header.appendChild(el("div", "activation-progress", "3 of 3 complete"));
+  card.appendChild(header);
+
+  const actions = el("div", "activation-success-actions");
+  const profileUrl = window.location.origin + "/u/" + me.login + "/" + agent.slug;
+  const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + agent.slug + ".svg";
+  const profileLink = document.createElement("a");
+  profileLink.className = "btn btn-primary btn-sm";
+  profileLink.href = profileUrl;
+  profileLink.textContent = "Open public profile →";
+  const badgeButton = el("button", "btn btn-ghost btn-sm", "Copy README badge");
+  badgeButton.type = "button";
+  badgeButton.addEventListener("click", () => {
+    copyText("[![" + agent.slug + "](" + badgeUrl + ")](" + profileUrl + ")", badgeButton);
+  });
+  const dismissButton = el("button", "btn btn-ghost btn-sm", "Done");
+  dismissButton.type = "button";
+  dismissButton.addEventListener("click", () => {
+    holder.hidden = true;
+  });
+  actions.appendChild(profileLink);
+  actions.appendChild(badgeButton);
+  actions.appendChild(dismissButton);
+  card.appendChild(actions);
+  holder.appendChild(card);
+}
+
+function renderActivation(agents, me) {
+  const completed = agents.find((a) => (a.total_runs || 0) > 0);
+  if (completed) {
+    if (activationWasWaiting) renderActivationSuccess(completed, me);
+    return;
+  }
+  renderActivationSetup(agents, me);
+}
+
+function startActivationPolling(me) {
+  if (activationPollTimer) return;
+  activationPollTimer = window.setInterval(async () => {
+    if (document.hidden) return;
+    const agents = await loadAgents();
+    const completed = agents.find((a) => (a.total_runs || 0) > 0);
+    if (!completed) return;
+    renderAggStats(agents);
+    renderAgents(agents, me);
+    renderActivationSuccess(completed, me);
+  }, 5000);
 }
 
 // ── Aggregate stats ────────────────────────────────────────────────────
@@ -321,15 +589,42 @@ function buildAgentCard(a, me) {
   badgeButton.addEventListener("click", () => copyText(badgeMarkdown, badgeButton));
   actions.appendChild(badgeButton);
 
+  const detailToggle = el("button", "agent-panel-toggle", "Activity ");
+  detailToggle.type = "button";
+  detailToggle.appendChild(makeChevronSvg());
+  detailToggle.setAttribute("aria-expanded", "false");
+  detailToggle.setAttribute("aria-controls", "agent-detail-" + a.slug);
+  detailToggle.addEventListener("click", () => {
+    toggleAgentPanel(card, ".agent-detail-panel", detailToggle);
+  });
+  actions.appendChild(detailToggle);
+
+  const reuseToggle = el("button", "agent-panel-toggle", "Reuse ");
+  reuseToggle.type = "button";
+  reuseToggle.appendChild(makeChevronSvg());
+  reuseToggle.setAttribute("aria-expanded", "false");
+  reuseToggle.setAttribute("aria-controls", "agent-reuse-" + a.slug);
+  reuseToggle.addEventListener("click", () => {
+    toggleAgentPanel(card, ".agent-reuse-panel", reuseToggle);
+  });
+  actions.appendChild(reuseToggle);
+
   const toggle = el("button", "settings-toggle", "Settings ");
+  toggle.type = "button";
   toggle.appendChild(makeChevronSvg());
-  toggle.addEventListener("click", () => toggleSettingsPanel(card, toggle));
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "agent-settings-" + a.slug);
+  toggle.addEventListener("click", () => {
+    toggleAgentPanel(card, ".agent-settings-panel", toggle);
+  });
   actions.appendChild(toggle);
 
   top.appendChild(actions);
   card.appendChild(top);
 
-  // ── Settings panel (hidden by default) ─────────────────────────
+  // ── Activity and settings are separate, hidden panels ──────────
+  card.appendChild(buildAgentDetailPanel(a, me));
+  card.appendChild(buildCapabilityPanel(a));
   card.appendChild(buildSettingsPanel(a, me, card));
 
   return card;
@@ -339,8 +634,14 @@ function buildAgentCard(a, me) {
 function buildSettingsPanel(a, me, card) {
   const panel = el("div", "agent-settings-panel");
   panel.dataset.panelFor = a.slug;
+  panel.id = "agent-settings-" + a.slug;
 
-  panel.appendChild(buildDistributionPanel(a, me));
+  const heading = el("div", "agent-panel-heading");
+  const headingCopy = el("div");
+  headingCopy.appendChild(el("h3", "agent-panel-title", "Agent settings"));
+  headingCopy.appendChild(el("p", "agent-panel-copy", "Identity, discovery, recipe metadata, and privacy."));
+  heading.appendChild(headingCopy);
+  panel.appendChild(heading);
 
   const form = el("div", "settings-form");
 
@@ -396,6 +697,13 @@ function buildSettingsPanel(a, me, card) {
   inputRepo.dataset.field = "repo_url";
   gRepo.appendChild(inputRepo);
   form.appendChild(gRepo);
+
+  const syncNote = el(
+    "div",
+    "recipe-sync-note",
+    "Recipe fields below sync automatically when your SDK sends model, framework, architecture, or tools. Edit them here only when you need an override.",
+  );
+  form.appendChild(syncNote);
 
   // model
   const gModel = el("div", "form-group");
@@ -516,9 +824,6 @@ function buildSettingsPanel(a, me, card) {
 
   panel.appendChild(form);
 
-  // Tasks mini-panel
-  panel.appendChild(buildTasksPanel(a));
-
   // Footer
   const footer = el("div", "settings-footer");
   const saveBtn = el("button", "btn btn-primary btn-xs", "Save changes");
@@ -534,6 +839,652 @@ function buildSettingsPanel(a, me, card) {
   panel.appendChild(footer);
 
   return panel;
+}
+
+function buildAgentDetailPanel(a, me) {
+  const panel = el("div", "agent-detail-panel");
+  panel.dataset.panelFor = a.slug;
+  panel.id = "agent-detail-" + a.slug;
+
+  const heading = el("div", "agent-panel-heading");
+  const headingCopy = el("div");
+  headingCopy.appendChild(el("h3", "agent-panel-title", "Activity & distribution"));
+  headingCopy.appendChild(el("p", "agent-panel-copy", "Recent runs first; sharing tools second. Settings stay out of the way."));
+  heading.appendChild(headingCopy);
+  const profileLink = document.createElement("a");
+  profileLink.className = "btn btn-ghost btn-xs";
+  profileLink.href = "/u/" + me.login + "/" + a.slug;
+  profileLink.textContent = "Full profile →";
+  heading.appendChild(profileLink);
+  panel.appendChild(heading);
+
+  panel.appendChild(buildTasksPanel(a));
+  panel.appendChild(buildDistributionPanel(a, me));
+  return panel;
+}
+
+function capabilityField(label, field, options = {}) {
+  const group = el("label", "form-group" + (options.wide ? " wide" : ""));
+  group.appendChild(el("span", "form-label", label));
+  const input = options.textarea
+    ? document.createElement("textarea")
+    : document.createElement("input");
+  input.className = options.textarea ? "form-textarea" : "form-input";
+  if (!options.textarea) input.type = options.type || "text";
+  input.dataset.capabilityField = field;
+  if (options.placeholder) input.placeholder = options.placeholder;
+  if (options.maxLength) input.maxLength = options.maxLength;
+  if (options.min != null) input.min = String(options.min);
+  if (options.max != null) input.max = String(options.max);
+  if (options.required) input.required = true;
+  group.appendChild(input);
+  if (options.help) group.appendChild(el("span", "capability-help", options.help));
+  return { group, input };
+}
+
+function setCapabilityStatus(panel, message, kind = "neutral") {
+  const status = $('[data-capability-status="' + kind.split(":")[0] + '"]', panel)
+    || $(".capability-status", panel);
+  if (!status) return;
+  status.textContent = message;
+  status.style.color = kind.endsWith(":error")
+    ? "var(--red)"
+    : kind.endsWith(":success")
+      ? "var(--green)"
+      : "var(--text-dim)";
+}
+
+function capabilityModeLabel(mode) {
+  return {
+    disabled: "Disabled",
+    approval: "Approval required",
+    allowlist: "Allowlist",
+    public_quota: "Public with daily quota",
+  }[mode] || "Disabled";
+}
+
+function updateCapabilityPolicyFields(panel) {
+  const modeSelect = $('[data-capability-field="policy-mode"]', panel);
+  const mode = modeSelect ? modeSelect.value : "disabled";
+  $$("[data-policy-fields]", panel).forEach((section) => {
+    section.hidden = section.dataset.policyFields !== mode;
+  });
+
+  const state = $(".capability-policy-state", panel);
+  if (state) {
+    state.classList.toggle("enabled", mode !== "disabled");
+    const label = $(".capability-policy-label", state);
+    if (label) label.textContent = capabilityModeLabel(mode);
+  }
+
+  const pending = $("[data-pending-invocations]", panel);
+  if (pending) pending.hidden = mode !== "approval";
+  if (
+    mode === "approval"
+    && panel.dataset.capabilityLoaded === "true"
+    && panel.classList.contains("open")
+  ) {
+    loadPendingInvocations(panel);
+  }
+}
+
+function buildCapabilityPanel(a) {
+  const panel = el("div", "agent-reuse-panel");
+  panel.dataset.panelFor = a.slug;
+  panel.dataset.capabilitySlug = a.slug;
+  panel.dataset.capabilityLoaded = "false";
+  panel.dataset.hasHttpsEndpoint = "false";
+  panel.id = "agent-reuse-" + a.slug;
+
+  const heading = el("div", "agent-panel-heading");
+  const headingCopy = el("div");
+  headingCopy.appendChild(el("h3", "agent-panel-title", "Capability & reuse"));
+  headingCopy.appendChild(el(
+    "p",
+    "agent-panel-copy",
+    "Describe one primary skill and decide who, if anyone, may invoke it remotely.",
+  ));
+  heading.appendChild(headingCopy);
+  panel.appendChild(heading);
+
+  const safety = el("div", "capability-safety");
+  const safetyTitle = document.createElement("strong");
+  safetyTitle.textContent = "Deny-by-default.";
+  safety.appendChild(safetyTitle);
+  safety.appendChild(document.createTextNode(
+    " Publishing capability metadata never exposes your Bench key, provider credentials, or environment variables. Remote execution only works when you publish a public HTTPS interface and choose an allowed access policy below.",
+  ));
+  panel.appendChild(safety);
+
+  const manifestSection = el("section", "capability-section");
+  const manifestHeader = el("div", "capability-section-header");
+  manifestHeader.appendChild(el("h4", "capability-section-title", "1. Public capability metadata"));
+  const version = el("span", "capability-version", "Not published");
+  version.dataset.capabilityVersion = "";
+  manifestHeader.appendChild(version);
+  manifestSection.appendChild(manifestHeader);
+
+  const manifestGrid = el("div", "capability-grid");
+  const skillId = capabilityField("Skill ID", "skill-id", {
+    placeholder: "grounded-research",
+    maxLength: 64,
+    required: true,
+    help: "Lowercase slug used by callers.",
+  });
+  const skillName = capabilityField("Skill name", "skill-name", {
+    placeholder: "Grounded research",
+    maxLength: 80,
+    required: true,
+  });
+  const skillDescription = capabilityField("What this skill does", "skill-description", {
+    textarea: true,
+    wide: true,
+    placeholder: "Researches a question and returns a concise, source-backed answer.",
+    maxLength: 500,
+    required: true,
+  });
+  const tags = capabilityField("Tags", "skill-tags", {
+    wide: true,
+    placeholder: "research, citations, web",
+    maxLength: 500,
+    help: "Comma-separated, up to 12 tags.",
+  });
+  const endpoint = capabilityField("Public HTTPS endpoint (optional)", "endpoint", {
+    wide: true,
+    type: "url",
+    placeholder: "https://agent.example.com/invoke",
+    maxLength: 500,
+    help: "Published on the capability profile. Do not include credentials, query parameters, or fragments.",
+  });
+  [skillId, skillName, skillDescription, tags, endpoint].forEach((field) => {
+    manifestGrid.appendChild(field.group);
+  });
+  manifestSection.appendChild(manifestGrid);
+
+  const manifestActions = el("div", "capability-actions");
+  const saveManifest = el("button", "btn btn-primary btn-xs", "Publish metadata");
+  saveManifest.type = "button";
+  saveManifest.addEventListener("click", () => saveCapabilityManifest(panel));
+  const manifestStatus = el("span", "capability-status");
+  manifestStatus.dataset.capabilityStatus = "manifest";
+  manifestStatus.setAttribute("role", "status");
+  manifestActions.appendChild(saveManifest);
+  manifestActions.appendChild(manifestStatus);
+  manifestSection.appendChild(manifestActions);
+  panel.appendChild(manifestSection);
+
+  const policySection = el("section", "capability-section");
+  const policyHeader = el("div", "capability-section-header");
+  policyHeader.appendChild(el("h4", "capability-section-title", "2. Remote execution policy"));
+  const policyState = el("span", "capability-policy-state");
+  const policyDot = el("span", "capability-policy-dot");
+  policyDot.setAttribute("aria-hidden", "true");
+  policyState.appendChild(policyDot);
+  policyState.appendChild(el("span", "capability-policy-label", "Disabled"));
+  policyHeader.appendChild(policyState);
+  policySection.appendChild(policyHeader);
+
+  const policyGrid = el("div", "capability-grid");
+  const modeGroup = el("label", "form-group wide");
+  modeGroup.appendChild(el("span", "form-label", "Who can invoke this agent?"));
+  const modeSelect = document.createElement("select");
+  modeSelect.className = "form-input";
+  modeSelect.dataset.capabilityField = "policy-mode";
+  [
+    ["disabled", "Disabled — deny every remote request"],
+    ["approval", "Approval required — queue each request"],
+    ["allowlist", "Allowlist — named Bench user IDs only"],
+    ["public_quota", "Public — anonymous access with daily quota"],
+  ].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    modeSelect.appendChild(option);
+  });
+  modeSelect.value = "disabled";
+  modeSelect.addEventListener("change", () => updateCapabilityPolicyFields(panel));
+  modeGroup.appendChild(modeSelect);
+  modeGroup.appendChild(el(
+    "span",
+    "capability-help",
+    "Metadata can stay public while execution remains disabled.",
+  ));
+  policyGrid.appendChild(modeGroup);
+
+  const approval = capabilityField("Approval message", "approval-message", {
+    textarea: true,
+    wide: true,
+    placeholder: "Tell callers what you review before approving a request.",
+    maxLength: 500,
+    required: true,
+  });
+  approval.group.classList.add("capability-mode-fields");
+  approval.group.dataset.policyFields = "approval";
+  approval.group.hidden = true;
+  policyGrid.appendChild(approval.group);
+
+  const allowlist = capabilityField("Allowed Bench user IDs", "allowed-callers", {
+    textarea: true,
+    wide: true,
+    placeholder: "user_abc123, user_team456",
+    maxLength: 7000,
+    required: true,
+    help: "Comma, space, or newline separated. Callers can copy their ID beside their GitHub handle in the Bench dashboard.",
+  });
+  allowlist.group.classList.add("capability-mode-fields");
+  allowlist.group.dataset.policyFields = "allowlist";
+  allowlist.group.hidden = true;
+  policyGrid.appendChild(allowlist.group);
+
+  const quota = capabilityField("Daily public request quota", "public-quota", {
+    wide: true,
+    type: "number",
+    min: 1,
+    max: 10000,
+    required: true,
+    help: "1–10,000 total requests per UTC day.",
+  });
+  quota.input.value = "25";
+  quota.group.classList.add("capability-mode-fields");
+  quota.group.dataset.policyFields = "public_quota";
+  quota.group.hidden = true;
+  policyGrid.appendChild(quota.group);
+
+  policySection.appendChild(policyGrid);
+  const policyActions = el("div", "capability-actions");
+  const savePolicy = el("button", "btn btn-primary btn-xs", "Save access policy");
+  savePolicy.type = "button";
+  savePolicy.addEventListener("click", () => saveCapabilityPolicy(panel));
+  const policyStatus = el("span", "capability-status");
+  policyStatus.dataset.capabilityStatus = "policy";
+  policyStatus.setAttribute("role", "status");
+  policyActions.appendChild(savePolicy);
+  policyActions.appendChild(policyStatus);
+  policySection.appendChild(policyActions);
+
+  const pendingSection = el("section", "pending-invocations");
+  pendingSection.dataset.pendingInvocations = "";
+  pendingSection.hidden = true;
+  const pendingHeader = el("div", "pending-header");
+  const pendingHeading = el("h5", "pending-title", "Pending approval requests");
+  pendingHeader.appendChild(pendingHeading);
+  const refreshPending = el("button", "btn btn-ghost btn-xs", "Refresh");
+  refreshPending.type = "button";
+  refreshPending.addEventListener("click", () => loadPendingInvocations(panel));
+  pendingHeader.appendChild(refreshPending);
+  pendingSection.appendChild(pendingHeader);
+  const pendingList = el("div", "pending-list");
+  pendingList.dataset.pendingList = "";
+  pendingSection.appendChild(pendingList);
+  const pendingNotice = el("div", "pending-notice");
+  pendingNotice.dataset.pendingNotice = "";
+  pendingNotice.setAttribute("role", "status");
+  pendingSection.appendChild(pendingNotice);
+  policySection.appendChild(pendingSection);
+
+  panel.appendChild(policySection);
+
+  return panel;
+}
+
+async function loadCapabilityPanel(panel) {
+  if (panel.dataset.capabilityLoaded === "loading" || panel.dataset.capabilityLoaded === "true") return;
+  panel.dataset.capabilityLoaded = "loading";
+  setCapabilityStatus(panel, "Loading capability settings…", "manifest");
+
+  try {
+    const response = await fetch(
+      "/api/agents/" + encodeURIComponent(panel.dataset.capabilitySlug) + "/capability",
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "Unable to load capability settings.");
+    }
+    const data = await response.json();
+    const manifest = data.manifest;
+    const skill = manifest && Array.isArray(manifest.skills) ? manifest.skills[0] : null;
+    const httpsInterface = manifest && Array.isArray(manifest.interfaces)
+      ? manifest.interfaces.find((entry) => entry.protocol === "https")
+      : null;
+
+    if (skill) {
+      $('[data-capability-field="skill-id"]', panel).value = skill.id || "";
+      $('[data-capability-field="skill-name"]', panel).value = skill.name || "";
+      $('[data-capability-field="skill-description"]', panel).value = skill.description || "";
+      $('[data-capability-field="skill-tags"]', panel).value = Array.isArray(skill.tags)
+        ? skill.tags.join(", ")
+        : "";
+    }
+    if (httpsInterface) {
+      $('[data-capability-field="endpoint"]', panel).value = httpsInterface.url || "";
+      panel.dataset.hasHttpsEndpoint = "true";
+    }
+    const version = $("[data-capability-version]", panel);
+    if (version && manifest) version.textContent = "Published v" + manifest.version;
+
+    const policy = data.invocation || { mode: "disabled" };
+    $('[data-capability-field="policy-mode"]', panel).value = policy.mode || "disabled";
+    $('[data-capability-field="approval-message"]', panel).value = policy.approval_message || "";
+    $('[data-capability-field="allowed-callers"]', panel).value = Array.isArray(policy.allowed_caller_ids)
+      ? policy.allowed_caller_ids.join("\n")
+      : "";
+    $('[data-capability-field="public-quota"]', panel).value = policy.public_daily_quota || 25;
+    panel.dataset.capabilityLoaded = "true";
+    updateCapabilityPolicyFields(panel);
+    setCapabilityStatus(
+      panel,
+      manifest ? "Latest metadata loaded." : "No metadata published yet. Execution is disabled.",
+      "manifest",
+    );
+    setCapabilityStatus(
+      panel,
+      policy.mode === "disabled"
+        ? "Remote execution is disabled; all requests are denied."
+        : panel.dataset.hasHttpsEndpoint === "true"
+          ? capabilityModeLabel(policy.mode) + " policy is active."
+          : capabilityModeLabel(policy.mode) + " is saved, but no HTTPS endpoint is available.",
+      "policy",
+    );
+  } catch (error) {
+    panel.dataset.capabilityLoaded = "false";
+    setCapabilityStatus(panel, error.message || "Unable to load capability settings.", "manifest:error");
+  }
+}
+
+function pendingInputText(value) {
+  let text;
+  try {
+    text = JSON.stringify(value, null, 2);
+  } catch {
+    text = String(value ?? "");
+  }
+  if (!text) return "No input provided.";
+  return text.length > 1400 ? text.slice(0, 1400) + "\n… [truncated]" : text;
+}
+
+function renderPendingInvocations(panel, requests) {
+  const list = $("[data-pending-list]", panel);
+  if (!list) return;
+  while (list.firstChild) list.removeChild(list.firstChild);
+
+  if (!requests.length) {
+    list.appendChild(el("div", "pending-empty", "No requests are waiting for approval."));
+    return;
+  }
+
+  requests.forEach((request) => {
+    const card = el("article", "pending-request");
+    const head = el("div", "pending-request-head");
+    const identity = el("div");
+    const callerLabel = request.caller
+      ? (request.caller.login ? "@" + request.caller.login : request.caller.id)
+      : "Unknown caller";
+    identity.appendChild(el("div", "pending-caller", callerLabel));
+    identity.appendChild(el(
+      "div",
+      "pending-meta",
+      "skill: " + (request.skill || "unknown")
+        + (request.caller && request.caller.id ? " · " + request.caller.id : ""),
+    ));
+    head.appendChild(identity);
+    const time = el(
+      "time",
+      "pending-time",
+      request.created_at ? timeAgo(request.created_at) + " ago" : "time unknown",
+    );
+    if (request.created_at) {
+      time.dateTime = request.created_at;
+      time.title = new Date(request.created_at).toLocaleString();
+    }
+    head.appendChild(time);
+    card.appendChild(head);
+
+    const input = el("pre", "pending-input");
+    input.textContent = pendingInputText(request.input);
+    input.setAttribute("aria-label", "Redacted request input");
+    card.appendChild(input);
+
+    const actions = el("div", "pending-actions");
+    const approve = el("button", "btn btn-primary btn-xs", "Approve");
+    approve.type = "button";
+    const reject = el("button", "btn btn-danger btn-xs", "Reject");
+    reject.type = "button";
+    approve.addEventListener("click", () => {
+      decidePendingInvocation(panel, request.invocation_id, "approve", approve, reject);
+    });
+    reject.addEventListener("click", () => {
+      if (!window.confirm("Reject this invocation request? This decision is terminal.")) return;
+      decidePendingInvocation(panel, request.invocation_id, "reject", reject, approve);
+    });
+    actions.appendChild(approve);
+    actions.appendChild(reject);
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+}
+
+async function loadPendingInvocations(panel) {
+  const list = $("[data-pending-list]", panel);
+  const refresh = $(".pending-header button", panel);
+  if (!list || panel.dataset.pendingLoading === "true") return;
+  panel.dataset.pendingLoading = "true";
+  if (refresh) refresh.disabled = true;
+  while (list.firstChild) list.removeChild(list.firstChild);
+  list.appendChild(el("div", "pending-empty", "Loading pending requests…"));
+
+  try {
+    const response = await fetch(
+      "/api/agents/" + encodeURIComponent(panel.dataset.capabilitySlug) + "/invocations/pending",
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Unable to load pending requests.");
+    renderPendingInvocations(panel, Array.isArray(data.requests) ? data.requests : []);
+  } catch (error) {
+    while (list.firstChild) list.removeChild(list.firstChild);
+    const failed = el("div", "pending-empty", error.message || "Unable to load pending requests.");
+    failed.style.color = "var(--red)";
+    list.appendChild(failed);
+  } finally {
+    panel.dataset.pendingLoading = "false";
+    if (refresh) refresh.disabled = false;
+  }
+}
+
+async function decidePendingInvocation(panel, invocationId, action, primaryButton, siblingButton) {
+  const notice = $("[data-pending-notice]", panel);
+  primaryButton.disabled = true;
+  siblingButton.disabled = true;
+  const originalLabel = primaryButton.textContent;
+  primaryButton.textContent = action === "approve" ? "Approving…" : "Rejecting…";
+  if (notice) {
+    notice.textContent = "";
+    notice.style.color = "var(--text-dim)";
+  }
+
+  try {
+    const response = await fetch(
+      "/api/agents/" + encodeURIComponent(panel.dataset.capabilitySlug)
+        + "/invocations/" + encodeURIComponent(invocationId)
+        + "/" + action,
+      { method: "POST" },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Unable to save this decision.");
+    if (notice) {
+      notice.style.color = action === "approve" ? "var(--green)" : "var(--text-muted)";
+      notice.textContent = action === "approve"
+        ? "Approved. The caller must re-submit the same request with the same Idempotency-Key before execution begins."
+        : "Request rejected. This decision is terminal.";
+    }
+    await loadPendingInvocations(panel);
+  } catch (error) {
+    primaryButton.disabled = false;
+    siblingButton.disabled = false;
+    primaryButton.textContent = originalLabel;
+    if (notice) {
+      notice.style.color = "var(--red)";
+      notice.textContent = error.message || "Unable to save this decision.";
+    }
+  }
+}
+
+function readCapabilityEndpoint(panel) {
+  const input = $('[data-capability-field="endpoint"]', panel);
+  const raw = input ? input.value.trim() : "";
+  if (!raw) return { ok: true, value: null };
+
+  try {
+    const url = new URL(raw);
+    if (
+      url.protocol !== "https:"
+      || url.username
+      || url.password
+      || url.search
+      || url.hash
+    ) {
+      return {
+        ok: false,
+        error: "Endpoint must use HTTPS and contain no credentials, query parameters, or fragment.",
+      };
+    }
+    return { ok: true, value: url.toString() };
+  } catch {
+    return { ok: false, error: "Endpoint must be a valid public HTTPS URL." };
+  }
+}
+
+async function saveCapabilityManifest(panel) {
+  const skillId = $('[data-capability-field="skill-id"]', panel).value.trim();
+  const skillName = $('[data-capability-field="skill-name"]', panel).value.trim();
+  const description = $('[data-capability-field="skill-description"]', panel).value.trim();
+  const tagInput = $('[data-capability-field="skill-tags"]', panel).value;
+  const tags = Array.from(new Set(
+    tagInput.split(/[,\n]/).map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+  ));
+  const endpoint = readCapabilityEndpoint(panel);
+
+  if (!/^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/.test(skillId)) {
+    setCapabilityStatus(panel, "Skill ID must be a lowercase slug, 1–64 characters.", "manifest:error");
+    return;
+  }
+  if (!skillName || !description) {
+    setCapabilityStatus(panel, "Skill name and description are required.", "manifest:error");
+    return;
+  }
+  if (tags.length > 12 || tags.some((tag) => tag.length > 40)) {
+    setCapabilityStatus(panel, "Use at most 12 tags, each no longer than 40 characters.", "manifest:error");
+    return;
+  }
+  if (!endpoint.ok) {
+    setCapabilityStatus(panel, endpoint.error, "manifest:error");
+    return;
+  }
+
+  const body = {
+    schema_version: "1",
+    description,
+    skills: [{
+      id: skillId,
+      name: skillName,
+      description,
+      tags,
+      input_modes: ["text/plain"],
+      output_modes: ["text/plain"],
+      examples: [],
+    }],
+    interfaces: endpoint.value ? [{ protocol: "https", url: endpoint.value }] : [],
+  };
+
+  setCapabilityStatus(panel, "Publishing a new metadata version…", "manifest");
+  try {
+    const response = await fetch(
+      "/api/agents/" + encodeURIComponent(panel.dataset.capabilitySlug) + "/capability/manifest",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Metadata publish failed.");
+    panel.dataset.hasHttpsEndpoint = endpoint.value ? "true" : "false";
+    const version = $("[data-capability-version]", panel);
+    if (version) version.textContent = "Published v" + data.manifest.version;
+    setCapabilityStatus(
+      panel,
+      endpoint.value
+        ? "Metadata published. The endpoint is still gated by the access policy."
+        : "Metadata published. Remote execution remains unavailable without an HTTPS endpoint.",
+      "manifest:success",
+    );
+  } catch (error) {
+    setCapabilityStatus(panel, error.message || "Metadata publish failed.", "manifest:error");
+  }
+}
+
+async function saveCapabilityPolicy(panel) {
+  const mode = $('[data-capability-field="policy-mode"]', panel).value;
+  if (mode !== "disabled" && panel.dataset.hasHttpsEndpoint !== "true") {
+    setCapabilityStatus(
+      panel,
+      "Publish a valid HTTPS endpoint before enabling remote execution.",
+      "policy:error",
+    );
+    return;
+  }
+
+  const body = { mode };
+  if (mode === "approval") {
+    const message = $('[data-capability-field="approval-message"]', panel).value.trim();
+    if (!message) {
+      setCapabilityStatus(panel, "Approval mode requires a message for callers.", "policy:error");
+      return;
+    }
+    body.approval_message = message;
+  } else if (mode === "allowlist") {
+    const raw = $('[data-capability-field="allowed-callers"]', panel).value;
+    const callers = Array.from(new Set(raw.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean)));
+    if (!callers.length) {
+      setCapabilityStatus(panel, "Allowlist mode requires at least one Bench user ID.", "policy:error");
+      return;
+    }
+    if (callers.some((id) => !/^user_[A-Za-z0-9_-]{1,64}$/.test(id))) {
+      setCapabilityStatus(panel, "Every allowlist entry must be a Bench user ID beginning with user_.", "policy:error");
+      return;
+    }
+    body.allowed_caller_ids = callers;
+  } else if (mode === "public_quota") {
+    const quota = Number($('[data-capability-field="public-quota"]', panel).value);
+    if (!Number.isInteger(quota) || quota < 1 || quota > 10000) {
+      setCapabilityStatus(panel, "Daily quota must be an integer from 1 to 10,000.", "policy:error");
+      return;
+    }
+    body.public_daily_quota = quota;
+  }
+
+  setCapabilityStatus(panel, "Saving access policy…", "policy");
+  try {
+    const response = await fetch(
+      "/api/agents/" + encodeURIComponent(panel.dataset.capabilitySlug) + "/capability/policy",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Policy save failed.");
+    updateCapabilityPolicyFields(panel);
+    setCapabilityStatus(
+      panel,
+      mode === "disabled"
+        ? "Remote execution disabled. All invocation requests are denied."
+        : capabilityModeLabel(mode) + " policy saved.",
+      "policy:success",
+    );
+  } catch (error) {
+    setCapabilityStatus(panel, error.message || "Policy save failed.", "policy:error");
+  }
 }
 
 function buildDistributionPanel(a, me) {
@@ -630,15 +1581,29 @@ function renderTaskList(listEl, tasks) {
   });
 }
 
-// ── Toggle settings panel ──────────────────────────────────────────────
-function toggleSettingsPanel(card, toggleBtn) {
-  const panel = $(".agent-settings-panel", card);
+// ── Toggle agent activity/settings panels ─────────────────────────────
+function toggleAgentPanel(card, panelSelector, toggleBtn) {
+  const panel = $(panelSelector, card);
+  if (!panel) return;
   const isOpen = panel.classList.contains("open");
+
+  $$(".agent-detail-panel, .agent-reuse-panel, .agent-settings-panel", card).forEach((candidate) => {
+    candidate.classList.remove("open");
+  });
+  $$(".agent-panel-toggle, .settings-toggle", card).forEach((candidate) => {
+    candidate.classList.remove("open");
+    candidate.setAttribute("aria-expanded", "false");
+  });
+
   panel.classList.toggle("open", !isOpen);
   toggleBtn.classList.toggle("open", !isOpen);
-  if (!isOpen) {
+  toggleBtn.setAttribute("aria-expanded", !isOpen ? "true" : "false");
+  if (!isOpen && panelSelector === ".agent-detail-panel") {
     const loadTasksButton = $(".load-tasks-btn", panel);
     if (loadTasksButton) loadTasksButton.click();
+  }
+  if (!isOpen && panelSelector === ".agent-reuse-panel") {
+    loadCapabilityPanel(panel);
   }
 }
 
@@ -729,11 +1694,12 @@ async function deleteAgent(slug, card) {
 // ── Welcome token banner (on signup redirect) ──────────────────────────
 function showTokenBannerIfNew() {
   const url = new URL(window.location.href);
-  if (url.searchParams.get("welcome") !== "1") return;
-  const token = new URLSearchParams(url.hash.slice(1)).get("token");
-  if (!token) return;
+  if (url.searchParams.get("welcome") !== "1") return null;
+  const token = new URLSearchParams(url.hash.slice(1)).get("token") || url.searchParams.get("token");
+  if (!token) return null;
+  activationToken = token;
   const holder = $("#token-banner-holder");
-  if (!holder) return;
+  if (!holder) return token;
 
   const banner = el("div", "token-banner");
   banner.appendChild(el("div", "", "Your Bench API key — save it now, it won’t be shown again:"));
@@ -750,7 +1716,9 @@ function showTokenBannerIfNew() {
   holder.appendChild(banner);
 
   url.searchParams.delete("welcome");
+  url.searchParams.delete("token");
   window.history.replaceState({}, "", url.pathname + (url.search || ""));
+  return token;
 }
 
 // ── API Key management ─────────────────────────────────────────────────
@@ -806,6 +1774,16 @@ window.cancelRotate = function () {
 };
 
 function showRotateBanner(token) {
+  activationToken = token;
+  const activationCode = $(".activation-code code");
+  const activationSlugInput = $(".activation-field input");
+  if (activationCode) {
+    activationCode.textContent = activationBundle(
+      activationLanguage,
+      activationToken,
+      activationSlugInput ? activationSlugInput.value : "my-agent",
+    );
+  }
   const holder = $("#rotate-banner-holder");
   if (!holder) return;
   while (holder.firstChild) holder.removeChild(holder.firstChild);
@@ -961,7 +1939,7 @@ window.savePrivacy = async function (checked) {
 // ── Dashboard init ─────────────────────────────────────────────────────
 if (ON_DASHBOARD) {
   (async () => {
-    showTokenBannerIfNew();
+    activationToken = showTokenBannerIfNew();
     const me = await loadMe();
     if (!me) return;
     renderUser(me);
@@ -969,6 +1947,7 @@ if (ON_DASHBOARD) {
     const agents = await loadAgents();
     renderAggStats(agents);
     renderAgents(agents, me);
+    renderActivation(agents, me);
     await loadMaskedKey();
     await loadNotificationSettings();
     await loadPrivacySettings();

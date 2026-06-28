@@ -1,0 +1,36 @@
+{
+  "name": "@virajmishra1/bench-cli",
+  "version": "0.1.0",
+  "description": "Initialize, verify, and test Bench instrumentation for an AI agent.",
+  "type": "module",
+  "bin": {
+    "bench": "./bin/bench.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VirajMishra1/bench.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://bench.virajmishratakehome.workers.dev",
+  "bugs": {
+    "url": "https://github.com/VirajMishra1/bench/issues"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "observability",
+    "cli"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

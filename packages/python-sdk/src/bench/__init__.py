@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from bench._client import BenchAgent, BenchTask
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __all__ = ["observe", "BenchAgent", "BenchTask"]
 
 

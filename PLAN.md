@@ -131,9 +131,8 @@ Acceptance criteria:
 - [x] Add secret/PII redaction before storage or publication.
 - [x] Add an explicit "preview public profile" step before publication.
 - [x] Separate listing visibility from telemetry visibility.
-- [ ] Complete owner-versus-anonymous handler tests at every output boundary.
-      Profile and stats are covered; replay, badge, and WebSocket still need
-      direct boundary tests.
+- [x] Complete owner-versus-anonymous handler tests at every output boundary.
+      Profile, stats, replay, badge, and WebSocket boundaries are covered.
 
 Acceptance criteria:
 
@@ -149,8 +148,8 @@ Acceptance criteria:
 - [x] Fix the GitHub Action to authenticate against a supported owner API.
 - [x] Add CSRF protection to authenticated state-changing browser requests.
 - [x] Validate webhook URLs against SSRF and private-network targets.
-- [ ] Complete tests for ownership, private agents, revoked keys, CSRF, and
-      SSRF. Everything except dedicated SSRF cases is covered.
+- [x] Complete tests for ownership, private agents, revoked keys, CSRF, and
+      SSRF, including literal-address and URL-parser bypass cases.
 
 ### P0.5 Release and claims integrity
 
@@ -161,6 +160,8 @@ Acceptance criteria:
 - [ ] Bump and publish the Python SDK containing recipe metadata. Same
       situation: `0.1.2` is prepared in-repo, `twine`/`publish-python.yml`
       has not been triggered.
+- [ ] Publish `@virajmishra1/bench-cli`. The package, tests, and release
+      workflow are prepared, but npm authentication is not configured.
 - [x] Publish advertised adapters or remove them from public marketing until
       available.
 - [x] Standardize package names, repository metadata, homepage, and deployed
@@ -185,13 +186,14 @@ Acceptance criteria:
       string; everything else in that package (imports, `Homepage`/
       `Repository` URLs) was already correct.
 - [x] Correct inaccurate competitor pricing/open-source claims.
-- [x] Add CI, npm, PyPI, deployment-health, and license badges to the
+- [x] Add CI, npm, PyPI, a static live-site link, and license badges to the
       repository. Added CI (GitHub Actions status), npm version
       (`@virajmishra1/bench-sdk`), and PyPI version (`bench-observe`) badges
       to `README.md` alongside the existing Live/License/Built-on badges.
       The "Live" badge is a static link, not a real uptime check — no
       dynamic health-check badge exists; revisit if a status-page service is
       ever added.
+- [ ] Add a real deployment-health/status badge.
 - [x] Add a changelog and repeatable release checklist.
 
 Current release gap (the one remaining blocker for P0.5 — needs a human with
@@ -224,10 +226,10 @@ npm/PyPI credentials, not just code changes):
 - [ ] Replace the post-OAuth dashboard with a stack-aware onboarding checklist.
 - [ ] Add copy buttons for the API key, install command, environment variable,
       and tailored code snippet.
-- [ ] Add a live "waiting for first event" connection check.
-- [ ] Celebrate the first accepted run and show the generated profile.
-- [ ] Put the install flow before aggregate charts for users with no agents.
-- [ ] Add a safe test-event command.
+- [x] Add a live "waiting for first event" connection check.
+- [x] Celebrate the first accepted run and show the generated profile.
+- [x] Put the install flow before aggregate charts for users with no agents.
+- [x] Add a safe synthetic test-event command.
 
 Target flow:
 
@@ -249,8 +251,8 @@ Target flow:
 
 - [ ] Separate overview, runs, failures, benchmarks, distribution, and settings.
 - [x] Auto-load recent tasks; remove the manual "Load tasks" step.
-- [ ] Keep delete, privacy, and destructive controls under Settings.
-- [ ] Label model/framework/tools as "synced from SDK" when auto-detected.
+- [x] Keep delete, privacy, and destructive controls under Settings.
+- [x] Label model/framework/tools as "synced from SDK" when auto-detected.
 - [ ] Surface failure insights and explain how to act on them.
 
 ### P1.4 Automated instrumentation
@@ -258,7 +260,7 @@ Target flow:
 - [ ] Add `npx bench init` and a Python equivalent.
 - [ ] Detect framework/provider and install the correct integration.
 - [ ] Generate the agent manifest and a scoped key.
-- [ ] Add OTLP ingestion using current GenAI semantic conventions.
+- [x] Add JSON OTLP ingestion using current GenAI semantic conventions.
 - [ ] Auto-detect model, framework, tools, version, and repository where safe.
 
 ---
@@ -290,13 +292,13 @@ Minimum manifest information:
 
 - [ ] Select one launch category and publish a transparent suite.
 - [ ] Version datasets, hidden cases, rubrics, graders, and environment policy.
-- [ ] Prefer deterministic graders; calibrate any LLM judge.
+- [x] Prefer deterministic graders; Grounded Research v1 uses no LLM judge.
 - [ ] Run multiple repetitions for non-deterministic agents.
 - [ ] Record cost, tokens, latency, final answer, trajectory evidence, and
       failures.
 - [ ] Show sample size, confidence interval, verification date, and grader
       version.
-- [ ] Keep production-health statistics separate from verified scores.
+- [x] Keep production-health statistics separate from verified scores.
 
 Suggested tables:
 
@@ -325,15 +327,14 @@ Suggested tables:
 
 Start with remote endpoints. Do not host arbitrary repositories in this phase.
 
-- [ ] Owners choose `disabled`, `approval_required`, `allowlist`, or
-      `public_with_quota`.
+- [x] Owners choose `disabled`, `approval`, `allowlist`, or `public_quota`.
 - [ ] Add profile actions: Try, Use from Claude/Codex, Fork & Deploy, Challenge.
 - [ ] Add an invocation gateway that validates schemas, grants, budgets,
       idempotency keys, and quotas.
 - [ ] Use Workflows for durable remote invocation and approval.
 - [ ] Use a Durable Object for per-agent concurrency and streaming state.
-- [ ] Record invocation evidence separately from owner-submitted telemetry.
-- [ ] Add `bench call @owner/agent --skill ...`.
+- [x] Record invocation evidence separately from owner-submitted telemetry.
+- [x] Add `bench call @owner/agent --skill ...`.
 - [ ] Publish an MCP server with `search_agents`, `get_agent`, and
       `invoke_agent`.
 - [ ] Preserve lineage and attribution for every fork/remix.
@@ -387,24 +388,24 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - `packages/worker/src/workflows/eval.ts`
   - generic, reference-free judge; unrelated scores averaged together
 - `packages/worker/src/compare.ts`
-  - global winner language across non-comparable workloads
+  - rendered comparisons are contextualized, but the JSON API still exposes
+    per-metric `winner` fields
 - `packages/worker/src/do/agent.ts`
   - recent-ring stats are not lifetime stats
-- `packages/worker/src/follow.ts`
-  - own-agent detection and follower-count update logic need repair
 - `packages/worker/public/app.js`
-  - settings still dominate and guided first-event onboarding is missing
-- `packages/worker/test/owner_vs_anon.test.ts`
-  - profile and stats are covered, but replay, badge, and WebSocket privacy
-    boundaries still need direct tests
+  - framework-aware setup and granular per-step copy controls remain
 - `packages/worker/src/agents_api.ts`
-  - webhook SSRF validation is implemented but lacks dedicated tests; DNS
-    rebinding remains a documented platform limitation
+  - webhook literal-host SSRF validation is tested; DNS rebinding remains a
+    documented platform limitation
+- `packages/worker/src/remote_invocation.ts`
+  - gateway remains production-disabled until DNS-aware egress enforcement is
+    available; termination recovery and concurrent manifest publishing remain
+    future hardening work
 
 ## Current production facts
 
 - Git branch: `main`
-- GitHub and local `main`: `9fd5b0e`
+- GitHub and local `main` before this release batch: `eb3d9bb`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
 - Worker version: `00e4b546-47ec-44ae-bda6-52181a5f9cc4`
 - Production migration ledger is reconciled through
@@ -694,3 +695,21 @@ Never use KV or approximate rate-limit counters as financial accounting.
   and production reports no pending migrations.
 - Corrected optimistic checklist claims: replay/badge/WebSocket privacy
   boundary tests and dedicated SSRF tests remain open.
+
+### 2026-06-28 — Activation, registry, reuse preview, and release hardening
+
+- Added guided first-event onboarding, stack-specific snippets, synthetic
+  verification, polling, celebration, and direct profile/badge actions.
+- Added the Bench CLI, JSON OTLP ingestion, immutable capability manifests,
+  owner policies and approval controls, and the Grounded Research v1
+  deterministic benchmark contract/registry.
+- Implemented a bounded, idempotent remote-invocation gateway and separate
+  evidence ledger. Production forwarding remains explicitly disabled until
+  DNS-aware egress enforcement exists; public capability discovery stays on.
+- Closed the remaining privacy and SSRF test gaps, including trailing-dot
+  localhost and IPv4-mapped IPv6 parser bypasses. Capability uploads are now
+  bounded while streaming.
+- Fixed follow accounting, GitHub Action profile resolution, LangChain task
+  IDs, approval retry guidance, and allowlist user-ID discoverability.
+- Reconciled this plan against implementation evidence. Package publication
+  remains blocked on npm/PyPI release authentication rather than code.

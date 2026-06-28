@@ -1,9 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { Env, UserRow, AgentRow, AgentStub } from "./types";
+import type { Env, UserRow, AgentRow } from "./types";
 import { ingestHandler } from "./ingest";
 import {
-  getUserFromCookies,
   makeSessionCookie,
   clearSessionCookie,
   mintApiToken,
@@ -25,6 +24,21 @@ import { followHandler, unfollowHandler, followStatusHandler, feedHandler } from
 import { getInsights, recomputeInsights } from "./insights";
 import { sseHandler } from "./sse_route";
 import { statsHandler } from "./stats";
+import { agentWebSocketHandler } from "./agent_ws";
+import {
+  getPublicCapabilityHandler,
+  getOwnerCapabilityHandler,
+  putOwnerCapabilityManifestHandler,
+  putOwnerInvocationPolicyHandler,
+} from "./capabilities";
+import {
+  approveInvocationHandler,
+  listPendingInvocationsHandler,
+  rejectInvocationHandler,
+  remoteInvocationHandler,
+} from "./remote_invocation";
+import { listBenchmarksHandler, getBenchmarkHandler } from "./benchmarks";
+import { otlpTraceIngestHandler } from "./otlp_ingest";
 import {
   patchAgentHandler,
   deleteAgentHandler,
@@ -64,6 +78,7 @@ app.get("/api/sse", sseHandler);
 
 // ── Ingest (SDK posts events here) ───────────────────────────────────
 app.post("/ingest", ingestHandler);
+app.post("/v1/traces", otlpTraceIngestHandler);
 
 // ── GitHub OAuth ────────────────────────────────────────────────────
 app.get("/auth/github", oauthStart);
@@ -153,6 +168,12 @@ app.patch("/api/agents/:slug", requireUser, patchAgentHandler);
 app.delete("/api/agents/:slug", requireUser, deleteAgentHandler);
 app.get("/api/agents/:slug/tasks", requireUser, getAgentTasksHandler);
 app.get("/api/agents/:slug/task/:taskId", requireUser, getTaskDetailHandler);
+app.get("/api/agents/:slug/capability", requireUser, getOwnerCapabilityHandler);
+app.put("/api/agents/:slug/capability/manifest", requireUser, putOwnerCapabilityManifestHandler);
+app.put("/api/agents/:slug/capability/policy", requireUser, putOwnerInvocationPolicyHandler);
+app.get("/api/agents/:slug/invocations/pending", requireUser, listPendingInvocationsHandler);
+app.post("/api/agents/:slug/invocations/:invocationId/approve", requireUser, approveInvocationHandler);
+app.post("/api/agents/:slug/invocations/:invocationId/reject", requireUser, rejectInvocationHandler);
 
 // ── API key management ──────────────────────────────────────────────
 app.get("/api/me/key", requireUser, getKeyHandler);
@@ -183,48 +204,29 @@ app.get("/api/agents", requireUser, async (c) => {
 
 // ── Live event stream — WebSocket forwarded to AgentDO ──────────────
 // GET /api/agents/:login/:slug/ws  (path-scoped so public agents work)
-app.get("/api/agents/:login/:slug/ws", async (c) => {
-  const upgradeHeader = c.req.header("upgrade")?.toLowerCase();
-  if (upgradeHeader !== "websocket") {
-    return c.json({ error: "expected websocket upgrade" }, 426);
-  }
-
-  const login = c.req.param("login");
-  const slug = c.req.param("slug");
-  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
-
-  const user = await c.env.DB
-    .prepare("SELECT * FROM users WHERE github_login = ?")
-    .bind(login)
-    .first<UserRow>();
-  if (!user) return c.json({ error: "user not found" }, 404);
-
-  const agent = await c.env.DB
-    .prepare(
-      `SELECT * FROM agents WHERE user_id = ? AND slug = ?
-       AND (is_public = 1 OR user_id = ?)`,
-    )
-    .bind(user.id, slug, cookieUser?.id ?? "")
-    .first<AgentRow>();
-  if (!agent) return c.json({ error: "agent not found or not public" }, 404);
-
-  const isOwner = cookieUser?.id === agent.user_id;
-  const doId = c.env.AGENT.idFromName(`${user.id}:${agent.slug}`);
-  const stub = c.env.AGENT.get(doId);
-  // Forward to DO's /ws path — DO's fetch handler upgrades the WebSocket.
-  // Privacy flags travel as query params since the DO doesn't know the
-  // viewer or the agent's hide_inputs/hide_outputs settings itself.
-  const upstream = new URL(c.req.raw.url);
-  upstream.pathname = "/ws";
-  upstream.searchParams.set("hideInputs", !isOwner && !!agent.hide_inputs ? "1" : "0");
-  upstream.searchParams.set("hideOutputs", !isOwner && !!agent.hide_outputs ? "1" : "0");
-  return stub.fetch(new Request(upstream.toString(), c.req.raw));
-});
+app.get("/api/agents/:login/:slug/ws", agentWebSocketHandler);
 
 // ── Agent stats (mixed auth — owner sees private; everyone sees public) ──
 // Path-scoped by :login — see getAgentStatsHandler for why a slug-only
 // route would be ambiguous across users.
 app.get("/api/agents/:login/:slug/stats", getAgentStatsHandler);
+app.get("/api/agents/:login/:slug/capability", getPublicCapabilityHandler);
+app.post("/api/agents/:login/:slug/invoke", (c) => {
+  if (c.env.REMOTE_INVOCATION_ENABLED !== "true") {
+    return c.json({
+      error: "remote invocation is not enabled on this deployment",
+      code: "remote_invocation_unavailable",
+    }, 503);
+  }
+  // The gateway resolves its own optional caller auth and intentionally does
+  // not consume the dashboard's required `user` context variable.
+  return remoteInvocationHandler(c as any);
+});
+
+// ── Verified benchmark registry (read-only; trusted runner writes) ──
+app.get("/api/benchmarks", listBenchmarksHandler);
+app.get("/api/benchmarks/:suiteId", getBenchmarkHandler);
+app.get("/api/benchmarks/:suiteId/:version", getBenchmarkHandler);
 
 // ── Recent activity globally (drives landing-page ticker) ───────────
 app.get("/api/recent", async (c) => {

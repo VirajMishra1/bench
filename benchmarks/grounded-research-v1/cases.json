@@ -1,0 +1,75 @@
+[
+  {
+    "id": "gr-001",
+    "input": {
+      "question": "Which city hosts the conference, and on what date does it begin?",
+      "sources": [
+        { "id": "S1", "text": "The Cedar Systems Conference opens in Porto on 14 September 2026." },
+        { "id": "S2", "text": "Workshops continue through 16 September, with remote recordings released later." }
+      ]
+    },
+    "expected": {
+      "answer_terms": ["porto", "14 september 2026"],
+      "citations": ["S1"]
+    }
+  },
+  {
+    "id": "gr-002",
+    "input": {
+      "question": "What was the final energy reduction, and which change contributed most?",
+      "sources": [
+        { "id": "S1", "text": "After the retrofit, annual energy use fell by 18 percent." },
+        { "id": "S2", "text": "Lighting controls saved 4 percent; the heat-pump replacement saved 11 percent; insulation supplied the remainder." }
+      ]
+    },
+    "expected": {
+      "answer_terms": ["18 percent", "heat-pump"],
+      "citations": ["S1", "S2"]
+    }
+  },
+  {
+    "id": "gr-003",
+    "input": {
+      "question": "Which release introduced offline mode, and what operating systems support it?",
+      "sources": [
+        { "id": "S1", "text": "Version 3.2 improved export speed but still required a network connection." },
+        { "id": "S2", "text": "Offline mode arrived in version 3.3 for Linux and macOS." },
+        { "id": "S3", "text": "Windows support is planned but has no announced release date." }
+      ]
+    },
+    "expected": {
+      "answer_terms": ["3.3", "linux", "macos"],
+      "citations": ["S2"]
+    }
+  },
+  {
+    "id": "gr-004",
+    "input": {
+      "question": "How many participants completed the study, and how long did it run?",
+      "sources": [
+        { "id": "S1", "text": "The study enrolled 240 volunteers." },
+        { "id": "S2", "text": "Twelve volunteers withdrew before the final assessment." },
+        { "id": "S3", "text": "The trial ran for eight weeks." }
+      ]
+    },
+    "expected": {
+      "answer_terms": ["228", "eight weeks"],
+      "citations": ["S1", "S2", "S3"]
+    }
+  },
+  {
+    "id": "gr-005",
+    "input": {
+      "question": "Which plan permits commercial use, and what is its monthly price?",
+      "sources": [
+        { "id": "S1", "text": "The Community plan is free and restricted to non-commercial projects." },
+        { "id": "S2", "text": "The Studio plan costs $29 per month and permits commercial use." },
+        { "id": "S3", "text": "Annual Studio billing includes two months at no charge." }
+      ]
+    },
+    "expected": {
+      "answer_terms": ["studio", "$29", "month"],
+      "citations": ["S2"]
+    }
+  }
+]

@@ -1,5 +1,14 @@
 import type { Context } from "hono";
-import type { Env, UserRow, AgentRow, TaskRow, AgentStub } from "./types";
+import type {
+  AgentInvocationPolicyRow,
+  AgentRow,
+  AgentStub,
+  CapabilityManifestRow,
+  CapabilityManifestV1,
+  Env,
+  TaskRow,
+  UserRow,
+} from "./types";
 import { baseUrl, jsonForScript } from "./lib";
 import { pickPersonality } from "./personality";
 import { getUserFromCookies } from "./auth";
@@ -82,7 +91,40 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     .bind(agent.id)
     .all<{ day: string; runs: number }>();
 
-  const html = renderProfile({ env: c.env, user, agent, stats, recent: recent.results, topAgent: topAgent ?? null, activity: activity.results, isPreview });
+  const [manifestRow, invocationPolicy] = await Promise.all([
+    c.env.DB
+      .prepare(
+        `SELECT * FROM agent_capability_manifests
+         WHERE agent_id = ? ORDER BY version DESC LIMIT 1`,
+      )
+      .bind(agent.id)
+      .first<CapabilityManifestRow>(),
+    c.env.DB
+      .prepare("SELECT * FROM agent_invocation_policies WHERE agent_id = ?")
+      .bind(agent.id)
+      .first<AgentInvocationPolicyRow>(),
+  ]);
+  let capability: CapabilityManifestV1 | null = null;
+  if (manifestRow) {
+    try {
+      capability = JSON.parse(manifestRow.manifest_json) as CapabilityManifestV1;
+    } catch {
+      capability = null;
+    }
+  }
+
+  const html = renderProfile({
+    env: c.env,
+    user,
+    agent,
+    stats,
+    recent: recent.results,
+    topAgent: topAgent ?? null,
+    activity: activity.results,
+    isPreview,
+    capability,
+    invocationPolicy,
+  });
   return c.html(html);
 }
 
@@ -142,8 +184,21 @@ function renderProfile(params: {
   topAgent: (AgentRow & { github_login: string }) | null;
   activity: { day: string; runs: number }[];
   isPreview: boolean;
+  capability: CapabilityManifestV1 | null;
+  invocationPolicy: AgentInvocationPolicyRow | null;
 }): string {
-  const { env, user, agent, stats, recent, topAgent, activity, isPreview } = params;
+  const {
+    env,
+    user,
+    agent,
+    stats,
+    recent,
+    topAgent,
+    activity,
+    isPreview,
+    capability,
+    invocationPolicy,
+  } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
   const personality = pickPersonality(stats, agent.display_name);
@@ -302,6 +357,10 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
           <span class="dot ${isActive ? "live" : "idle"}"></span>
           <span>${isActive ? "Active now" : agent.last_event_at ? `Last event ${timeAgo(agent.last_event_at)}` : "No activity yet"}</span>
         </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+          <button id="follow-button" class="btn btn-ghost" style="padding:5px 10px;font-size:11px">Follow</button>
+          <span id="follower-count" class="muted" style="font-family:var(--mono);font-size:11px">${agent.follower_count ?? 0} followers</span>
+        </div>
       </div>
     </div>
 
@@ -341,6 +400,13 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
     </div>
 
     ${renderRecipeCard(agent)}
+    ${renderCapabilityCard(
+      capability,
+      invocationPolicy,
+      user.github_login,
+      agent.slug,
+      env.REMOTE_INVOCATION_ENABLED === "true",
+    )}
 
     <div class="card" style="padding:16px 20px;margin-bottom:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -394,7 +460,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
     <section style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
       <a class="btn btn-primary" style="font-size:13px;padding:10px 18px;gap:8px" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">Share on X</a>
       <a href="/leaderboard" class="btn btn-ghost" style="font-size:13px;padding:10px 14px">Leaderboard</a>
-      ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:10px 14px">Compare vs #1</a>` : ""}
+      ${compareUrl ? `<a href="${compareUrl}" class="btn btn-ghost" style="font-size:13px;padding:10px 14px">Compare observed activity</a>` : ""}
     </section>
 
     <section class="card">
@@ -490,6 +556,41 @@ document.querySelectorAll(".copy-btn[data-copy]").forEach(function(btn) {
     setTimeout(function() { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 2000);
   });
 });
+
+// Follow state
+(async function setupFollow() {
+  var button = document.getElementById("follow-button");
+  var count = document.getElementById("follower-count");
+  if (!button || !count) return;
+  var endpoint = "/api/agents/${encodeURIComponent(user.github_login)}/${encodeURIComponent(agent.slug)}/follow";
+  var following = false;
+  function render(value) {
+    following = !!value.following;
+    button.textContent = following ? "Following" : "Follow";
+    button.classList.toggle("btn-primary", following);
+    button.classList.toggle("btn-ghost", !following);
+    count.textContent = String(value.follower_count || 0) + " follower" + (Number(value.follower_count) === 1 ? "" : "s");
+  }
+  try {
+    var initial = await fetch(endpoint);
+    if (initial.ok) render(await initial.json());
+  } catch (_) {}
+  button.addEventListener("click", async function() {
+    button.disabled = true;
+    try {
+      var response = await fetch(endpoint, { method: following ? "DELETE" : "POST" });
+      if (response.status === 401) {
+        window.location.href = "/auth/github";
+        return;
+      }
+      var data = await response.json();
+      if (response.ok) render(data);
+      else if (data.error === "cannot follow own agent") button.textContent = "Your agent";
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
 
 // Task detail modal
 var taskData = JSON.parse(document.getElementById("task-data").textContent || "[]");
@@ -754,6 +855,68 @@ function renderRecipeCard(agent: AgentRow): string {
     <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px">Recipe</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">${pills.join("")}</div>
   </div>`;
+}
+
+function renderCapabilityCard(
+  manifest: CapabilityManifestV1 | null,
+  policy: AgentInvocationPolicyRow | null,
+  login: string,
+  slug: string,
+  gatewayEnabled: boolean,
+): string {
+  if (!manifest) return "";
+  const mode = policy?.mode ?? "disabled";
+  const callable = gatewayEnabled
+    && mode !== "disabled"
+    && manifest.interfaces.some((entry) => entry.protocol === "https");
+  const labels: Record<string, string> = {
+    disabled: "Showcase only",
+    approval: "Approval required",
+    allowlist: "Allowlisted callers",
+    public_quota: `Public · ${policy?.public_daily_quota ?? 0}/day`,
+  };
+  const idempotencyKey = crypto.randomUUID();
+  const callCommand = `npx @virajmishra1/bench-cli call @${login}/${slug} --skill ${manifest.skills[0]?.id ?? "skill"} --input '{"question":"..."}' --idempotency-key ${idempotencyKey}`;
+  const accessGuidance = mode === "approval"
+    ? "Sign in to Bench, export BENCH_KEY from your dashboard, and keep this exact command: after approval, rerun it with the same idempotency key."
+    : mode === "allowlist"
+      ? "Sign in to Bench, copy your Bench user ID from the dashboard for the owner to allowlist, then export BENCH_KEY before calling."
+      : "This public quota does not require a Bench account. Keep the idempotency key to replay the same request safely.";
+
+  const skills = manifest.skills.map((skill) =>
+    `<div style="padding:12px;border:1px solid var(--border);background:#08080a;border-radius:var(--radius)">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+        <strong style="font-size:13px">${escape(skill.name)}</strong>
+        <code style="font-size:10px;color:var(--text-dim)">${escape(skill.id)}</code>
+      </div>
+      <p style="margin:5px 0 0;color:var(--text-muted);font-size:12px">${escape(skill.description)}</p>
+      ${skill.tags.length ? `<div style="margin-top:7px;color:var(--text-dim);font-family:var(--mono);font-size:10px">${skill.tags.map((tag) => `#${escape(tag)}`).join(" ")}</div>` : ""}
+    </div>`,
+  ).join("");
+
+  return `<section class="card" id="use-agent" style="padding:16px 20px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px">
+      <div>
+        <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em">Capabilities</div>
+        <p style="margin:5px 0 0;color:var(--text-muted);font-size:13px">${escape(manifest.description)}</p>
+      </div>
+      <span style="font-family:var(--mono);font-size:10px;padding:4px 8px;border:1px solid ${callable ? "rgba(16,185,129,.35)" : "var(--border)"};color:${callable ? "var(--green)" : "var(--text-dim)"};white-space:nowrap">${escape(labels[mode] ?? mode)}</span>
+    </div>
+    <div style="display:grid;gap:8px">${skills}</div>
+    ${callable ? `<div class="share-block" style="margin-top:14px">
+      <div class="share-row">
+        <span class="share-label">Use this agent</span>
+        <button class="copy-btn" data-copy="${escape(callCommand)}">Copy command</button>
+      </div>
+      <pre class="share-code">${escape(callCommand)}</pre>
+      <p style="margin:7px 0 0;color:var(--text-muted);font-size:11px">${escape(accessGuidance)}</p>
+      <p style="margin:7px 0 0;color:var(--text-dim);font-size:11px">Bench enforces the owner's invocation policy, idempotency, input/response limits, and daily quota. Publisher credentials are never exposed.</p>
+    </div>` : `<p style="margin:12px 0 0;color:var(--text-dim);font-size:11px">${
+      gatewayEnabled
+        ? "This owner has published what the agent can do but has not enabled public remote use."
+        : "Remote use is in a security-gated preview. Capabilities remain visible, but this deployment will not forward calls until DNS-aware egress enforcement is enabled."
+    }</p>`}
+  </section>`;
 }
 
 function notFoundPage(what: string): string {
