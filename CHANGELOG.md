@@ -18,6 +18,8 @@ All notable changes to Bench are recorded here.
 - JSON OTLP trace ingestion for current GenAI operation names.
 - Grounded Research v1: a checked-in deterministic benchmark contract,
   five cases, a versioned grader, registry schema, and read-only public APIs.
+- A public, read-only Streamable HTTP MCP server with task/capability search,
+  public agent details, and verified benchmark contracts.
 - TypeScript and Python SDK recipe metadata:
   - `model`
   - `framework`

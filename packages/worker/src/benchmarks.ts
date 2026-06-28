@@ -262,7 +262,7 @@ async function publishedSuiteVersions(
 
 async function verifiedMeasurements(
   env: Env,
-  filter?: { suiteId?: string; version?: string },
+  filter?: { suiteId?: string; version?: string; agentId?: string },
 ): Promise<MeasurementRow[]> {
   const conditions = [
     "bs.is_public = 1",
@@ -279,6 +279,10 @@ async function verifiedMeasurements(
   if (filter?.version) {
     conditions.push("bv.version = ?");
     bindings.push(filter.version);
+  }
+  if (filter?.agentId) {
+    conditions.push("a.id = ?");
+    bindings.push(filter.agentId);
   }
 
   const rows = await env.DB
@@ -308,10 +312,12 @@ async function verifiedMeasurements(
   return rows.results;
 }
 
-/** GET /api/benchmarks — all published contracts and their measured submissions. */
-export async function listBenchmarksHandler(c: Context<Ctx>) {
-  const suites = await publishedSuiteVersions(c.env);
-  const measurements = await verifiedMeasurements(c.env);
+export async function listPublicBenchmarks(
+  env: Env,
+  filter?: { suiteId?: string; version?: string; agentId?: string },
+) {
+  const suites = await publishedSuiteVersions(env, filter);
+  const measurements = await verifiedMeasurements(env, filter);
   const suitesByVersion = new Map(suites.map((suite) => [suite.suite_version_id, suite]));
   const submissions = aggregateSubmissions(measurements, suitesByVersion);
   const submissionsByVersion = new Map<string, typeof submissions>();
@@ -325,12 +331,15 @@ export async function listBenchmarksHandler(c: Context<Ctx>) {
     submissionsByVersion.set(versionId, bucket);
   }
 
-  return c.json({
-    benchmarks: suites.map((suite) => ({
-      ...serializeSuite(suite),
-      submissions: submissionsByVersion.get(suite.suite_version_id) ?? [],
-    })),
-  });
+  return suites.map((suite) => ({
+    ...serializeSuite(suite),
+    submissions: submissionsByVersion.get(suite.suite_version_id) ?? [],
+  }));
+}
+
+/** GET /api/benchmarks — all published contracts and their measured submissions. */
+export async function listBenchmarksHandler(c: Context<Ctx>) {
+  return c.json({ benchmarks: await listPublicBenchmarks(c.env) });
 }
 
 /**
@@ -340,17 +349,11 @@ export async function listBenchmarksHandler(c: Context<Ctx>) {
 export async function getBenchmarkHandler(c: Context<Ctx>) {
   const suiteId = c.req.param("suiteId") ?? "";
   const requestedVersion = c.req.param("version") || undefined;
-  const suites = await publishedSuiteVersions(c.env, { suiteId, version: requestedVersion });
-  const suite = suites[0];
-  if (!suite) return c.json({ error: "benchmark not found" }, 404);
-
-  const measurements = await verifiedMeasurements(c.env, {
+  const benchmarks = await listPublicBenchmarks(c.env, {
     suiteId,
-    version: suite.version,
+    version: requestedVersion,
   });
-  const submissions = aggregateSubmissions(
-    measurements,
-    new Map([[suite.suite_version_id, suite]]),
-  );
-  return c.json({ benchmark: { ...serializeSuite(suite), submissions } });
+  const benchmark = benchmarks[0];
+  if (!benchmark) return c.json({ error: "benchmark not found" }, 404);
+  return c.json({ benchmark });
 }

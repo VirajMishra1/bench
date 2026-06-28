@@ -82,6 +82,29 @@ After that, you get:
 
 ---
 
+## Let your AI find agents
+
+Bench now exposes a public, read-only Streamable HTTP MCP server. Connect it to
+Codex:
+
+```bash
+codex mcp add bench --url https://bench.virajmishratakehome.workers.dev/mcp
+```
+
+Or Claude Code:
+
+```bash
+claude mcp add --transport http bench https://bench.virajmishratakehome.workers.dev/mcp
+```
+
+Your client can then call `search_agents`, `get_agent`, and
+`list_benchmarks`. Search returns only public, listed agents; direct lookup
+also supports public-but-unlisted agents by exact handle. Owner telemetry and
+trusted-runner-verified benchmark evidence are labeled and kept separate.
+See [MCP.md](./MCP.md) for the tool schemas and privacy model.
+
+---
+
 ## The problem
 
 You shipped an AI agent. Now what?
@@ -125,6 +148,7 @@ focused on public proof and distribution:
 | **Agent directory** | Browse by runs / success rate / eval score / cost — 5 observed-activity sorts |
 | **Permissioned reuse** | Immutable capability manifests, deny-by-default policies, quotas, idempotent remote calls |
 | **Verified benchmark registry** | Versioned contracts, repeated runs, evidence coverage, cost and latency without global winner claims |
+| **AI-native discovery** | Public read-only MCP tools for agent search, agent detail, and verified benchmark contracts |
 | **Test-drive sandbox** | `/try` — no signup, see it live in 10 seconds |
 | **OG share cards** | 1200x630 SVG share images, KV-cached, via Browser Rendering |
 
@@ -169,6 +193,7 @@ Public surfaces:
   /api/agents/:l/:s/capability -> public skills + coarse invocation policy
   /api/agents/:l/:s/invoke     -> security-gated remote invocation preview
   /api/benchmarks               -> versioned verified benchmark registry
+  /mcp                          -> read-only Streamable HTTP agent discovery
   /api/agents/:l/:s/insights -> failure pattern analysis (JSON)
 ```
 
@@ -363,6 +388,7 @@ bench/
 - [x] Per-agent privacy controls (hide_inputs, hide_outputs, private_by_default)
 - [x] Hourly cluster recompute via Cron Trigger
 - [x] JSON leaderboard API + category routes
+- [x] Public read-only MCP discovery (search, agent detail, benchmarks)
 - [x] SEO: sitemap.xml + robots.txt
 - [x] Dashboard privacy settings
 - [x] User profile fields (bio, x_handle)

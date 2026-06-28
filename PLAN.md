@@ -1,6 +1,6 @@
 # Bench — Execution Plan
 
-Last updated: 2026-06-27
+Last updated: 2026-06-28
 
 This is the canonical handoff document for humans and AI coding agents. Read it
 before changing the product. Update its checkboxes and progress log whenever a
@@ -314,9 +314,12 @@ Suggested tables:
 
 ### P2.3 Honest discovery
 
-- [ ] Search by task/skill rather than only agent name.
-- [ ] Filter by verified status, reusable/callable status, license, framework,
-      model, cost, latency, and recency.
+- [x] Search by task/skill rather than only agent name. The public MCP
+      `search_agents` tool searches profile, recipe, and capability metadata.
+- [x] Filter by verified status, reusable configuration, framework, and model;
+      sort by verified evidence, runs, or recency.
+- [ ] Add license, cost, latency, and live-callable filters once those fields
+      have comparable contracts rather than ambiguous lifetime values.
 - [ ] Rank only within the same benchmark suite/version.
 - [ ] Add "similar agents" and task-specific comparisons.
 - [ ] Remove global winner language unsupported by controlled evidence.
@@ -335,8 +338,10 @@ Start with remote endpoints. Do not host arbitrary repositories in this phase.
 - [ ] Use a Durable Object for per-agent concurrency and streaming state.
 - [x] Record invocation evidence separately from owner-submitted telemetry.
 - [x] Add `bench call @owner/agent --skill ...`.
-- [ ] Publish an MCP server with `search_agents`, `get_agent`, and
-      `invoke_agent`.
+- [x] Publish a read-only MCP server with `search_agents`, `get_agent`, and
+      `list_benchmarks`.
+- [ ] Add `invoke_agent` to MCP only after the production egress binding is
+      configured and independently verified.
 - [ ] Preserve lineage and attribution for every fork/remix.
 
 Security requirements:

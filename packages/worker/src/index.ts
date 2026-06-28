@@ -38,6 +38,7 @@ import {
   remoteInvocationHandler,
 } from "./remote_invocation";
 import { listBenchmarksHandler, getBenchmarkHandler } from "./benchmarks";
+import { benchMcpHandler } from "./mcp";
 import { otlpTraceIngestHandler } from "./otlp_ingest";
 import {
   patchAgentHandler,
@@ -66,6 +67,21 @@ const app = new Hono<Ctx>();
 
 app.use("/api/*", cors());
 app.use("/ingest", cors());
+app.use("/mcp", cors({
+  origin: "*",
+  allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
+  allowHeaders: [
+    "Content-Type",
+    "Accept",
+    "Mcp-Session-Id",
+    "Mcp-Protocol-Version",
+    "Last-Event-ID",
+  ],
+  exposeHeaders: ["Mcp-Session-Id", "Mcp-Protocol-Version"],
+}));
+
+// ── Public MCP discovery (read-only, stateless Streamable HTTP) ─────
+app.all("/mcp", (c) => benchMcpHandler(c.req.raw, c.env));
 
 // ── Health ───────────────────────────────────────────────────────────
 app.get("/api/health", (c) =>
