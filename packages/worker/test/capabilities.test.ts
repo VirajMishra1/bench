@@ -8,12 +8,17 @@ import { DatabaseSync } from "node:sqlite";
 import {
   getOwnerCapabilityHandler,
   getPublicCapabilityHandler,
+  importA2ACard,
+  postImportManifestHandler,
+  postVerifyEndpointHandler,
+  postVerifyRepoHandler,
   putOwnerCapabilityManifestHandler,
   putOwnerInvocationPolicyHandler,
   serializeOwnerPolicy,
   serializePublicPolicy,
   validateCapabilityManifest,
   validateInvocationPolicy,
+  validateProvenance,
 } from "../src/capabilities";
 import type { Env, UserRow } from "../src/types";
 
@@ -331,6 +336,272 @@ test("handlers append versions and keep owner policy details off the public rout
     });
     await getPublicCapabilityHandler(privatePublicRequest.context as any);
     assert.equal(privatePublicRequest.response().status, 404);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("provenance validation accepts well-formed claims and rejects unsafe ones", () => {
+  const empty = validateProvenance(null);
+  assert.deepEqual(empty, {
+    ok: true,
+    value: { source_repository: null, license: null, provider_name: null },
+  });
+
+  const valid = validateProvenance({
+    source_repository: "https://github.com/acme/research-agent",
+    license: "MIT",
+    provider_name: "Acme Corp",
+  });
+  assert.deepEqual(valid, {
+    ok: true,
+    value: {
+      source_repository: "https://github.com/acme/research-agent",
+      license: "MIT",
+      provider_name: "Acme Corp",
+    },
+  });
+
+  assert.equal(validateProvenance({ extra: "nope" }).ok, false);
+  assert.equal(validateProvenance({ source_repository: "https://gitlab.com/acme/agent" }).ok, false);
+  assert.equal(validateProvenance({ source_repository: "not a url" }).ok, false);
+  assert.equal(validateProvenance({ license: "this is not a license id at all" }).ok, false);
+});
+
+const validAgentCard = {
+  name: "Research Bot",
+  description: "Researches a question and returns a cited report.",
+  url: "https://agent.example.com/a2a",
+  provider: { organization: "Acme Corp" },
+  license: "Apache-2.0",
+  skills: [
+    {
+      id: "web-research",
+      name: "Web research",
+      description: "Find and synthesize primary sources.",
+      tags: ["research"],
+      inputModes: ["text/plain"],
+      outputModes: ["text/markdown"],
+    },
+  ],
+};
+
+test("A2A agent card import maps camelCase fields onto the bench manifest shape", () => {
+  const imported = importA2ACard(validAgentCard);
+  assert.equal(imported.ok, true);
+  if (!imported.ok) return;
+  assert.equal(imported.value.manifest.skills[0].input_modes[0], "text/plain");
+  assert.equal(imported.value.manifest.interfaces[0].url, "https://agent.example.com/a2a");
+  assert.equal(imported.value.provenance.provider_name, "Acme Corp");
+  assert.equal(imported.value.provenance.license, "Apache-2.0");
+  assert.equal(imported.value.provenance.source_repository, null);
+});
+
+test("A2A agent card import rejects cards without skills and unsafe interface urls", () => {
+  assert.equal(importA2ACard({ ...validAgentCard, skills: [] }).ok, false);
+  assert.equal(importA2ACard({ ...validAgentCard, url: "https://localhost/a2a" }).ok, false);
+});
+
+test("manifest publishing stores provenance alongside the immutable version", async () => {
+  const sqlite = freshDb();
+  try {
+    const request = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: {
+        ...validManifest,
+        provenance: { source_repository: "https://github.com/acme/research-agent", license: "MIT" },
+      },
+    });
+    await putOwnerCapabilityManifestHandler(request.context as any);
+    assert.equal(request.response().status, 201);
+    assert.equal(request.response().body.manifest.provenance.source_repository, "https://github.com/acme/research-agent");
+    assert.equal(request.response().body.manifest.provenance.license, "MIT");
+
+    const rejected = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: { ...validManifest, provenance: { source_repository: "ftp://not-github" } },
+    });
+    await putOwnerCapabilityManifestHandler(rejected.context as any);
+    assert.equal(rejected.response().status, 400);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("importing an inline A2A agent card publishes a new manifest version", async () => {
+  const sqlite = freshDb();
+  try {
+    const request = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: { card: validAgentCard },
+    });
+    await postImportManifestHandler(request.context as any);
+    assert.equal(request.response().status, 201);
+    assert.equal(request.response().body.manifest.version, 1);
+    assert.equal(request.response().body.manifest.provenance.provider_name, "Acme Corp");
+  } finally {
+    sqlite.close();
+  }
+});
+
+async function withMockedFetch<T>(impl: typeof fetch, fn: () => Promise<T>): Promise<T> {
+  const original = globalThis.fetch;
+  globalThis.fetch = impl;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test("importing an A2A agent card by url fetches it under SSRF guards", async () => {
+  const sqlite = freshDb();
+  try {
+    const calls: string[] = [];
+    await withMockedFetch(
+      (async (url: string) => {
+        calls.push(url);
+        return new Response(JSON.stringify(validAgentCard), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }) as typeof fetch,
+      async () => {
+        const request = fakeContext({
+          sqlite,
+          params: { slug: "bot" },
+          owner: true,
+          body: { url: "https://agent.example.com/.well-known/agent-card.json" },
+        });
+        await postImportManifestHandler(request.context as any);
+        assert.equal(request.response().status, 201);
+      },
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0], "https://agent.example.com/.well-known/agent-card.json");
+
+    const blocked = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: { url: "https://localhost/agent-card.json" },
+    });
+    await postImportManifestHandler(blocked.context as any);
+    assert.equal(blocked.response().status, 400);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("repository ownership verification checks a signed file at a hardcoded GitHub raw host", async () => {
+  const sqlite = freshDb();
+  try {
+    const publish = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: {
+        ...validManifest,
+        provenance: { source_repository: "https://github.com/acme/research-agent" },
+      },
+    });
+    await putOwnerCapabilityManifestHandler(publish.context as any);
+    const version = publish.response().body.manifest.version;
+
+    const failing = await withMockedFetch(
+      (async () => new Response("nope", { status: 404 })) as typeof fetch,
+      async () => {
+        const request = fakeContext({
+          sqlite,
+          params: { slug: "bot", version: String(version) },
+          owner: true,
+          body: {},
+        });
+        await postVerifyRepoHandler(request.context as any);
+        return request.response();
+      },
+    );
+    assert.equal(failing.body.verification.status, "failed");
+    const token = failing.body.verification.challenge_token;
+    assert.ok(token);
+
+    const succeeding = await withMockedFetch(
+      (async (url: string) => {
+        assert.match(url as string, /^https:\/\/raw\.githubusercontent\.com\/acme\/research-agent\/HEAD\//);
+        return new Response(`bench-verify=${token}\n`, { status: 200 });
+      }) as typeof fetch,
+      async () => {
+        const request = fakeContext({
+          sqlite,
+          params: { slug: "bot", version: String(version) },
+          owner: true,
+          body: {},
+        });
+        await postVerifyRepoHandler(request.context as any);
+        return request.response();
+      },
+    );
+    assert.equal(succeeding.body.verification.status, "verified");
+    assert.equal(succeeding.body.verification.challenge_token, token);
+
+    const owner = fakeContext({ sqlite, params: { slug: "bot" }, owner: true });
+    await getOwnerCapabilityHandler(owner.context as any);
+    assert.equal(owner.response().body.verification.repository_verified, true);
+    assert.equal(owner.response().body.verification.endpoint_verified, false);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("endpoint ownership verification only accepts a target already published in the manifest", async () => {
+  const sqlite = freshDb();
+  try {
+    const publish = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: validManifest,
+    });
+    await putOwnerCapabilityManifestHandler(publish.context as any);
+    const version = publish.response().body.manifest.version;
+
+    const rejected = fakeContext({
+      sqlite,
+      params: { slug: "bot", version: String(version) },
+      owner: true,
+      body: { interface_url: "https://attacker.example.com/a2a" },
+    });
+    await postVerifyEndpointHandler(rejected.context as any);
+    assert.equal(rejected.response().status, 400);
+
+    const result = await withMockedFetch(
+      (async (url: string) => {
+        const token = (url as string).split("/").pop();
+        return new Response(`${token}\n`, { status: 200 });
+      }) as typeof fetch,
+      async () => {
+        const request = fakeContext({
+          sqlite,
+          params: { slug: "bot", version: String(version) },
+          owner: true,
+          body: {},
+        });
+        await postVerifyEndpointHandler(request.context as any);
+        return request.response();
+      },
+    );
+    assert.equal(result.body.verification.status, "verified");
+
+    const publicRequest = fakeContext({ sqlite, params: { login: "owner", slug: "bot" }, owner: false });
+    await getPublicCapabilityHandler(publicRequest.context as any);
+    assert.equal(publicRequest.response().body.verification.endpoint_verified, true);
+    assert.equal(publicRequest.response().body.live_callable, false);
   } finally {
     sqlite.close();
   }

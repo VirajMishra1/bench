@@ -77,13 +77,38 @@ export interface CapabilityManifestV1 {
   interfaces: CapabilityInterface[];
 }
 
+/** Provenance and ownership claims for a manifest version. Optional and additive. */
+export interface CapabilityProvenance {
+  source_repository: string | null;
+  license: string | null;
+  provider_name: string | null;
+}
+
 export interface CapabilityManifestRow {
   id: string;
   agent_id: string;
   version: number;
   schema_version: "1";
   manifest_json: string;
+  provenance_json: string | null;
+  r2_key: string | null;
   created_at: string;
+}
+
+export type ManifestVerificationKind = "repository" | "endpoint";
+export type ManifestVerificationMethod = "signed_file" | "http_challenge";
+export type ManifestVerificationStatus = "pending" | "verified" | "failed";
+
+export interface AgentManifestVerificationRow {
+  agent_id: string;
+  manifest_version: number;
+  kind: ManifestVerificationKind;
+  method: ManifestVerificationMethod;
+  target: string;
+  challenge_token: string;
+  status: ManifestVerificationStatus;
+  verified_at: string | null;
+  updated_at: string;
 }
 
 export type InvocationPolicyMode =

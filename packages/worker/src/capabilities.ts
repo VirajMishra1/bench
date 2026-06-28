@@ -9,18 +9,21 @@
 import type { Context } from "hono";
 import type {
   AgentInvocationPolicyRow,
+  AgentManifestVerificationRow,
   AgentRow,
   CapabilityInterface,
   CapabilityInterfaceProtocol,
   CapabilityManifestRow,
   CapabilityManifestV1,
+  CapabilityProvenance,
   CapabilitySkill,
   Env,
   InvocationPolicyInput,
   InvocationPolicyMode,
+  ManifestVerificationKind,
   UserRow,
 } from "./types";
-import { nowIso, uid } from "./lib";
+import { nowIso, safeJson, uid } from "./lib";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 
@@ -55,6 +58,13 @@ const INTERFACE_PROTOCOLS = new Set<CapabilityInterfaceProtocol>(["a2a", "mcp", 
 const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/;
 const SKILL_ID = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 const USER_ID = /^user_[A-Za-z0-9_-]{1,64}$/;
+const PROVENANCE_KEYS = new Set(["source_repository", "license", "provider_name"]);
+// GitHub usernames: 1-39 chars, alphanumeric/hyphen, no leading/trailing hyphen
+// is not fully enforced here — we only need a bound tight enough to make the
+// later raw.githubusercontent.com path interpolation injection-proof.
+const GITHUB_REPO_URL = /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/?$/;
+const LICENSE_ID = /^[A-Za-z0-9.+-]{1,40}$/;
+const MAX_CHALLENGE_RESPONSE_BYTES = 4096;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -276,6 +286,146 @@ export function validateCapabilityManifest(value: unknown): ValidationResult<Cap
   };
 }
 
+/** Provenance is optional and additive — every field may be omitted. */
+export function validateProvenance(value: unknown): ValidationResult<CapabilityProvenance> {
+  if (value == null) {
+    return { ok: true, value: { source_repository: null, license: null, provider_name: null } };
+  }
+  if (!isRecord(value)) return { ok: false, error: "provenance must be an object" };
+  const extra = unknownKey(value, PROVENANCE_KEYS);
+  if (extra) return { ok: false, error: `provenance contains unknown field "${extra}"` };
+
+  let sourceRepository: string | null = null;
+  if (value.source_repository != null) {
+    const cleaned = cleanRequiredString(value.source_repository, "provenance.source_repository", 200);
+    if (!cleaned.ok) return cleaned;
+    if (!GITHUB_REPO_URL.test(cleaned.value)) {
+      return { ok: false, error: "provenance.source_repository must look like https://github.com/owner/repo" };
+    }
+    sourceRepository = cleaned.value.replace(/\/$/, "");
+  }
+
+  let license: string | null = null;
+  if (value.license != null) {
+    const cleaned = cleanRequiredString(value.license, "provenance.license", 40);
+    if (!cleaned.ok) return cleaned;
+    if (!LICENSE_ID.test(cleaned.value)) {
+      return { ok: false, error: "provenance.license must be a short SPDX-style identifier" };
+    }
+    license = cleaned.value;
+  }
+
+  let providerName: string | null = null;
+  if (value.provider_name != null) {
+    const cleaned = cleanRequiredString(value.provider_name, "provenance.provider_name", 80);
+    if (!cleaned.ok) return cleaned;
+    providerName = cleaned.value;
+  }
+
+  return { ok: true, value: { source_repository: sourceRepository, license, provider_name: providerName } };
+}
+
+function parseGithubRepo(url: string): { owner: string; repo: string } | null {
+  const match = GITHUB_REPO_URL.exec(url);
+  if (!match) return null;
+  return { owner: match[1], repo: match[2] };
+}
+
+/** Reads at most `max` bytes regardless of what Content-Length claims. */
+async function readBoundedText(response: Response, max: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return (await response.text()).slice(0, max);
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      break;
+    }
+  }
+  const bytes = new Uint8Array(Math.min(total, max));
+  let offset = 0;
+  for (const chunk of chunks) {
+    if (offset >= bytes.length) break;
+    const take = Math.min(chunk.byteLength, bytes.length - offset);
+    bytes.set(chunk.subarray(0, take), offset);
+    offset += take;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/** Maps a subset of the official A2A Agent Card spec onto our manifest + provenance. */
+export function importA2ACard(
+  value: unknown,
+): ValidationResult<{ manifest: CapabilityManifestV1; provenance: CapabilityProvenance }> {
+  if (!isRecord(value)) return { ok: false, error: "agent card must be an object" };
+
+  const descriptionSource = value.description ?? value.name;
+  const description = cleanRequiredString(descriptionSource, "description", 500);
+  if (!description.ok) return description;
+
+  if (!Array.isArray(value.skills) || value.skills.length < 1 || value.skills.length > 25) {
+    return { ok: false, error: "agent card skills must contain 1-25 items" };
+  }
+  const skills: CapabilitySkill[] = [];
+  const skillIds = new Set<string>();
+  for (let i = 0; i < value.skills.length; i++) {
+    const entry = value.skills[i];
+    const mapped = isRecord(entry)
+      ? validateSkill(
+          {
+            id: entry.id,
+            name: entry.name,
+            description: entry.description,
+            tags: entry.tags ?? [],
+            input_modes: entry.inputModes ?? ["text/plain"],
+            output_modes: entry.outputModes ?? ["text/plain"],
+            examples: entry.examples ?? [],
+          },
+          i,
+        )
+      : ({ ok: false, error: `skills[${i}] must be an object` } as const);
+    if (!mapped.ok) return mapped;
+    if (skillIds.has(mapped.value.id)) {
+      return { ok: false, error: `skills contains duplicate id "${mapped.value.id}"` };
+    }
+    skillIds.add(mapped.value.id);
+    skills.push(mapped.value);
+  }
+
+  const interfaces: CapabilityInterface[] = [];
+  if (typeof value.url === "string" && value.url) {
+    const iface = validateInterface({ protocol: "a2a", url: value.url }, 0);
+    if (!iface.ok) return { ok: false, error: `card url: ${iface.error}` };
+    interfaces.push(iface.value);
+  }
+
+  let providerName: string | null = null;
+  if (isRecord(value.provider) && typeof value.provider.organization === "string") {
+    const cleaned = cleanRequiredString(value.provider.organization, "provider.organization", 80);
+    if (cleaned.ok) providerName = cleaned.value;
+  }
+  // Best-effort import from external data: a malformed license is dropped
+  // rather than rejecting the whole card, unlike validateProvenance's strict
+  // rejection on the owner-authored PUT path.
+  let license: string | null = null;
+  if (typeof value.license === "string" && value.license && LICENSE_ID.test(value.license)) {
+    license = value.license;
+  }
+
+  return {
+    ok: true,
+    value: {
+      manifest: { schema_version: "1", description: description.value, skills, interfaces },
+      provenance: { source_repository: null, license, provider_name: providerName },
+    },
+  };
+}
+
 export function validateInvocationPolicy(value: unknown): ValidationResult<InvocationPolicyInput> {
   if (!isRecord(value)) return { ok: false, error: "policy must be an object" };
   const extra = unknownKey(value, POLICY_KEYS);
@@ -380,9 +530,21 @@ export function serializeManifest(row: CapabilityManifestRow | null) {
   }
   const validated = validateCapabilityManifest(raw);
   if (!validated.ok) return null;
+
+  let provenance: CapabilityProvenance = { source_repository: null, license: null, provider_name: null };
+  if (row.provenance_json) {
+    try {
+      const parsedProvenance = validateProvenance(JSON.parse(row.provenance_json));
+      if (parsedProvenance.ok) provenance = parsedProvenance.value;
+    } catch {
+      // Malformed provenance must not break manifest serialization.
+    }
+  }
+
   return {
     version: row.version,
     created_at: row.created_at,
+    provenance,
     ...validated.value,
   };
 }
@@ -433,6 +595,81 @@ async function latestManifest(env: Env, agentId: string): Promise<CapabilityMani
     .first<CapabilityManifestRow>();
 }
 
+async function manifestVersionRow(
+  env: Env,
+  agentId: string,
+  version: number,
+): Promise<CapabilityManifestRow | null> {
+  return env.DB
+    .prepare(`SELECT * FROM agent_capability_manifests WHERE agent_id = ? AND version = ?`)
+    .bind(agentId, version)
+    .first<CapabilityManifestRow>();
+}
+
+/** Inserts the next immutable manifest version and best-effort archives it to R2. */
+async function insertManifestVersion(
+  env: Env,
+  agent: AgentRow,
+  manifest: CapabilityManifestV1,
+  provenance: CapabilityProvenance,
+): Promise<CapabilityManifestRow | null> {
+  const id = uid("manifest");
+  const createdAt = nowIso();
+  await env.DB
+    .prepare(
+      `INSERT INTO agent_capability_manifests
+         (id, agent_id, version, schema_version, manifest_json, provenance_json, created_at)
+       SELECT ?, ?, COALESCE(MAX(version), 0) + 1, '1', ?, ?, ?
+       FROM agent_capability_manifests WHERE agent_id = ?`,
+    )
+    .bind(id, agent.id, JSON.stringify(manifest), JSON.stringify(provenance), createdAt, agent.id)
+    .run();
+
+  const created = await latestManifest(env, agent.id);
+  if (created && env.ARCHIVE) {
+    const r2Key = `manifests/${agent.id}/v${created.version}.json`;
+    try {
+      await env.ARCHIVE.put(
+        r2Key,
+        JSON.stringify({ manifest, provenance, created_at: createdAt }),
+        { httpMetadata: { contentType: "application/json" } },
+      );
+      await env.DB.prepare("UPDATE agent_capability_manifests SET r2_key = ? WHERE id = ?").bind(r2Key, id).run();
+      created.r2_key = r2Key;
+    } catch {
+      // R2 archival is supplementary evidence storage. D1 already holds the
+      // authoritative manifest_json/provenance_json, so a failed write here
+      // must not block publishing the manifest version itself.
+    }
+  }
+  return created;
+}
+
+async function getVerification(
+  env: Env,
+  agentId: string,
+  version: number,
+  kind: ManifestVerificationKind,
+): Promise<AgentManifestVerificationRow | null> {
+  return env.DB
+    .prepare(
+      `SELECT * FROM agent_manifest_verifications WHERE agent_id = ? AND manifest_version = ? AND kind = ?`,
+    )
+    .bind(agentId, version, kind)
+    .first<AgentManifestVerificationRow>();
+}
+
+async function verificationSummary(env: Env, agentId: string, version: number) {
+  const [repository, endpoint] = await Promise.all([
+    getVerification(env, agentId, version, "repository"),
+    getVerification(env, agentId, version, "endpoint"),
+  ]);
+  return {
+    repository_verified: repository?.status === "verified",
+    endpoint_verified: endpoint?.status === "verified",
+  };
+}
+
 async function invocationPolicy(env: Env, agentId: string): Promise<AgentInvocationPolicyRow> {
   return (
     await env.DB
@@ -462,13 +699,21 @@ export async function getPublicCapabilityHandler(c: Context<Ctx>) {
     .first<AgentRow & { github_login: string }>();
   if (!row) return c.json({ error: "agent not found" }, 404);
 
-  const manifest = serializeManifest(await latestManifest(c.env, row.id));
+  const manifestRow = await latestManifest(c.env, row.id);
+  if (!manifestRow) return c.json({ error: "capability manifest not found" }, 404);
+  const manifest = serializeManifest(manifestRow);
   if (!manifest) return c.json({ error: "capability manifest not found" }, 404);
-  const policy = await invocationPolicy(c.env, row.id);
+  const [policy, verification] = await Promise.all([
+    invocationPolicy(c.env, row.id),
+    verificationSummary(c.env, row.id, manifestRow.version),
+  ]);
+  const publicPolicy = serializePublicPolicy(policy);
   return c.json({
     agent: { login: row.github_login, slug: row.slug, display_name: row.display_name },
     manifest,
-    invocation: serializePublicPolicy(policy),
+    invocation: publicPolicy,
+    verification,
+    live_callable: verification.endpoint_verified && publicPolicy.invocable,
   });
 }
 
@@ -480,9 +725,13 @@ export async function getOwnerCapabilityHandler(c: Context<Ctx>) {
     latestManifest(c.env, agent.id),
     invocationPolicy(c.env, agent.id),
   ]);
+  const verification = manifest
+    ? await verificationSummary(c.env, agent.id, manifest.version)
+    : { repository_verified: false, endpoint_verified: false };
   return c.json({
     manifest: serializeManifest(manifest),
     invocation: serializeOwnerPolicy(policy),
+    verification,
     gateway: {
       available: c.env.REMOTE_INVOCATION_ENABLED === "true" && !!c.env.EGRESS,
       reason: c.env.REMOTE_INVOCATION_ENABLED !== "true"
@@ -500,22 +749,56 @@ export async function putOwnerCapabilityManifestHandler(c: Context<Ctx>) {
   if (!agent) return c.json({ error: "agent not found" }, 404);
   const body = await readBoundedJson(c);
   if (!body.ok) return c.json({ error: body.error }, 400);
-  const manifest = validateCapabilityManifest(body.value);
+  if (!isRecord(body.value)) return c.json({ error: "manifest must be an object" }, 400);
+  const { provenance: provenanceInput, ...manifestFields } = body.value;
+
+  const manifest = validateCapabilityManifest(manifestFields);
   if (!manifest.ok) return c.json({ error: manifest.error }, 400);
+  const provenance = validateProvenance(provenanceInput);
+  if (!provenance.ok) return c.json({ error: provenance.error }, 400);
 
-  const id = uid("manifest");
-  const createdAt = nowIso();
-  await c.env.DB
-    .prepare(
-      `INSERT INTO agent_capability_manifests
-         (id, agent_id, version, schema_version, manifest_json, created_at)
-       SELECT ?, ?, COALESCE(MAX(version), 0) + 1, '1', ?, ?
-       FROM agent_capability_manifests WHERE agent_id = ?`,
-    )
-    .bind(id, agent.id, JSON.stringify(manifest.value), createdAt, agent.id)
-    .run();
+  const created = await insertManifestVersion(c.env, agent, manifest.value, provenance.value);
+  return c.json({ manifest: serializeManifest(created) }, 201);
+}
 
-  const created = await latestManifest(c.env, agent.id);
+/** Owner route: import an A2A Agent Card (inline or fetched) as a new manifest version. */
+export async function postImportManifestHandler(c: Context<Ctx>) {
+  const agent = await ownedAgent(c);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+  const body = await readBoundedJson(c);
+  if (!body.ok) return c.json({ error: body.error }, 400);
+  if (!isRecord(body.value)) return c.json({ error: "request body must be an object" }, 400);
+
+  let card: unknown;
+  if (body.value.card != null) {
+    card = body.value.card;
+  } else if (typeof body.value.url === "string") {
+    const urlCheck = validateInterface({ protocol: "https", url: body.value.url }, 0);
+    if (!urlCheck.ok) return c.json({ error: `url: ${urlCheck.error}` }, 400);
+    let response: Response;
+    try {
+      response = await fetch(urlCheck.value.url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      return c.json({ error: "unable to fetch agent card url" }, 400);
+    }
+    if (!response.ok) return c.json({ error: `agent card url returned ${response.status}` }, 400);
+    const text = await readBoundedText(response, MAX_CHALLENGE_RESPONSE_BYTES);
+    try {
+      card = JSON.parse(text);
+    } catch {
+      return c.json({ error: "agent card url did not return valid JSON" }, 400);
+    }
+  } else {
+    return c.json({ error: "request body must contain card or url" }, 400);
+  }
+
+  const imported = importA2ACard(card);
+  if (!imported.ok) return c.json({ error: imported.error }, 400);
+
+  const created = await insertManifestVersion(c.env, agent, imported.value.manifest, imported.value.provenance);
   return c.json({ manifest: serializeManifest(created) }, 201);
 }
 
@@ -558,5 +841,186 @@ export async function putOwnerInvocationPolicyHandler(c: Context<Ctx>) {
       allowed_caller_ids: JSON.stringify(policy.value.allowed_caller_ids),
       updated_at: updatedAt,
     }),
+  });
+}
+
+function parseManifestVersionParam(c: Context<Ctx>): number | null {
+  const raw = c.req.param("version") ?? "";
+  if (!/^[1-9][0-9]{0,8}$/.test(raw)) return null;
+  return Number(raw);
+}
+
+async function upsertVerificationAttempt(
+  env: Env,
+  agentId: string,
+  version: number,
+  kind: ManifestVerificationKind,
+  method: AgentManifestVerificationRow["method"],
+  target: string,
+  matched: boolean,
+): Promise<AgentManifestVerificationRow> {
+  const existing = await getVerification(env, agentId, version, kind);
+  const challengeToken = existing && existing.target === target ? existing.challenge_token : uid("chal");
+  const status = matched ? "verified" : "failed";
+  const updatedAt = nowIso();
+  await env.DB
+    .prepare(
+      `INSERT INTO agent_manifest_verifications
+         (agent_id, manifest_version, kind, method, target, challenge_token, status, verified_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(agent_id, manifest_version, kind) DO UPDATE SET
+         method = excluded.method,
+         target = excluded.target,
+         challenge_token = excluded.challenge_token,
+         status = excluded.status,
+         verified_at = excluded.verified_at,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(
+      agentId,
+      version,
+      kind,
+      method,
+      target,
+      challengeToken,
+      status,
+      matched ? updatedAt : null,
+      updatedAt,
+    )
+    .run();
+  return {
+    agent_id: agentId,
+    manifest_version: version,
+    kind,
+    method,
+    target,
+    challenge_token: challengeToken,
+    status,
+    verified_at: matched ? updatedAt : null,
+    updated_at: updatedAt,
+  };
+}
+
+/** Fetches a challenge target and returns its bounded body text, or null on any failure. */
+async function fetchChallengeResponse(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) return null;
+    return await readBoundedText(response, MAX_CHALLENGE_RESPONSE_BYTES);
+  } catch {
+    return null;
+  }
+}
+
+/** Reuses a pending/prior challenge token for the same target, or mints a fresh one. */
+async function challengeTokenFor(
+  env: Env,
+  agentId: string,
+  version: number,
+  kind: ManifestVerificationKind,
+  target: string,
+): Promise<string> {
+  const existing = await getVerification(env, agentId, version, kind);
+  return existing && existing.target === target ? existing.challenge_token : uid("chal");
+}
+
+/**
+ * Owner route: verify repository ownership of a manifest version's claimed
+ * source_repository via a signed file at a hardcoded GitHub raw host. Only
+ * regex-bounded owner/repo path segments are interpolated — the host itself
+ * is never derived from user input, so this cannot be redirected via SSRF.
+ */
+export async function postVerifyRepoHandler(c: Context<Ctx>) {
+  const agent = await ownedAgent(c);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+  const version = parseManifestVersionParam(c);
+  if (version == null) return c.json({ error: "version must be a positive integer" }, 400);
+
+  const row = await manifestVersionRow(c.env, agent.id, version);
+  if (!row) return c.json({ error: "manifest version not found" }, 404);
+  const provenance = validateProvenance(safeJson<unknown>(row.provenance_json, null));
+  const sourceRepository = provenance.ok ? provenance.value.source_repository : null;
+  if (!sourceRepository) {
+    return c.json({ error: "this manifest version has no source_repository to verify" }, 400);
+  }
+  const repo = parseGithubRepo(sourceRepository);
+  if (!repo) return c.json({ error: "source_repository is not a recognizable GitHub repo URL" }, 400);
+
+  const challengeToken = await challengeTokenFor(c.env, agent.id, version, "repository", sourceRepository);
+  const rawUrl = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/HEAD/.well-known/bench-verify.txt`;
+  const text = await fetchChallengeResponse(rawUrl);
+  const matched = text != null && text.split(/\r?\n/).some((line) => line.trim() === `bench-verify=${challengeToken}`);
+
+  const result = await upsertVerificationAttempt(
+    c.env,
+    agent.id,
+    version,
+    "repository",
+    "signed_file",
+    sourceRepository,
+    matched,
+  );
+  return c.json({
+    verification: { status: result.status, challenge_token: result.challenge_token },
+    instructions: matched
+      ? null
+      : `Add a file at .well-known/bench-verify.txt in the default branch of ${sourceRepository} containing the line: bench-verify=${result.challenge_token}`,
+  });
+}
+
+/**
+ * Owner route: verify control of a manifest version's interface endpoint via
+ * an HTTP challenge. The target must exactly match an already-validated
+ * interfaces[].url on this manifest version — it can never verify ownership
+ * of an arbitrary attacker-chosen URL not actually published in the manifest.
+ */
+export async function postVerifyEndpointHandler(c: Context<Ctx>) {
+  const agent = await ownedAgent(c);
+  if (!agent) return c.json({ error: "agent not found" }, 404);
+  const version = parseManifestVersionParam(c);
+  if (version == null) return c.json({ error: "version must be a positive integer" }, 400);
+
+  const row = await manifestVersionRow(c.env, agent.id, version);
+  if (!row) return c.json({ error: "manifest version not found" }, 404);
+  const manifest = validateCapabilityManifest(safeJson<unknown>(row.manifest_json, null));
+  if (!manifest.ok || !manifest.value.interfaces.length) {
+    return c.json({ error: "this manifest version has no interfaces to verify" }, 400);
+  }
+
+  const body = await readBoundedJson(c);
+  const requestedUrl = body.ok && isRecord(body.value) && typeof body.value.interface_url === "string"
+    ? body.value.interface_url
+    : null;
+  let target: string;
+  if (requestedUrl) {
+    if (!manifest.value.interfaces.some((iface) => iface.url === requestedUrl)) {
+      return c.json({ error: "interface_url must match an interface already on this manifest version" }, 400);
+    }
+    target = requestedUrl;
+  } else if (manifest.value.interfaces.length === 1) {
+    target = manifest.value.interfaces[0].url;
+  } else {
+    return c.json({ error: "interface_url is required when a manifest version has multiple interfaces" }, 400);
+  }
+
+  const challengeToken = await challengeTokenFor(c.env, agent.id, version, "endpoint", target);
+  const challengeUrl = `${target.replace(/\/$/, "")}/.well-known/bench-challenge/${challengeToken}`;
+  const text = await fetchChallengeResponse(challengeUrl);
+  const matched = text != null && text.trim() === challengeToken;
+
+  const result = await upsertVerificationAttempt(
+    c.env,
+    agent.id,
+    version,
+    "endpoint",
+    "http_challenge",
+    target,
+    matched,
+  );
+  return c.json({
+    verification: { status: result.status, challenge_token: result.challenge_token },
+    instructions: matched
+      ? null
+      : `Serve "${result.challenge_token}" as the response body of ${target.replace(/\/$/, "")}/.well-known/bench-challenge/${result.challenge_token}`,
   });
 }

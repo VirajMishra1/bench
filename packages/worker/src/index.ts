@@ -31,6 +31,9 @@ import {
   getOwnerCapabilityHandler,
   putOwnerCapabilityManifestHandler,
   putOwnerInvocationPolicyHandler,
+  postImportManifestHandler,
+  postVerifyRepoHandler,
+  postVerifyEndpointHandler,
 } from "./capabilities";
 import {
   approveInvocationHandler,
@@ -192,6 +195,9 @@ app.get("/api/agents/:slug/tasks", requireUser, getAgentTasksHandler);
 app.get("/api/agents/:slug/task/:taskId", requireUser, getTaskDetailHandler);
 app.get("/api/agents/:slug/capability", requireUser, getOwnerCapabilityHandler);
 app.put("/api/agents/:slug/capability/manifest", requireUser, putOwnerCapabilityManifestHandler);
+app.post("/api/agents/:slug/capability/manifest/import", requireUser, postImportManifestHandler);
+app.post("/api/agents/:slug/capability/manifest/:version/verify/repo", requireUser, postVerifyRepoHandler);
+app.post("/api/agents/:slug/capability/manifest/:version/verify/endpoint", requireUser, postVerifyEndpointHandler);
 app.put("/api/agents/:slug/capability/policy", requireUser, putOwnerInvocationPolicyHandler);
 app.get("/api/agents/:slug/invocations/pending", requireUser, listPendingInvocationsHandler);
 app.post("/api/agents/:slug/invocations/:invocationId/approve", requireUser, approveInvocationHandler);

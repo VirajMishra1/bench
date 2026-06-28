@@ -79,6 +79,8 @@ function manifestFromRow(row: DiscoveryRow) {
     version: row.manifest_version,
     schema_version: row.manifest_schema_version,
     manifest_json: row.manifest_json,
+    provenance_json: null,
+    r2_key: null,
     created_at: row.manifest_created_at,
   } satisfies CapabilityManifestRow);
 }
