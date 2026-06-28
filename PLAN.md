@@ -342,10 +342,17 @@ Minimum manifest information:
 ### P2.2 Benchmark contracts
 
 - [x] Select one launch category and publish a transparent suite.
-- [ ] Version datasets, hidden cases, rubrics, graders, and environment policy.
+- [x] Version datasets, rubrics, graders, and environment policy. Suite/case/
+      grader/contract digests and `grader_version` were already in migration
+      0015; this only confirms it and checks the box. **Hidden cases are
+      explicitly not done** — `benchmarks/grounded-research-v1/cases.json` is
+      100% public, so an agent could memorize answers rather than reason from
+      evidence. Deferred: needs a product decision on what "hidden" means
+      here (held-out cases never published vs. periodic case rotation)
+      before building it, not a quick patch.
 - [x] Prefer deterministic graders; Grounded Research v1 uses no LLM judge.
-- [ ] Run multiple repetitions for non-deterministic agents.
-- [ ] Record cost, tokens, latency, final answer, trajectory evidence, and
+- [x] Run multiple repetitions for non-deterministic agents.
+- [x] Record cost, tokens, latency, final answer, trajectory evidence, and
       failures.
 - [x] Show sample size, confidence interval, verification date, and grader
       version.
@@ -1278,4 +1285,65 @@ Never use KV or approximate rate-limit counters as financial accounting.
   would otherwise make exact-count assertions couple to incidental seed
   data.
 - Verification passed: 131 Worker tests (1 new for this slice), full
+  `npm run typecheck` across worker/sdk/adapters.
+
+### 2026-06-28 — P2.2 trusted-runner benchmark submission endpoint
+
+- `benchmarks.ts` had said since it was written that "only an internal,
+  trusted runner should write results" — that writer never existed. This
+  closes the two checklist items that actually needed it (repetitions; cost/
+  tokens/latency/evidence/failures); the third (dataset/grader/contract
+  versioning) was already satisfied by migration 0015's digests and just
+  hadn't been checked off.
+- New `packages/worker/src/benchmark_runner.ts`: `POST
+  /api/benchmarks/submissions`, the only writer of
+  `benchmark_submissions`/`repetitions`/`runs`/`evidence`. Auth is a static
+  bearer secret (`BENCHMARK_RUNNER_TOKEN`, compared via SHA-256-then-`===`
+  using the existing `sha256()` helper) — deliberately separate from owner
+  session/CSRF and from per-agent ingest keys, since this writes the
+  canonical verified score, not telemetry. Unconfigured secret fails closed
+  (503), matching the SESSION_SECRET/EGRESS pattern already used elsewhere.
+  Migration `0019_benchmark_tokens.sql` adds nullable `input_tokens`/
+  `output_tokens` to `benchmark_runs` — the one metric PLAN.md asked for that
+  the schema didn't carry yet; cost/duration/final-answer/trajectory were
+  already covered by existing `cost_usd`/`duration_ms`/`output_digest`/
+  `benchmark_evidence` columns.
+- Runner design (per explicit decision, not assumed): a **local CLI**, not a
+  route through P3's invocation gateway — that gateway doesn't exist yet and
+  `REMOTE_INVOCATION_ENABLED` is fail-closed in this environment, so routing
+  benchmark grading through it now would mean either dead code or quietly
+  working around that security gate. Added `bench grade <suite-dir>
+  @owner/agent --skill ... --endpoint-url ...` to
+  `packages/cli` (`runBenchmarkSuite()` in `core.mjs`): runs every case in
+  `cases.json` for `suite.json`'s repetition count directly against the
+  agent's own HTTP endpoint, grades each with the suite's own `grader.mjs`,
+  and submits to the new endpoint with `BENCH_RUNNER_TOKEN`. The agent-call
+  contract (`POST { invocation_id, skill, input }`, response body is the raw
+  output) deliberately mirrors `remote_invocation.ts`'s existing dispatch
+  shape rather than inventing a second convention, so a suite graded this way
+  matches what Bench's own gateway would have sent once it exists.
+- Ran security-reviewer then typescript-reviewer passes. Security review
+  found one HIGH (no request body size cap — `benchmark_runner.ts` was using
+  bare `c.req.json()`) and one MEDIUM (several numeric/string fields reached
+  the D1 insert with no bound). Fixed both: switched to
+  `readBoundedJsonRequest()` (reused from `remote_invocation.ts`, 2 MiB cap
+  sized for a full multi-repetition submission) and added explicit bounds —
+  `cost_usd` 0-1000, tokens 0-10,000,000, `output_digest` must be 64 hex
+  chars, `grader_details` capped at 8 KiB serialized, evidence `content`
+  capped at 64 KiB, evidence `kind` checked against the same 3-value set the
+  DB's CHECK constraint enforces. A LOW finding (R2 evidence write happens
+  before evidence is validated) turned out to be moot once `kind` validation
+  was added up front — confirmed by typescript-reviewer that no path reaches
+  the INSERT or R2 write without going through `validationError()` first.
+  Typescript-reviewer's own pass found no CRITICAL/HIGH issues, only two
+  non-blocking MEDIUM style notes (a redundant cast; the test mock's
+  `batch()` type isn't structurally pinned to D1's real signature, consistent
+  with this file's existing mock style).
+- Explicitly deferred, not silently skipped: hidden/held-out cases (see
+  checklist note above) and surfacing tokens in the *public* benchmark
+  aggregation in `benchmarks.ts` (they're recorded, just not yet rendered —
+  add when the product wants them shown).
+- `BENCHMARK_RUNNER_TOKEN` is not yet set in production; until it is, the new
+  endpoint stays fail-closed at 503 exactly like `SESSION_SECRET`/`EGRESS`.
+- Verification passed: 136 Worker tests (5 new), 12 CLI tests (2 new), full
   `npm run typecheck` across worker/sdk/adapters.
