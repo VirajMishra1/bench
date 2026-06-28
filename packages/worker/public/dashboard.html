@@ -133,6 +133,78 @@
     .agent-panel-copy {
       color: var(--text-dim); font-size: 11px; margin: 0;
     }
+
+    /* Detail panel sub-tabs (overview/runs/failures/benchmarks/distribution) */
+    .agent-detail-tabs {
+      display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .agent-detail-tab {
+      padding: 5px 10px; border: 1px solid var(--border);
+      background: var(--bg-deep); color: var(--text-muted);
+      border-radius: var(--radius); cursor: pointer;
+      font-family: var(--mono); font-size: 11px;
+    }
+    .agent-detail-tab[aria-pressed="true"] {
+      border-color: rgba(229,9,20,0.3);
+      background: var(--accent-dim); color: var(--accent);
+    }
+    .agent-detail-section[hidden] { display: none; }
+
+    .overview-description {
+      color: var(--text-muted); font-size: 12px; margin: 0 0 10px; line-height: 1.5;
+    }
+    .overview-label {
+      font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-dim); margin-bottom: 6px;
+    }
+    .overview-empty { color: var(--text-faint); font-size: 12px; margin: 0; }
+    .overview-repo-link {
+      display: inline-block; margin-top: 10px; font-family: var(--mono);
+      font-size: 11px; color: var(--accent);
+    }
+    .overview-repo-link:hover { color: var(--accent-hover); }
+
+    .recipe-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .recipe-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 20px; font-size: 11px;
+      font-family: var(--mono); background: rgba(229,9,20,0.06);
+      border: 1px solid rgba(229,9,20,0.12);
+    }
+    .recipe-pill-label {
+      color: var(--text-dim); font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .recipe-pill-value { color: var(--accent); font-weight: 600; }
+
+    .failures-summary {
+      font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-bottom: 10px;
+    }
+    .failure-row {
+      border: 1px solid var(--border); background: var(--bg-deep);
+      border-radius: var(--radius); padding: 8px 10px; margin-bottom: 6px;
+    }
+    .failure-row-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 4px;
+    }
+    .failure-insight {
+      font-family: var(--mono); font-size: 10.5px; color: var(--text-dim);
+      overflow-wrap: anywhere; line-height: 1.5;
+    }
+
+    .benchmark-summary {
+      display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .benchmark-stat { display: flex; flex-direction: column; gap: 2px; }
+    .benchmark-stat-value { font-size: 16px; font-weight: 650; color: var(--text); }
+    .benchmark-stat-label {
+      font-family: var(--mono); font-size: 9px; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-dim);
+    }
+    .benchmark-stat.high .benchmark-stat-value { color: var(--green); }
+    .benchmark-stat.mid .benchmark-stat-value { color: var(--amber); }
+    .benchmark-stat.low .benchmark-stat-value { color: var(--red); }
     .recipe-sync-note {
       grid-column: 1 / -1;
       padding: 8px 10px;

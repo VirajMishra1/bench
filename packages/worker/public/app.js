@@ -880,7 +880,7 @@ function buildAgentDetailPanel(a, me) {
   const heading = el("div", "agent-panel-heading");
   const headingCopy = el("div");
   headingCopy.appendChild(el("h3", "agent-panel-title", "Activity & distribution"));
-  headingCopy.appendChild(el("p", "agent-panel-copy", "Recent runs first; sharing tools second. Settings stay out of the way."));
+  headingCopy.appendChild(el("p", "agent-panel-copy", "Overview, runs, failures, benchmarks, and sharing — settings stay out of the way."));
   heading.appendChild(headingCopy);
   const profileLink = document.createElement("a");
   profileLink.className = "btn btn-ghost btn-xs";
@@ -889,9 +889,206 @@ function buildAgentDetailPanel(a, me) {
   heading.appendChild(profileLink);
   panel.appendChild(heading);
 
-  panel.appendChild(buildTasksPanel(a));
-  panel.appendChild(buildDistributionPanel(a, me));
+  const tasksState = { tasks: null, loading: false };
+
+  const sections = [
+    { key: "overview", label: "Overview", el: buildOverviewSection(a) },
+    { key: "runs", label: "Runs", el: buildRunsSection() },
+    { key: "failures", label: "Failures", el: buildFailuresSection() },
+    { key: "benchmarks", label: "Benchmarks", el: buildBenchmarksSection() },
+    { key: "distribution", label: "Distribution", el: buildDistributionPanel(a, me) },
+  ];
+
+  const tabs = el("div", "agent-detail-tabs");
+  tabs.setAttribute("role", "tablist");
+  sections.forEach((section, i) => {
+    const tab = el("button", "agent-detail-tab", section.label);
+    tab.type = "button";
+    tab.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    tab.addEventListener("click", () => activateSection(section.key));
+    section.tab = tab;
+    section.el.classList.add("agent-detail-section");
+    section.el.hidden = i !== 0;
+    tabs.appendChild(tab);
+  });
+  panel.appendChild(tabs);
+  sections.forEach((section) => panel.appendChild(section.el));
+
+  function activateSection(key) {
+    sections.forEach((section) => {
+      const active = section.key === key;
+      section.el.hidden = !active;
+      section.tab.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if ((key === "runs" || key === "failures" || key === "benchmarks") && !tasksState.tasks && !tasksState.loading) {
+      loadTasks();
+    }
+  }
+
+  async function loadTasks() {
+    tasksState.loading = true;
+    let tasks = [];
+    try {
+      tasks = await fetch("/api/agents/" + a.slug + "/tasks").then(r => r.ok ? r.json() : []);
+    } catch {
+      tasks = [];
+    }
+    tasksState.tasks = tasks;
+    tasksState.loading = false;
+    renderRunsSection(sections[1].el, tasks);
+    renderFailuresSection(sections[2].el, tasks);
+    renderBenchmarksSection(sections[3].el, tasks);
+  }
+
+  // Hidden trigger kept for toggleAgentPanel's existing "auto-load on open" hook.
+  const autoLoadTrigger = el("button", "load-tasks-btn", "Load tasks");
+  autoLoadTrigger.hidden = true;
+  autoLoadTrigger.addEventListener("click", () => {
+    if (!tasksState.tasks && !tasksState.loading) loadTasks();
+  });
+  panel.appendChild(autoLoadTrigger);
+
   return panel;
+}
+
+function buildRecipePills(a) {
+  const wrap = el("div", "recipe-pills");
+  const pill = (label, value) => {
+    const p = el("span", "recipe-pill");
+    p.appendChild(el("span", "recipe-pill-label", label));
+    p.appendChild(el("span", "recipe-pill-value", value));
+    return p;
+  };
+  if (a.model) wrap.appendChild(pill("MODEL", a.model));
+  if (a.framework) wrap.appendChild(pill("FRAMEWORK", a.framework));
+  if (a.architecture) wrap.appendChild(pill("ARCH", a.architecture));
+  if (a.tools) {
+    try {
+      const tools = JSON.parse(a.tools);
+      if (Array.isArray(tools)) tools.forEach((t) => wrap.appendChild(pill("TOOL", t)));
+    } catch { /* malformed tools JSON, skip */ }
+  }
+  return wrap;
+}
+
+function buildOverviewSection(a) {
+  const wrap = el("div", "agent-detail-section agent-overview");
+
+  if (a.description) {
+    wrap.appendChild(el("p", "overview-description", a.description));
+  }
+
+  const hasRecipe = a.model || a.framework || a.architecture || a.tools;
+  if (hasRecipe) {
+    wrap.appendChild(el("div", "overview-label", "Recipe — synced from SDK"));
+    wrap.appendChild(buildRecipePills(a));
+  } else {
+    wrap.appendChild(el("p", "overview-empty", "No recipe set yet. Send model/framework/tools from your SDK, or add them in Settings."));
+  }
+
+  if (a.repo_url) {
+    const repoLink = document.createElement("a");
+    repoLink.className = "overview-repo-link";
+    repoLink.href = a.repo_url;
+    repoLink.target = "_blank";
+    repoLink.rel = "noopener";
+    repoLink.textContent = "Repository ↗";
+    wrap.appendChild(repoLink);
+  }
+
+  return wrap;
+}
+
+function buildRunsSection() {
+  const wrap = el("div", "agent-detail-section tasks-panel");
+  const listEl = el("div", "task-list");
+  listEl.appendChild(el("span", "tasks-empty", "Loading…"));
+  wrap.appendChild(listEl);
+  return wrap;
+}
+
+function renderRunsSection(wrap, tasks) {
+  const listEl = $(".task-list", wrap);
+  renderTaskList(listEl, tasks);
+}
+
+function buildFailuresSection() {
+  const wrap = el("div", "agent-detail-section failures-panel");
+  wrap.appendChild(el("div", "tasks-empty", "Loading…"));
+  return wrap;
+}
+
+function renderFailuresSection(wrap, tasks) {
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+
+  const failed = tasks.filter((t) => t.status === "failed");
+  wrap.appendChild(el("div", "failures-summary",
+    failed.length + " of " + tasks.length + " recent runs failed."));
+
+  if (!failed.length) {
+    wrap.appendChild(el("span", "tasks-empty", "No failed runs in the last " + tasks.length + " tasks."));
+    return;
+  }
+
+  failed.slice(0, 15).forEach((t) => {
+    const row = el("div", "failure-row");
+    const head = el("div", "failure-row-head");
+    head.appendChild(el("span", "task-name", t.name));
+    head.appendChild(el("span", "task-dur", timeAgo(t.started_at) + " ago"));
+    row.appendChild(head);
+
+    let insight = "No output recorded — check your agent's error handling for this task.";
+    if (t.eval_reasoning) {
+      insight = t.eval_reasoning;
+    } else if (t.output) {
+      try {
+        insight = JSON.stringify(JSON.parse(t.output)).slice(0, 220);
+      } catch {
+        insight = String(t.output).slice(0, 220);
+      }
+    }
+    row.appendChild(el("div", "failure-insight", insight));
+    wrap.appendChild(row);
+  });
+}
+
+function buildBenchmarksSection() {
+  const wrap = el("div", "agent-detail-section benchmarks-panel");
+  wrap.appendChild(el("div", "tasks-empty", "Loading…"));
+  return wrap;
+}
+
+function renderBenchmarksSection(wrap, tasks) {
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+
+  const graded = tasks.filter((t) => t.eval_score != null);
+  if (!graded.length) {
+    wrap.appendChild(el("span", "tasks-empty", "No graded runs yet. Send eval_score from your SDK or grader to see benchmark trends here."));
+    return;
+  }
+
+  const avg = graded.reduce((sum, t) => sum + t.eval_score, 0) / graded.length;
+  const high = graded.filter((t) => t.eval_score >= 0.85).length;
+  const mid = graded.filter((t) => t.eval_score >= 0.65 && t.eval_score < 0.85).length;
+  const low = graded.filter((t) => t.eval_score < 0.65).length;
+
+  const summary = el("div", "benchmark-summary");
+  const stat = (label, value, cls) => {
+    const s = el("div", "benchmark-stat" + (cls ? " " + cls : ""));
+    s.appendChild(el("span", "benchmark-stat-value", value));
+    s.appendChild(el("span", "benchmark-stat-label", label));
+    return s;
+  };
+  summary.appendChild(stat("avg score", (avg * 100).toFixed(0) + "%"));
+  summary.appendChild(stat("graded runs", String(graded.length)));
+  summary.appendChild(stat("high", String(high), "high"));
+  summary.appendChild(stat("mid", String(mid), "mid"));
+  summary.appendChild(stat("low", String(low), "low"));
+  wrap.appendChild(summary);
+
+  const listEl = el("div", "task-list");
+  renderTaskList(listEl, graded);
+  wrap.appendChild(listEl);
 }
 
 function capabilityField(label, field, options = {}) {
@@ -1594,33 +1791,6 @@ function buildDistributionPanel(a, me) {
 }
 
 // ── Tasks mini-panel ───────────────────────────────────────────────────
-function buildTasksPanel(a) {
-  const wrap = el("div", "tasks-panel");
-  wrap.appendChild(el("div", "tasks-panel-header", "Recent tasks"));
-
-  const listEl = el("div", "task-list");
-  listEl.dataset.taskListFor = a.slug;
-  listEl.appendChild(el("span", "tasks-empty", "—"));
-
-  const loadBtn = el("button", "load-tasks-btn", "Load tasks");
-  loadBtn.addEventListener("click", async () => {
-    loadBtn.textContent = "Loading…";
-    loadBtn.disabled = true;
-    try {
-      const tasks = await fetch("/api/agents/" + a.slug + "/tasks").then(r => r.ok ? r.json() : []);
-      renderTaskList(listEl, tasks);
-    } catch {
-      while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
-      listEl.appendChild(el("span", "tasks-empty", "Failed to load."));
-    }
-    loadBtn.remove();
-  });
-
-  wrap.appendChild(listEl);
-  wrap.appendChild(loadBtn);
-  return wrap;
-}
-
 function renderTaskList(listEl, tasks) {
   while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
   if (!tasks.length) {
