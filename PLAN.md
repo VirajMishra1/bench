@@ -223,9 +223,13 @@ npm/PyPI credentials, not just code changes):
 
 ### P1.1 Guided onboarding
 
-- [ ] Replace the post-OAuth dashboard with a stack-aware onboarding checklist.
-- [ ] Add copy buttons for the API key, install command, environment variable,
-      and tailored code snippet.
+- [x] Replace the post-OAuth dashboard with a stack-aware onboarding checklist
+      (`renderActivationSetup` in `packages/worker/public/app.js`: 3-step
+      checklist with TS/Python tabs, shown before aggregate charts when an
+      owner has no completed runs).
+- [x] Add copy buttons for the API key, install command, environment variable,
+      and tailored code snippet (granular per-field copy buttons added
+      alongside the existing "Copy all setup" bundle button).
 - [x] Add a live "waiting for first event" connection check.
 - [x] Celebrate the first accepted run and show the generated profile.
 - [x] Put the install flow before aggregate charts for users with no agents.
@@ -257,11 +261,23 @@ Target flow:
 
 ### P1.4 Automated instrumentation
 
-- [ ] Add `npx bench init` and a Python equivalent.
-- [ ] Detect framework/provider and install the correct integration.
-- [ ] Generate the agent manifest and a scoped key.
+- [x] Add `npx bench init` and a Python equivalent
+      (`packages/cli` for TS, `bench.cli` / `pip install bench-observe` +
+      `bench init` for Python — same `bench.agent.json` manifest shape,
+      same init/doctor/test command surface).
+- [x] Detect framework/provider and install the correct integration
+      (`detectProject`/`installSpec` in `packages/cli/src/core.mjs`,
+      `detect_project`/`install_command` in `packages/python-sdk/src/bench/cli.py`;
+      both `bench init --install` flags actually run the install command).
+- [ ] Generate the agent manifest and a scoped key. Manifest generation is
+      done by `init` in both CLIs; minting a scoped ingest key is not — the
+      mint/rotate/revoke routes (`packages/worker/src/agents_api.ts`) require
+      `requireUser` auth and an already-created agent, so a key can't be
+      minted standalone during `init` with today's auth model. Still open.
 - [x] Add JSON OTLP ingestion using current GenAI semantic conventions.
 - [ ] Auto-detect model, framework, tools, version, and repository where safe.
+      Framework, version, and repository are detected by both CLIs. Model and
+      tools are not statically detectable and remain manual SDK options.
 
 ---
 
@@ -772,3 +788,49 @@ Never use KV or approximate rate-limit counters as financial accounting.
   against production, listed all three tools, searched two live agents,
   fetched `@VirajMishra1/research-agent`, and listed the Grounded Research
   contract. `/api/health` also returned 200.
+
+### 2026-06-28 — Python CLI parity, granular copy buttons (P1.1, P1.4)
+
+- Audited the prior Codex push (`eb3d9bb`...`9c236fc`) before trusting its
+  checked boxes: ran `npm test` (110/110) and `npm run typecheck` (clean
+  across all 6 TS workspaces) directly rather than taking PLAN.md's
+  self-reported state on faith.
+- Added `packages/python-sdk/src/bench/cli.py`: a Python `bench init` /
+  `bench doctor` / `bench test` CLI mirroring `packages/cli/src/core.mjs`'s
+  manifest shape and three-step flow, including a `--install` flag that
+  actually runs `pip install ...` (parity with the TS CLI's `--install`).
+  Registered as a `pip`-installable `bench` console script via
+  `[project.scripts]` in `pyproject.toml`.
+- Added `packages/python-sdk/test/test_cli.py` (8 `unittest` cases — stdlib
+  only, no new dependency) and a `python-test` CI job in
+  `.github/workflows/ci.yml` so these tests actually run on every push; there
+  was previously zero Python test infrastructure in the repo.
+- Verified end-to-end by hand in a scratch directory (`bench init` then
+  `bench doctor` against real files), and verified `--install` by
+  monkeypatching `subprocess.run` and confirming it's invoked with
+  `["pip", "install", "bench-observe"]`.
+- Fixed a real bug: `packages/python-sdk/src/bench/_client.py` sent
+  `User-Agent: bench-sdk-python/0.1.0` while the package shipped as `0.1.2` —
+  added an `_SDK_VERSION` constant and corrected both occurrences.
+- Closed P1.1's last two checkboxes: added four granular copy buttons (API
+  key, install command, env line, snippet) to the activation card in
+  `packages/worker/public/app.js`'s `renderActivationSetup`, alongside the
+  existing combined "Copy all setup" button. Refactored `activationBundle`
+  into an `activationParts` helper so the bundle and the per-field buttons
+  share one source of truth instead of duplicating the TS/Python templates.
+- Verified the UI for real, not just by reading the diff: started the
+  Wrangler dev server, loaded a throwaway `/dashboard-test` page (stubbed
+  `fetch`/`navigator.clipboard`, deleted after the run) to exercise the
+  authenticated activation card without needing GitHub OAuth, clicked all
+  five copy buttons, and asserted the clipboard stub received the exact
+  expected key/install/env/snippet strings for both the TypeScript and
+  Python tabs. Screenshotted the rendered card to confirm layout.
+- Re-ran the full verification set after all changes: 110 JS/TS tests, clean
+  TS typecheck, and 8/8 Python tests all still pass.
+- Remaining real gap in P1.4: minting a scoped ingest key during `bench init`
+  is still not possible — the key mint/rotate/revoke routes require
+  `requireUser` auth and a pre-existing agent, so a key can only be minted
+  after the dashboard has seen a first ingest event, not standalone at
+  `init` time. This is an architectural constraint, not an oversight; closing
+  it would need a separate unauthenticated-but-rate-limited "claim a key for
+  a brand-new slug" flow, which has its own abuse-prevention design work.
