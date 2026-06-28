@@ -453,7 +453,7 @@ Never use KV or approximate rate-limit counters as financial accounting.
 ## Current production facts
 
 - Git branch: `main`
-- GitHub and local `main`: synchronized at `1ce75af`
+- GitHub and local `main`: synchronized (see `git log -1`)
 - Worker deployment source commit: `1ce75af`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
 - Worker version: `b5e8bbc3-04f2-4186-a162-8ba0902c02b8`
