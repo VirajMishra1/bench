@@ -330,7 +330,7 @@ Minimum manifest information:
 - [ ] Run multiple repetitions for non-deterministic agents.
 - [ ] Record cost, tokens, latency, final answer, trajectory evidence, and
       failures.
-- [ ] Show sample size, confidence interval, verification date, and grader
+- [x] Show sample size, confidence interval, verification date, and grader
       version.
 - [x] Keep production-health statistics separate from verified scores.
 
@@ -939,3 +939,57 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Re-ran the full suite after this change: 110 JS/TS tests pass, clean TS
   typecheck across all six tsconfig projects.
 - P1.3 is now fully closed — all five checklist items checked.
+
+### 2026-06-28 — P2.2 public benchmark registry surface
+
+- The benchmark registry backend (`0015_benchmark_registry.sql` schema,
+  `benchmarks.ts`'s read API, the `grounded-research-v1` suite/grader/cases)
+  was already real and substantial, but had zero public surface — nothing on
+  the site displayed sample size, confidence interval, verification date, or
+  grader version to a visitor. Closed that gap without touching the
+  credential-gated A2A/ownership work (P2.1) or the egress-gated invocation
+  work (P3).
+- Added `scoreConfidenceInterval95()` to `benchmarks.ts`: 95% CI via normal
+  approximation on the Bessel-corrected sample variance, clamped to [0, 1]
+  (scores are bounded), returns `null` for `n < 2` (no defined spread).
+  Wired into `aggregateSubmissions()`'s `measurement.score_ci95`.
+- Built `/benchmarks`, a public read-only page (`benchmarksPage` handler +
+  `renderBenchmarksPage`/`suiteBlock` in `benchmarks.ts`) listing every
+  published suite version's metadata (case count, required repetitions,
+  grader id/version/determinism, published date, cases/grader digests) and a
+  table of verified submissions (agent, score, 95% CI, coverage, cost,
+  latency p50, runner version, verified date), or an honest empty state when
+  a version has zero verified submissions — true today for the seeded suite,
+  since no synthetic submissions exist by design.
+- Linked it from everywhere a visitor would look: nav on `index.html`,
+  `dashboard.html`, and `leaderboard.ts`; and a new "Verified benchmarks"
+  card on the agent profile (`profile.ts`'s `renderVerifiedBenchmarkCard`,
+  fed by `listPublicBenchmarks(c.env, { agentId })`), shown only for agents
+  with at least one verified submission.
+- Tests: extended `benchmarks_registry.test.ts` with CI95 assertions on the
+  existing 15-run fixture (mean 0.9, CI [0.7952, 1]), a new test confirming
+  `score_ci95` is `null` for a single-run submission, and a new test
+  rendering `benchmarksPage` end-to-end against a seeded verified submission.
+  Hit and fixed a real bug while writing the single-run test: an
+  un-awaited `.then()` chain inside a non-`async` `try/finally` let
+  `finally` close the in-memory sqlite db before the handler's internal
+  query ran, throwing `ERR_INVALID_STATE`. Fixed by making the test `async`
+  and awaiting the handler properly.
+- Verified for real in a browser, not just via unit tests: ran local
+  migrations (`npm run db:local --workspace=@bench/worker`), manually
+  inserted a real verified submission (3 repetitions × 5 cases, scores
+  matching the unit-test fixture) against the seeded `maple-systems/
+  research-bot` agent via `wrangler d1 execute --local`, confirmed both
+  `/benchmarks` (table row: 90%, CI 80–100%, complete, $0.01, 150ms,
+  runner 1.0.0) and the profile page's new card (15/15 runs, grader v1.0.0,
+  verified 2026-06-27, 90%, CI 80–100%) rendered correctly, then deleted the
+  manually-inserted rows and re-confirmed `/benchmarks` reverted to the
+  honest empty state.
+- Re-ran the full suite after this change: 102/7/3 tests pass, clean TS
+  typecheck across all six tsconfig projects.
+- P2.2's remaining open items are the write-path/runner work, deliberately
+  out of scope for this slice: versioning rubrics/environment policy beyond
+  digests, actually executing multiple repetitions via a real runner, and
+  recording cost/token/latency/trajectory evidence at submission time (no
+  runner/CLI exists yet to execute the grader against a live agent and write
+  results to D1).
