@@ -21,13 +21,17 @@ jobs:
           set -euo pipefail
           base="https://bench.virajmishratakehome.workers.dev"
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
-            --max-time 20 "${base}/api/health" | grep -q '"ok":true'
+            --max-time 20 "${base}/api/health" --output /tmp/health.json
+          grep -q '"ok":true' /tmp/health.json
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
-            --max-time 20 "${base}/api/benchmarks" | grep -q '"benchmarks"'
+            --max-time 20 "${base}/api/benchmarks" --output /tmp/benchmarks.json
+          grep -q '"benchmarks"' /tmp/benchmarks.json
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
-            --max-time 20 "${base}/" | grep -q '<title>bench'
+            --max-time 20 "${base}/" --output /tmp/home.html
+          grep -q '<title>bench' /tmp/home.html
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
-            --max-time 20 "${base}/benchmarks" | grep -q 'Verified benchmarks'
+            --max-time 20 "${base}/benchmarks" --output /tmp/benchmarks.html
+          grep -q 'Verified benchmarks' /tmp/benchmarks.html
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
             --max-time 20 "${base}/app.js" --output /tmp/live-app.js
           test "$(sha256sum packages/worker/public/app.js | cut -d' ' -f1)" = \

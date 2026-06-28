@@ -453,12 +453,12 @@ Never use KV or approximate rate-limit counters as financial accounting.
 ## Current production facts
 
 - Git branch: `main`
-- GitHub and local `main`: synchronized (see `git log -1`)
-- Worker deployment source commit: `918a91e`
+- GitHub and local `main`: synchronized at `1ce75af`
+- Worker deployment source commit: `1ce75af`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `5bac9e8c-91fa-46cd-8ed7-422e375af31e`
+- Worker version: `b5e8bbc3-04f2-4186-a162-8ba0902c02b8`
 - Production migration ledger is reconciled through
-  `0015_benchmark_registry.sql`; Wrangler reports no pending migrations.
+  `0016_event_data_privacy.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
 - The public MCP endpoint at `/mcp` exposes `search_agents`, `get_agent`, and
   `list_benchmarks`; production remote invocation remains disabled.
@@ -766,6 +766,41 @@ Never use KV or approximate rate-limit counters as financial accounting.
   remains blocked on npm/PyPI release authentication rather than code.
 - Pushed feature commit `b26ca70`, applied migrations `0013`–`0015`, and
   deployed Worker version `1ce6ca33-bd7b-422e-82e2-e0cf0bef5b15`.
+
+### 2026-06-28 — Launch-truth, privacy, reliability, and production deploy
+
+- Recovered and verified Claude's latest work through `f97285a`, then completed
+  a parallel product/UX, architecture/security, and growth/launch audit.
+- Closed the remaining launch-day privacy leak: raw logs, tool arguments, and
+  generic event data now have an independent default-hidden setting across
+  profiles, stats, replays, and WebSocket streams. Derived eval reasoning and
+  failure clusters are suppressed when their source task content is hidden.
+- Made the owner UX truthful: returning users cannot copy a fake placeholder
+  key, private agents do not show broken share actions, API failures no longer
+  look like empty accounts, benchmark tabs show only controlled evidence, and
+  saved invocation policies disclose when the production gateway is offline.
+- Added Codex/Claude MCP connection actions, keyboard-operable public task
+  rows, honest similar-agent labels, responsive benchmark tables, and
+  server-backed web discovery across profile, recipe, and latest capability
+  metadata.
+- Hardened server behavior with signed server-side session expiry, bounded
+  chunked ingest bodies, Slack/Discord-only redirect-safe webhooks, trace-aware
+  OTLP IDs, invalid-grader exclusion, repetition-level Student's t confidence
+  intervals, and a separate 10/minute evaluation budget.
+- Added a scheduled production-health workflow and README badge. The workflow
+  checks the health API, benchmark registry, key public pages, and exact
+  deployed dashboard source every 15 minutes.
+- Verification passed: 123 tests (113 Worker + 7 CLI + 3 grader), all
+  TypeScript workspaces type-check, the SDK builds, Worker dry-run bundles,
+  GitHub CI passes, the live `app.js` digest matches the repository, and live
+  browser checks cover the homepage, directory search, benchmark registry, and
+  a real public profile.
+- Pushed commit `1ce75af`, applied migration `0016`, and deployed Worker
+  version `b5e8bbc3-04f2-4186-a162-8ba0902c02b8`.
+- External launch work still requiring credentials, provider configuration, or
+  real participants: publish the prepared npm/PyPI packages; configure and
+  independently verify Cloudflare Gateway/VPC egress before enabling remote
+  invocation; and recruit agents/run real controlled benchmark submissions.
   Live smoke tests confirmed the exact `app.js` hash, health, public profile,
   agent directory, benchmark registry, owner-auth boundary, OTLP auth
   boundary, and the invocation security gate. Browser checks found no console
