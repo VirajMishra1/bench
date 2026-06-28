@@ -290,7 +290,7 @@ Minimum manifest information:
 
 ### P2.2 Benchmark contracts
 
-- [ ] Select one launch category and publish a transparent suite.
+- [x] Select one launch category and publish a transparent suite.
 - [ ] Version datasets, hidden cases, rubrics, graders, and environment policy.
 - [x] Prefer deterministic graders; Grounded Research v1 uses no LLM judge.
 - [ ] Run multiple repetitions for non-deterministic agents.
@@ -405,11 +405,11 @@ Never use KV or approximate rate-limit counters as financial accounting.
 ## Current production facts
 
 - Git branch: `main`
-- GitHub and local `main` before this release batch: `eb3d9bb`
+- Deployed feature commit on GitHub and local `main`: `b26ca70`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `00e4b546-47ec-44ae-bda6-52181a5f9cc4`
+- Worker version: `1ce6ca33-bd7b-422e-82e2-e0cf0bef5b15`
 - Production migration ledger is reconciled through
-  `0012_agent_ingest_keys.sql`; Wrangler reports no pending migrations.
+  `0015_benchmark_registry.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
 
 ## Progress log
@@ -713,3 +713,9 @@ Never use KV or approximate rate-limit counters as financial accounting.
   IDs, approval retry guidance, and allowlist user-ID discoverability.
 - Reconciled this plan against implementation evidence. Package publication
   remains blocked on npm/PyPI release authentication rather than code.
+- Pushed feature commit `b26ca70`, applied migrations `0013`–`0015`, and
+  deployed Worker version `1ce6ca33-bd7b-422e-82e2-e0cf0bef5b15`.
+  Live smoke tests confirmed the exact `app.js` hash, health, public profile,
+  agent directory, benchmark registry, owner-auth boundary, OTLP auth
+  boundary, and the invocation security gate. Browser checks found no console
+  errors or horizontal overflow on the landing, directory, or public profile.

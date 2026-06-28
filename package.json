@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Observability + public profiles for AI agents",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "workspaces": [
     "packages/*",
     "packages/adapters/*"
