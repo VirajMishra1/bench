@@ -268,9 +268,21 @@ function renderProfile(params: {
     ? `${base}/vs/${user.github_login}/${agent.slug}/${topAgent.github_login}/${topAgent.slug}`
     : null;
 
-  const tweetText = encodeURIComponent(
-    `my agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} observed spend.\n\nobservability for AI agents. one line of code. free.\n\n${profileUrl}`,
-  );
+  const latestVerified = verifiedBenchmarks
+    .flatMap((benchmark) =>
+      benchmark.submissions.map((submission) => ({ benchmark, submission })))
+    .sort((a, b) =>
+      b.submission.verification.verified_at.localeCompare(
+        a.submission.verification.verified_at,
+      ))[0] ?? null;
+  const verifiedScore = latestVerified?.submission.measurement.score;
+  const socialDescription = latestVerified
+    ? `${verifiedScore == null ? "Unscored" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} v${latestVerified.benchmark.version.version} · independently verified ${latestVerified.submission.verification.verified_at.slice(0, 10)}`
+    : `${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} observed spend`;
+  const shareCardUrl = `${base}/og/${user.github_login}/${agent.slug}.png${latestVerified ? "?card=verified" : ""}`;
+  const tweetText = encodeURIComponent(latestVerified
+    ? `My agent "${agent.display_name}" scored ${verifiedScore == null ? "—" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} v${latestVerified.benchmark.version.version} — independently verified on Bench.\n\n${profileUrl}`
+    : `My agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} observed spend.\n\nObservability for AI agents. One line of code. Free.\n\n${profileUrl}`);
 
   const dots = recent.slice(0, 50).map((t) => {
     const color = t.status === "success" ? "#10b981" : t.status === "failed" ? "#ef4444" : "#f59e0b";
@@ -344,9 +356,10 @@ function renderProfile(params: {
 <title>@${user.github_login}/${agent.slug} — Bench</title>
 <meta name="description" content="${escape(agent.display_name)} · ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success on Bench" />
 <meta property="og:title" content="@${user.github_login}/${agent.slug}" />
-<meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} observed spend" />
-<meta property="og:image" content="${base}/og/${user.github_login}/${agent.slug}.png" />
+<meta property="og:description" content="${escape(socialDescription)}" />
+<meta property="og:image" content="${escape(shareCardUrl)}" />
 <meta property="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="${escape(shareCardUrl)}" />
 <meta name="twitter:site" content="@virajm1shra" />
 <meta name="twitter:creator" content="@virajm1shra" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
@@ -537,6 +550,14 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
         </div>
         <pre class="share-code">${escape(profileUrl)}</pre>
       </div>
+
+      ${latestVerified ? `<div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Verified result card</span>
+          <button class="copy-btn" data-copy="${escape(shareCardUrl)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(shareCardUrl)}</pre>
+      </div>` : ""}
 
       <div class="share-block">
         <div class="share-row">

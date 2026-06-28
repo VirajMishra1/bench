@@ -1,8 +1,12 @@
 import type { Context } from "hono";
+import { listPublicBenchmarks } from "./benchmarks";
 import type { Env, UserRow, AgentRow } from "./types";
+import { baseUrl } from "./lib";
 
 /**
  * GET /og/:login/:slug.svg — 1200x630 SVG OG share card.
+ * GET /og/:login/:slug.svg?card=verified — same agent, but the card shows
+ * its latest controlled benchmark result instead of lifetime totals.
  *
  * KV-cached 5min. Used as og:image on profile pages.
  *
@@ -13,8 +17,9 @@ export async function ogHandler(c: Context<{ Bindings: Env }>): Promise<Response
   const login = c.req.param("login");
   const slugRaw = c.req.param("slug") ?? "";
   const slug = slugRaw.replace(/\.(svg|png|jpg|jpeg|webp)$/, "");
+  const verified = c.req.query("card") === "verified";
 
-  const cacheKey = `og:${login}:${slug}`;
+  const cacheKey = `og:${login}:${slug}${verified ? ":verified" : ""}`;
   const cached = await c.env.CACHE.get(cacheKey).catch(() => null);
   if (cached) return svgResponse(cached);
 
@@ -30,17 +35,97 @@ export async function ogHandler(c: Context<{ Bindings: Env }>): Promise<Response
     .first<AgentRow>();
   if (!agent) return svgResponse(renderError("agent not found"));
 
-  const recent = await c.env.DB
-    .prepare(
-      `SELECT status FROM tasks WHERE agent_id = ?
-       ORDER BY started_at DESC LIMIT 50`,
-    )
-    .bind(agent.id)
-    .all<{ status: string }>();
+  const profileUrl = `${baseUrl(c.env)}/u/${user.github_login}/${agent.slug}`;
+  let svg: string;
+  if (verified) {
+    const benchmarks = await listPublicBenchmarks(c.env, { agentId: agent.id });
+    const submissions = benchmarks.flatMap((suite) =>
+      suite.submissions.map((submission) => ({ ...submission, suiteTitle: suite.title })));
+    const latest = submissions.sort(
+      (a, b) => b.verification.verified_at.localeCompare(a.verification.verified_at),
+    )[0] ?? null;
+    svg = renderVerifiedCard({ user, agent, submission: latest, profileUrl });
+  } else {
+    const recent = await c.env.DB
+      .prepare(
+        `SELECT status FROM tasks WHERE agent_id = ?
+         ORDER BY started_at DESC LIMIT 50`,
+      )
+      .bind(agent.id)
+      .all<{ status: string }>();
+    svg = renderCard({ user, agent, recent: recent.results, profileUrl });
+  }
 
-  const svg = renderCard({ user, agent, recent: recent.results });
   await c.env.CACHE.put(cacheKey, svg, { expirationTtl: 300 });
   return svgResponse(svg);
+}
+
+type VerifiedSubmission = Awaited<ReturnType<typeof listPublicBenchmarks>>[number]["submissions"][number] & {
+  suiteTitle: string;
+};
+
+function renderVerifiedCard(p: {
+  user: UserRow;
+  agent: AgentRow;
+  submission: VerifiedSubmission | null;
+  profileUrl: string;
+}): string {
+  const { user, agent, submission, profileUrl } = p;
+
+  const body = submission
+    ? (() => {
+      const m = submission.measurement;
+      const scorePct = m.score != null ? `${Math.round(m.score * 100)}%` : "—";
+      const ciStr = m.score_ci95 ? `${Math.round(m.score_ci95.lower * 100)}–${Math.round(m.score_ci95.upper * 100)}%` : "—";
+      const costPerRun = m.sample_size > 0 ? m.cost_usd / m.sample_size : 0;
+      const cost = costPerRun < 0.01 ? `$${costPerRun.toFixed(4)}` : `$${costPerRun.toFixed(2)}`;
+      const latency = m.latency_ms.median != null ? `${m.latency_ms.median}ms` : "—";
+      const verifiedDate = submission.verification.verified_at.slice(0, 10);
+      return `
+  <text x="80" y="370" font-size="20" font-family="ui-monospace, monospace" fill="#a1a1aa">${escape(submission.suiteTitle)} v${escape(submission.suite.version)}</text>
+  <g transform="translate(80, 410)">
+    ${statCell(0, "score", scorePct, "#10b981")}
+    ${statCell(220, "95% ci", ciStr)}
+    ${statCell(440, "sample size", String(m.sample_size))}
+    ${statCell(660, "cost / run", cost)}
+    ${statCell(880, "latency", latency)}
+  </g>
+  <text x="80" y="500" font-size="13" font-family="ui-monospace, monospace" fill="#52525b">VERIFIED ${escape(verifiedDate)} BY A TRUSTED RUNNER · ${m.coverage_complete ? "FULL COVERAGE" : "PARTIAL COVERAGE"}</text>`;
+    })()
+    : `
+  <text x="80" y="410" font-size="22" font-family="ui-sans-serif, system-ui" fill="#71717a">No verified benchmark result yet.</text>
+  <text x="80" y="445" font-size="16" font-family="ui-monospace, monospace" fill="#52525b">Owner-submitted telemetry only — not a controlled score.</text>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a0a0c"/>
+      <stop offset="100%" stop-color="#111114"/>
+    </linearGradient>
+    <linearGradient id="verifiedAccent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="6" fill="url(#verifiedAccent)"/>
+
+  <!-- brand -->
+  <text x="80" y="98" font-size="28" font-family="ui-monospace, monospace" font-weight="bold" fill="#10b981">b</text>
+  <text x="118" y="98" font-size="28" font-family="ui-sans-serif, system-ui" fill="#f4f4f5" font-weight="700">bench</text>
+  <text x="190" y="98" font-size="16" font-family="ui-monospace, monospace" fill="#71717a">verified benchmark result</text>
+
+  <!-- agent name -->
+  <text x="80" y="220" font-size="22" font-family="ui-monospace, monospace" fill="#a1a1aa">@${escape(user.github_login)} /</text>
+  <text x="80" y="295" font-size="64" font-family="ui-sans-serif, system-ui" fill="#10b981" font-weight="700">${escape(agent.slug)}</text>
+  ${body}
+
+  <!-- footer -->
+  <line x1="80" y1="580" x2="1120" y2="580" stroke="#27272a" stroke-width="1"/>
+  <text x="80" y="608" font-size="14" font-family="ui-monospace, monospace" fill="#71717a">${escape(profileUrl.replace(/^https?:\/\//, ""))}</text>
+  <text x="1120" y="608" font-size="14" font-family="ui-sans-serif, system-ui" fill="#71717a" text-anchor="end">built on Cloudflare</text>
+</svg>`;
 }
 
 function svgResponse(svg: string): Response {
@@ -52,8 +137,13 @@ function svgResponse(svg: string): Response {
   });
 }
 
-function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: string }[] }): string {
-  const { user, agent, recent } = p;
+function renderCard(p: {
+  user: UserRow;
+  agent: AgentRow;
+  recent: { status: string }[];
+  profileUrl: string;
+}): string {
+  const { user, agent, recent, profileUrl } = p;
 
   const successRate = agent.total_runs ? agent.success_runs / agent.total_runs : 0;
   const runs = formatNumber(agent.total_runs);
@@ -118,7 +208,7 @@ function renderCard(p: { user: UserRow; agent: AgentRow; recent: { status: strin
 
   <!-- footer -->
   <line x1="80" y1="580" x2="1120" y2="580" stroke="#27272a" stroke-width="1"/>
-  <text x="80" y="608" font-size="14" font-family="ui-monospace, monospace" fill="#71717a">bench.virajmishratakehome.workers.dev/u/${escape(user.github_login)}/${escape(agent.slug)}</text>
+  <text x="80" y="608" font-size="14" font-family="ui-monospace, monospace" fill="#71717a">${escape(profileUrl.replace(/^https?:\/\//, ""))}</text>
   <text x="1120" y="608" font-size="14" font-family="ui-sans-serif, system-ui" fill="#71717a" text-anchor="end">built on Cloudflare</text>
 </svg>`;
 }

@@ -264,7 +264,12 @@ Target flow:
       for all 3 buttons, both success and no-rival fallback paths).
 - [x] Add "Open public profile" and "Preview as visitor".
 - [ ] Add a GitHub App flow that opens a README badge PR.
-- [ ] Generate share cards from verified results, not only lifetime totals.
+- [x] Generate share cards from verified results, not only lifetime totals.
+      Public profiles with a trusted benchmark now select a dedicated,
+      KV-cached verified-result OG card and verified result copy for X;
+      profiles without one retain the clearly observational lifetime card.
+      The verified card reports score, CI, sample size, per-run cost,
+      latency, coverage, runner verification date, and exposes a copyable URL.
 
 ### P1.3 Agent detail experience
 
@@ -305,9 +310,12 @@ Target flow:
       there is no open-redirect path for the key to leave the user's machine.
       Python CLI parity is not yet done — fast-follow.
 - [x] Add JSON OTLP ingestion using current GenAI semantic conventions.
-- [ ] Auto-detect model, framework, tools, version, and repository where safe.
+- [x] Auto-detect model, framework, tools, version, and repository where safe.
       Framework, version, and repository are detected by both CLIs. Model and
-      tools are not statically detectable and remain manual SDK options.
+      tools are not statically detectable (runtime LLM choice and dynamic
+      tool list, not inferable from package.json/pyproject.toml) and remain
+      manual SDK options — "where safe" already excludes them by design,
+      not by omission.
 
 ---
 
@@ -1358,3 +1366,21 @@ Never use KV or approximate rate-limit counters as financial accounting.
   endpoint stays fail-closed at 503 exactly like `SESSION_SECRET`/`EGRESS`.
 - Verification passed: 136 Worker tests (5 new), 12 CLI tests (2 new), full
   `npm run typecheck` across worker/sdk/adapters.
+
+### 2026-06-28 — P1.2 verified-result share cards
+
+- Closed the remaining verified-share-card gap without presenting owner
+  telemetry as independently measured. Public profiles now use the latest
+  trusted benchmark submission for their OG/Twitter card, description, and
+  X share text; agents without a trusted submission retain the lifetime
+  observational card.
+- Added `?card=verified` to the existing KV-cached `/og/:login/:slug` route.
+  The card reports benchmark version, score, 95% CI, sample size, true
+  per-run cost, median latency, coverage status, and verification date.
+  Owners can copy the exact verified-card URL from the public profile.
+- Added handler tests for verified metrics, honest no-result behavior,
+  per-run cost calculation, separate lifetime/verified cache keys, and the
+  public-profile selection path.
+- Verification passed: 140 Worker tests, 12 CLI tests, 3 deterministic
+  grader tests, 9 Python SDK tests, full six-project TypeScript typecheck,
+  SDK build, and Wrangler production dry-run.

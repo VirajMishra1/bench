@@ -180,6 +180,45 @@ test("public agent profile shows no preview banner for owner or anonymous viewer
   assert.doesNotMatch(owner.getCaptured().body as string, /Private preview/);
 });
 
+test("public profile selects the verified share card when a trusted result exists", async () => {
+  const sqlite = freshDb();
+  seedUserAndAgent(sqlite, {
+    userId: "user_a",
+    login: "alice",
+    agentId: "agent_a",
+    slug: "bot",
+    isPublic: 1,
+  });
+  sqlite
+    .prepare(
+      `INSERT INTO benchmark_submissions
+       (id, suite_version_id, agent_id, status, submitted_at, completed_at,
+        verified_at, verification_method, runner_version)
+       VALUES (?, 'suitever_grounded_research_1_0_0', ?, 'completed', ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      "submission_a",
+      "agent_a",
+      "2026-06-27T01:00:00.000Z",
+      "2026-06-27T01:05:00.000Z",
+      "2026-06-27T01:06:00.000Z",
+      "bench-controlled-runner",
+      "1.0.0",
+    );
+  const env = makeEnv(sqlite);
+
+  const view = makeContext({
+    env,
+    params: { login: "alice", slug: "bot" },
+  });
+  await profilePage(view.c as any);
+  const html = view.getCaptured().body as string;
+
+  assert.match(html, /og\/alice\/bot\.png\?card=verified/);
+  assert.match(html, /Verified result card/);
+  assert.match(html, /independently verified 2026-06-27/);
+});
+
 test("stats endpoint requests filtered output for anonymous viewers, raw for the owner", async () => {
   const sqlite = freshDb();
   seedUserAndAgent(sqlite, { userId: "user_a", login: "alice", agentId: "agent_a", slug: "bot", isPublic: 1 });
