@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env } from "./types";
+import { jsonForScript } from "./lib";
 
 export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Response> {
   const taskId = c.req.param("taskId") ?? "";
@@ -73,7 +74,7 @@ function fmtDur(ms: number | null): string {
 }
 
 function render(task: any, events: any[], subtasks: any[]): string {
-  const eventsJson = JSON.stringify(events.map(e => ({
+  const eventsJson = jsonForScript(events.map(e => ({
     id: e.id,
     kind: e.kind,
     ts: e.ts,
@@ -283,7 +284,7 @@ function scrubClick(e) {
     const tick = document.createElement('div');
     tick.className = 'scrubber-tick';
     tick.style.left = pct + '%';
-    tick.style.background = ${JSON.stringify(events.map(e => kindColor(e.kind)))}[i] || '#71717a';
+    tick.style.background = ${jsonForScript(events.map(e => kindColor(e.kind)))}[i] || '#71717a';
     tick.style.opacity = '0.7';
     tick.onclick = (e) => { e.stopPropagation(); setFrame(i+1); };
     bar.appendChild(tick);

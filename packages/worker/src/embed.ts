@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow } from "./types";
+import { baseUrl } from "./lib";
 
 /**
  * GET /embed/:login/:slug — iframe-friendly mini-dashboard.
@@ -26,7 +27,7 @@ export async function embedHandler(c: Context<{ Bindings: Env }>): Promise<Respo
     .first<AgentRow>();
   if (!agent) return c.html(renderError("agent not found", theme), 404);
 
-  const profileUrl = `https://bench.virajmishratakehome.workers.dev/u/${user.github_login}/${agent.slug}`;
+  const profileUrl = `${baseUrl(c.env)}/u/${user.github_login}/${agent.slug}`;
   const successRate = agent.total_runs ? agent.success_runs / agent.total_runs : 0;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;

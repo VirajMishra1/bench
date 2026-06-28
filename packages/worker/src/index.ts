@@ -35,7 +35,7 @@ import {
   saveSettingsHandler,
   testWebhookHandler,
 } from "./agents_api";
-import { uid, nowIso } from "./lib";
+import { uid, nowIso, baseUrl } from "./lib";
 
 export { AgentDO } from "./do/agent";
 export { MetricsDO } from "./do/metrics";
@@ -66,6 +66,11 @@ app.get("/auth/github/callback", oauthCallback);
 
 // ── TEMP dev signup — used until OAuth credentials are set ───────────
 app.post("/api/dev/signup", async (c) => {
+  const oauthId = c.env.GITHUB_OAUTH_CLIENT_ID ?? "";
+  if (oauthId && !oauthId.startsWith("FILL_")) {
+    return c.json({ error: "dev signup disabled — use GitHub OAuth" }, 404);
+  }
+
   const body = await c.req.json<{ handle?: string }>().catch(() => ({} as { handle?: string }));
   const handle = (body.handle ?? "").trim();
   if (!handle || !/^[a-zA-Z0-9_-]{2,30}$/.test(handle)) {
@@ -282,7 +287,7 @@ app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.
 
 // ── SEO: sitemap.xml + robots.txt ───────────────────────────────────
 app.get("/sitemap.xml", async (c) => {
-  const base = "https://bench.virajmishratakehome.workers.dev";
+  const base = baseUrl(c.env);
   const agents = await c.env.DB
     .prepare(
       `SELECT a.slug, u.github_login, a.last_event_at
@@ -315,7 +320,7 @@ ${urls.join("\n")}
 app.get("/robots.txt", (c) => {
   const body = `User-agent: *
 Allow: /
-Sitemap: https://bench.virajmishratakehome.workers.dev/sitemap.xml
+Sitemap: ${baseUrl(c.env)}/sitemap.xml
 
 User-agent: GPTBot
 Disallow: /api/

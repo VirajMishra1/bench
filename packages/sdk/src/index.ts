@@ -1,6 +1,6 @@
 import type { ObserveOptions, BenchEvent } from "./types";
 
-const DEFAULT_ENDPOINT = "https://bench.dev/ingest";
+const DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest";
 const DEFAULT_FLUSH_MS = 2000;
 const DEFAULT_BATCH = 50;
 

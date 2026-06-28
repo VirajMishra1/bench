@@ -104,8 +104,7 @@ async function hmacSign(secret: string, payload: string): Promise<string> {
 }
 
 export async function makeSessionCookie(env: Env, userId: string): Promise<string> {
-  const secret = env.SESSION_SECRET ?? "dev-secret-change-me";
-  const sig = await hmacSign(secret, userId);
+  const sig = await hmacSign(env.SESSION_SECRET, userId);
   const value = `${userId}.${sig}`;
   return `${COOKIE_NAME}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`;
 }
@@ -122,8 +121,7 @@ export async function getUserFromCookies(env: Env, cookieHeader: string | null):
   const [userId, sig] = match[1].split(".");
   if (!userId || !sig) return null;
 
-  const secret = env.SESSION_SECRET ?? "dev-secret-change-me";
-  const expected = await hmacSign(secret, userId);
+  const expected = await hmacSign(env.SESSION_SECRET, userId);
   if (expected !== sig) return null;
 
   return env.DB
