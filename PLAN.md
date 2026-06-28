@@ -261,11 +261,21 @@ Target flow:
 
 ### P1.3 Agent detail experience
 
-- [ ] Separate overview, runs, failures, benchmarks, distribution, and settings.
+- [x] Separate overview, runs, failures, benchmarks, distribution, and settings.
+      `buildAgentDetailPanel` in `packages/worker/public/app.js` now renders
+      5 sub-tabs (Overview/Runs/Failures/Benchmarks/Distribution) instead of
+      one combined "Activity & distribution" block. Settings remains its
+      own separate toggle/panel, as before.
 - [x] Auto-load recent tasks; remove the manual "Load tasks" step.
 - [x] Keep delete, privacy, and destructive controls under Settings.
 - [x] Label model/framework/tools as "synced from SDK" when auto-detected.
-- [ ] Surface failure insights and explain how to act on them.
+- [x] Surface failure insights and explain how to act on them.
+      New Failures tab filters tasks to `status === "failed"`, shows a
+      "X of Y recent runs failed" summary, and for each failure surfaces
+      `eval_reasoning` when a grader recorded one, else the task's raw
+      `output` (owner-only data, already exposed via the existing
+      `/api/agents/:slug/tasks` ownership boundary), else a generic hint to
+      check error handling.
 
 ### P1.4 Automated instrumentation
 
@@ -878,3 +888,54 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Still open in P1.2: "Add a GitHub App flow that opens a README badge PR"
   and "Generate share cards from verified results, not only lifetime
   totals" — both genuinely unstarted, out of scope for this slice.
+
+### 2026-06-28 — P1.3 agent detail experience: tabs + failure insights
+
+- Closed P1.3's last two open checkboxes. The per-agent "Activity &
+  distribution" panel (`buildAgentDetailPanel` in
+  `packages/worker/public/app.js`) was a single block combining the task
+  list and the share/badge tools, with no dedicated failures or benchmarks
+  view. Replaced it with 5 sub-tabs: Overview, Runs, Failures, Benchmarks,
+  Distribution.
+  - Overview: agent description, recipe pills (model/framework/architecture/
+    tools, reusing the public profile page's pill styling via a new
+    `buildRecipePills` helper) labeled "synced from SDK", and a repo link —
+    pulled entirely from fields already on the agent row, no new fetch.
+  - Runs: the existing task list, unchanged in content.
+  - Failures: new. Filters the same task list to `status === "failed"`,
+    shows "X of Y recent runs failed", and for each one surfaces real data —
+    `eval_reasoning` when a grader left one, else the task's raw `output`
+    (owner already has access to this per the existing ownership-scoped
+    `/api/agents/:slug/tasks` route), else a generic error-handling hint.
+    No fabricated heuristics — every insight traces to a real field.
+  - Benchmarks: new. Filters to tasks with `eval_score != null`, shows
+    average score plus high/mid/low counts using the same 0.85/0.65
+    thresholds already used for individual task-score badges, then lists
+    the graded tasks.
+  - Distribution: the existing badge/profile/embed/comparison panel,
+    relocated under its own tab instead of always-rendered beneath Runs.
+  - All three data-driven tabs (Runs/Failures/Benchmarks) share one fetch
+    of `/api/agents/:slug/tasks`, triggered once on first need and cached —
+    no added request volume over the previous single-fetch behavior.
+- Found and fixed a real bug during verification: the relocated Distribution
+  panel kept rendering even while a different tab was active. Cause: its
+  wrapper only had the `agent-distribution` class (`display: flex` in CSS),
+  which beats the browser's native `[hidden]` UA rule since author CSS
+  always wins over UA defaults regardless of selector specificity. My new
+  `.agent-detail-section[hidden] { display: none }` override never matched
+  because the wrapper lacked that class. Fixed by adding the
+  `agent-detail-section` class to every tab's root element when the tabs are
+  built, not just the newly-written ones.
+- Verified for real in a browser: stubbed `/api/agents`, `/api/agents/:slug/
+  tasks` (5 synthetic tasks — 2 failed with different failure shapes, 3
+  graded with high/mid/low scores), and `/api/leaderboard`. Clicked through
+  all 5 tabs and asserted, per tab, that exactly one `.agent-detail-section`
+  was visible (`hidden === false`) — including before and after the bug fix,
+  to confirm the fix actually closed the leak rather than just looking
+  right in one screenshot. Verified Overview's recipe pills, Failures'
+  per-task insight text (both the `eval_reasoning` and raw-`output` paths),
+  and Benchmarks' average/high/mid/low math (0.92/0.71/0.4 → 68% avg, 1/1/1)
+  against the known stub input by hand.
+- Re-ran the full suite after this change: 110 JS/TS tests pass, clean TS
+  typecheck across all six tsconfig projects.
+- P1.3 is now fully closed — all five checklist items checked.
