@@ -283,6 +283,8 @@ function renderProfile(params: {
   const tweetText = encodeURIComponent(latestVerified
     ? `My agent "${agent.display_name}" scored ${verifiedScore == null ? "—" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} v${latestVerified.benchmark.version.version} — independently verified on Bench.\n\n${profileUrl}`
     : `My agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} observed spend.\n\nObservability for AI agents. One line of code. Free.\n\n${profileUrl}`);
+  const gatewayEnabled = env.REMOTE_INVOCATION_ENABLED === "true" && !!env.EGRESS;
+  const sourceRepositoryUrl = deployableRepositoryUrl(agent.repo_url);
 
   const dots = recent.slice(0, 50).map((t) => {
     const color = t.status === "success" ? "#10b981" : t.status === "failed" ? "#ef4444" : "#f59e0b";
@@ -423,7 +425,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
         <div class="hero-handle">@${user.github_login} / <strong>${agent.slug}</strong></div>
         <h1 class="hero-title">${escape(agent.display_name)}</h1>
         ${agent.description ? `<p class="hero-desc">${escape(agent.description)}</p>` : ""}
-        ${agent.repo_url ? `<a href="${escape(agent.repo_url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:12px;color:var(--text-muted);margin-bottom:6px;text-decoration:none"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>${escape(agent.repo_url.replace("https://github.com/", ""))}</a>` : ""}
+        ${sourceRepositoryUrl ? `<a href="${escape(sourceRepositoryUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:12px;color:var(--text-muted);margin-bottom:6px;text-decoration:none"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>${escape(sourceRepositoryUrl.replace(/^https:\/\/(?:github|gitlab)\.com\//, ""))}</a>` : ""}
         <div class="status-row">
           <span class="dot ${isActive ? "live" : "idle"}"></span>
           <span>${isActive ? "Active now" : agent.last_event_at ? `Last event ${timeAgo(agent.last_event_at)}` : "No activity yet"}</span>
@@ -441,6 +443,15 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
     ${previewBanner}
     ${milestoneBanner}
+    ${renderProfileActions({
+      manifest: capability,
+      policy: invocationPolicy,
+      gatewayEnabled,
+      repositoryUrl: sourceRepositoryUrl,
+      compareUrl,
+      codexMcpCommand,
+      claudeMcpCommand,
+    })}
 
     <div class="stats-grid">
       <div class="stat-card">
@@ -482,7 +493,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       invocationPolicy,
       user.github_login,
       agent.slug,
-      env.REMOTE_INVOCATION_ENABLED === "true" && !!env.EGRESS,
+      gatewayEnabled,
     )}
 
     <div class="card" style="padding:16px 20px;margin-bottom:14px">
@@ -1047,6 +1058,74 @@ function renderSimilarAgentsCard(
   </div>`;
 }
 
+function isLiveCallable(
+  manifest: CapabilityManifestV1 | null,
+  policy: AgentInvocationPolicyRow | null,
+  gatewayEnabled: boolean,
+): boolean {
+  return !!manifest
+    && gatewayEnabled
+    && (policy?.mode ?? "disabled") !== "disabled"
+    && manifest.interfaces.some((entry) => entry.protocol === "https");
+}
+
+function deployableRepositoryUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (
+      url.protocol !== "https:"
+      || (host !== "github.com" && host !== "gitlab.com")
+      || url.username
+      || url.password
+    ) {
+      return null;
+    }
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts.length < 2) return null;
+    return `${url.origin}/${parts[0]}/${parts[1].replace(/\.git$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+function renderProfileActions(params: {
+  manifest: CapabilityManifestV1 | null;
+  policy: AgentInvocationPolicyRow | null;
+  gatewayEnabled: boolean;
+  repositoryUrl: string | null | undefined;
+  compareUrl: string | null;
+  codexMcpCommand: string;
+  claudeMcpCommand: string;
+}): string {
+  const callable = isLiveCallable(
+    params.manifest,
+    params.policy,
+    params.gatewayEnabled,
+  );
+  const repositoryUrl = deployableRepositoryUrl(params.repositoryUrl);
+  const deployUrl = repositoryUrl
+    ? `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(repositoryUrl)}`
+    : null;
+  const unavailable = "opacity:.48;cursor:not-allowed";
+
+  return `<section class="card" aria-label="Agent marketplace actions" style="padding:14px 16px;margin-bottom:14px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      ${callable
+        ? '<a href="#use-agent" class="btn btn-primary" style="font-size:12px;padding:8px 13px">Try</a>'
+        : `<span class="btn btn-ghost" aria-disabled="true" title="Remote use is not enabled for this agent" style="font-size:12px;padding:8px 13px;${unavailable}">Try</span>`}
+      <button type="button" class="btn btn-ghost copy-btn" data-copy="${escape(params.codexMcpCommand)}" style="font-size:12px;padding:8px 13px">Use from Codex</button>
+      <button type="button" class="btn btn-ghost copy-btn" data-copy="${escape(params.claudeMcpCommand)}" style="font-size:12px;padding:8px 13px">Use from Claude</button>
+      ${deployUrl
+        ? `<a href="${escape(deployUrl)}" class="btn btn-ghost" style="font-size:12px;padding:8px 13px" target="_blank" rel="noopener">Fork &amp; Deploy</a>`
+        : `<span class="btn btn-ghost" aria-disabled="true" title="No supported public Git repository is attached" style="font-size:12px;padding:8px 13px;${unavailable}">Fork &amp; Deploy</span>`}
+      <a href="${escape(params.compareUrl ?? "/leaderboard")}" class="btn btn-ghost" style="font-size:12px;padding:8px 13px">Challenge</a>
+    </div>
+    <p style="margin:9px 0 0;color:var(--text-dim);font-size:10.5px">Claude/Codex installs Bench discovery. Try appears only for policy-approved live agents; Fork &amp; Deploy requires a supported public GitHub or GitLab repository.</p>
+  </section>`;
+}
+
 function renderCapabilityCard(
   manifest: CapabilityManifestV1 | null,
   policy: AgentInvocationPolicyRow | null,
@@ -1056,9 +1135,7 @@ function renderCapabilityCard(
 ): string {
   if (!manifest) return "";
   const mode = policy?.mode ?? "disabled";
-  const callable = gatewayEnabled
-    && mode !== "disabled"
-    && manifest.interfaces.some((entry) => entry.protocol === "https");
+  const callable = isLiveCallable(manifest, policy, gatewayEnabled);
   const labels: Record<string, string> = {
     disabled: "Showcase only",
     approval: "Approval required",

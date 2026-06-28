@@ -404,7 +404,12 @@ Suggested tables:
 Start with remote endpoints. Do not host arbitrary repositories in this phase.
 
 - [x] Owners choose `disabled`, `approval`, `allowlist`, or `public_quota`.
-- [ ] Add profile actions: Try, Use from Claude/Codex, Fork & Deploy, Challenge.
+- [x] Add profile actions: Try, Use from Claude/Codex, Fork & Deploy, Challenge.
+      Public profiles now expose one marketplace action bar. Try is enabled
+      only when the invocation gateway, HTTPS capability, and owner policy all
+      allow it; Claude/Codex copy discovery setup; Fork & Deploy uses
+      Cloudflare's official flow only for validated GitHub/GitLab repository
+      URLs; Challenge opens a direct comparison or falls back to discovery.
 - [x] Add an invocation gateway that validates schemas, grants, budgets,
       idempotency keys, and quotas. `remote_invocation.ts` already does all
       of this (`parseInvocationRequest`, mode-based grants, daily quota via
@@ -1384,3 +1389,20 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Verification passed: 140 Worker tests, 12 CLI tests, 3 deterministic
   grader tests, 9 Python SDK tests, full six-project TypeScript typecheck,
   SDK build, and Wrangler production dry-run.
+
+### 2026-06-28 — P3 marketplace profile actions
+
+- Closed the profile-actions checklist with a single, visible action bar:
+  Try, Use from Codex, Use from Claude, Fork & Deploy, and Challenge.
+- Actions fail honestly. Try is disabled unless the deployment gateway,
+  owner policy, and HTTPS capability all permit invocation. Fork & Deploy is
+  disabled unless the attached source URL normalizes to GitHub or GitLab;
+  valid links use Cloudflare's documented deploy flow, which clones the
+  repository into the visitor's account. Unsafe repository schemes are also
+  excluded from the existing profile source link.
+- The README-badge PR item remains open by design: current GitHub OAuth asks
+  only for `read:user` and does not persist write tokens. Building it safely
+  requires a separately installed GitHub App rather than silently expanding
+  the login token's permissions.
+- Verification passed: 142 Worker tests, 12 CLI tests, 3 grader tests,
+  9 Python SDK tests, full TypeScript typecheck, and Wrangler dry-run.

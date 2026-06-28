@@ -219,6 +219,72 @@ test("public profile selects the verified share card when a trusted result exist
   assert.match(html, /independently verified 2026-06-27/);
 });
 
+test("public profile renders honest marketplace actions and safe deploy links", async () => {
+  const sqlite = freshDb();
+  seedUserAndAgent(sqlite, {
+    userId: "user_a",
+    login: "alice",
+    agentId: "agent_a",
+    slug: "bot",
+    isPublic: 1,
+  });
+  seedUserAndAgent(sqlite, {
+    userId: "user_b",
+    login: "bob",
+    agentId: "agent_b",
+    slug: "rival",
+    isPublic: 1,
+  });
+  sqlite
+    .prepare("UPDATE agents SET repo_url = ? WHERE id = ?")
+    .run("https://github.com/alice/bot.git?ignored=1", "agent_a");
+  const env = makeEnv(sqlite);
+
+  const view = makeContext({
+    env,
+    params: { login: "alice", slug: "bot" },
+  });
+  await profilePage(view.c as any);
+  const html = view.getCaptured().body as string;
+
+  assert.match(html, />Try<\/span>/);
+  assert.match(html, /Use from Codex/);
+  assert.match(html, /Use from Claude/);
+  assert.match(
+    html,
+    /deploy\.workers\.cloudflare\.com\/\?url=https%3A%2F%2Fgithub\.com%2Falice%2Fbot/,
+  );
+  assert.match(html, />Fork &amp; Deploy<\/a>/);
+  assert.match(html, /\/vs\/alice\/bot\/[^/"]+\/[^/"]+/);
+  assert.match(html, />Challenge<\/a>/);
+});
+
+test("public profile never creates a deploy link from an unsafe repository URL", async () => {
+  const sqlite = freshDb();
+  seedUserAndAgent(sqlite, {
+    userId: "user_a",
+    login: "alice",
+    agentId: "agent_a",
+    slug: "bot",
+    isPublic: 1,
+  });
+  sqlite
+    .prepare("UPDATE agents SET repo_url = ? WHERE id = ?")
+    .run("javascript:alert(1)", "agent_a");
+  const env = makeEnv(sqlite);
+
+  const view = makeContext({
+    env,
+    params: { login: "alice", slug: "bot" },
+  });
+  await profilePage(view.c as any);
+  const html = view.getCaptured().body as string;
+
+  assert.doesNotMatch(html, /deploy\.workers\.cloudflare\.com/);
+  assert.doesNotMatch(html, /javascript:alert/);
+  assert.match(html, />Fork &amp; Deploy<\/span>/);
+});
+
 test("stats endpoint requests filtered output for anonymous viewers, raw for the owner", async () => {
   const sqlite = freshDb();
   seedUserAndAgent(sqlite, { userId: "user_a", login: "alice", agentId: "agent_a", slug: "bot", isPublic: 1 });
