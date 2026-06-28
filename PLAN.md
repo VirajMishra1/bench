@@ -412,12 +412,14 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 - Git branch: `main`
 - GitHub and local `main`: synchronized (see `git log -1`)
-- Worker deployment source commit: `69eec07`
+- Worker deployment source commit: `918a91e`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `1fe1973d-546b-424c-b448-0901c2a3963a`
+- Worker version: `5bac9e8c-91fa-46cd-8ed7-422e375af31e`
 - Production migration ledger is reconciled through
   `0015_benchmark_registry.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
+- The public MCP endpoint at `/mcp` exposes `search_agents`, `get_agent`, and
+  `list_benchmarks`; production remote invocation remains disabled.
 
 ## Progress log
 
@@ -746,3 +748,27 @@ Never use KV or approximate rate-limit counters as financial accounting.
   `1fe1973d-546b-424c-b448-0901c2a3963a`. GitHub CI passed, the live health and
   benchmark routes returned 200, invocation remained security-gated with 503,
   and production reported no pending migrations.
+
+### 2026-06-28 — AI-native public agent discovery
+
+- Added a stateless Streamable HTTP MCP endpoint at `/mcp` with three
+  read-only tools: `search_agents`, `get_agent`, and `list_benchmarks`.
+- Search supports task/capability text, category, framework, model, reusable
+  configuration, verified evidence, and bounded sort/limit options. It
+  enumerates only public, listed agents; exact-handle lookup supports public
+  unlisted agents while private agents remain inaccessible.
+- Kept owner telemetry and trusted-runner-verified benchmark evidence separate
+  in every tool result. Owner allowlists, approval messages, raw task content,
+  and credentials are never returned.
+- Added a dedicated 60-request/minute rate-limit binding, a 64 KiB request
+  bound, read-only MCP annotations, client instructions, Codex/Claude setup
+  documentation, and privacy/filter/protocol/HTTP transport tests.
+- The full verification set passed: 110 tests, all TypeScript workspaces,
+  SDK build, generated Worker bindings, browser-JavaScript syntax, diff
+  checks, and a Wrangler deployment dry-run. The production bundle is
+  1.10 MiB (223 KiB gzip).
+- Pushed commit `918a91e` and deployed Worker version
+  `5bac9e8c-91fa-46cd-8ed7-422e375af31e`. A real MCP client then initialized
+  against production, listed all three tools, searched two live agents,
+  fetched `@VirajMishra1/research-agent`, and listed the Grounded Research
+  contract. `/api/health` also returned 200.
