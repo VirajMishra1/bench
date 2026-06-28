@@ -294,11 +294,16 @@ Target flow:
       (`detectProject`/`installSpec` in `packages/cli/src/core.mjs`,
       `detect_project`/`install_command` in `packages/python-sdk/src/bench/cli.py`;
       both `bench init --install` flags actually run the install command).
-- [ ] Generate the agent manifest and a scoped key. Manifest generation is
-      done by `init` in both CLIs; minting a scoped ingest key is not — the
-      mint/rotate/revoke routes (`packages/worker/src/agents_api.ts`) require
-      `requireUser` auth and an already-created agent, so a key can't be
-      minted standalone during `init` with today's auth model. Still open.
+- [x] Generate the agent manifest and a scoped key. Manifest generation is
+      done by `init`. Key minting is done by a new `bench login` command
+      (TypeScript CLI): a browser-mediated device-link flow modeled on
+      `gh auth login -w` / `vercel login` — the CLI starts a loopback-only
+      HTTP server, opens `/cli-auth` in the user's browser, the user approves
+      while signed in, and the worker mints a `bka_` key and 302-redirects
+      the browser straight back to the CLI's local callback. The callback
+      host is a hardcoded `127.0.0.1` literal (never taken from input), so
+      there is no open-redirect path for the key to leave the user's machine.
+      Python CLI parity is not yet done — fast-follow.
 - [x] Add JSON OTLP ingestion using current GenAI semantic conventions.
 - [ ] Auto-detect model, framework, tools, version, and repository where safe.
       Framework, version, and repository are detected by both CLIs. Model and
@@ -1130,3 +1135,30 @@ Never use KV or approximate rate-limit counters as financial accounting.
   proving invocation is still fail-closed.
 - Pushed `8d8ff7c`, applied migration `0017`, and deployed Worker version
   `aadd4be3-8c80-4929-92a4-f69d24332196`.
+
+### 2026-06-28 — P1.4 device-link CLI login (`bench login`)
+
+- Closed the last open gap in P1.4: `bench init` could scaffold a manifest
+  but had no way to mint a scoped `bka_` ingest key, since minting requires
+  an authenticated browser session and a pre-existing agent — neither
+  available to an unauthenticated local CLI process.
+- Added `GET /cli-auth` (`packages/worker/src/cli_auth.ts`) — checks cookie
+  auth itself and renders a sign-in prompt for anonymous visitors instead of
+  a bare 401, or an approval form for signed-in users — and
+  `POST /api/cli-auth/approve` (`requireUser`-gated, inherits the existing
+  cookie CSRF check). Approve calls `getOrCreateAgent` (not
+  `resolveOwnedAgent`, since the agent may not exist yet) + `mintAgentIngestKey`,
+  then 302-redirects to `http://127.0.0.1:<port>/callback`. The host is a
+  hardcoded literal — never taken from the request — so the redirect cannot
+  be steered off the user's machine; only `port` (1024–65535) and a
+  correlation `state` token are caller-supplied, both validated and escaped.
+- Added `bench login` (`packages/cli/src/core.mjs` `loginCli`, wired in
+  `packages/cli/bin/bench.mjs`): starts a loopback-only HTTP server on an
+  ephemeral port, opens `/cli-auth` in the browser via `execFile` (no shell
+  interpolation), waits for the validated callback, and writes `BENCH_KEY`
+  into `.env`. `bench init`'s output now points to `bench login` instead of
+  manual key pasting.
+- Python CLI parity not yet done — tracked as a fast-follow, not blocking.
+- Verification passed: 122 Worker tests (5 new for `cli_auth`), 10 CLI tests
+  (3 new for `loginCli`, including a state-mismatch rejection case), 3
+  benchmark-grader tests, full `npm run typecheck` across worker/sdk/adapters.
