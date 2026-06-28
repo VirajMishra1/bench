@@ -246,7 +246,15 @@ Target flow:
 
       `[![agent](badge.svg)](profile-url)`
 
-- [ ] Add copy buttons for badge, profile, embed, and comparison links.
+- [x] Add copy buttons for badge, profile, embed, and comparison links.
+      Owner dashboard already had badge copy; added "Copy profile URL",
+      "Copy embed", and "Copy comparison link" to `buildDistributionPanel`
+      in `packages/worker/public/app.js`, reusing the public
+      `/api/leaderboard` and `/embed/:login/:slug` endpoints instead of new
+      backend code. Comparison link auto-picks a rival from the top-5
+      public leaderboard, excluding self; falls back to "No rival yet"
+      when none exists. Verified in a real browser (clipboard captured
+      for all 3 buttons, both success and no-rival fallback paths).
 - [x] Add "Open public profile" and "Preview as visitor".
 - [ ] Add a GitHub App flow that opens a README badge PR.
 - [ ] Generate share cards from verified results, not only lifetime totals.
@@ -834,3 +842,39 @@ Never use KV or approximate rate-limit counters as financial accounting.
   `init` time. This is an architectural constraint, not an oversight; closing
   it would need a separate unauthenticated-but-rate-limited "claim a key for
   a brand-new slug" flow, which has its own abuse-prevention design work.
+
+### 2026-06-28 — P1.2 owner-dashboard copy buttons
+
+- Closed P1.2's "Add copy buttons for badge, profile, embed, and comparison
+  links" checkbox. Owner dashboard's per-agent detail panel
+  (`buildDistributionPanel` in `packages/worker/public/app.js`) already had
+  "Copy linked Markdown" for the badge; added three more buttons: "Copy
+  profile URL", "Copy embed", and "Copy comparison link".
+- Comparison link reuses the existing public `/api/leaderboard?sort=runs`
+  endpoint client-side via a new `findComparisonRival(a, me)` helper (picks
+  the first agent in the top 5 whose `{login, slug}` doesn't match the
+  current owner's own agent) and the existing `/embed/:login/:slug` route
+  for the embed snippet — no new backend endpoints added, consistent with
+  not building abstractions for a one-off feature. Falls back to "No rival
+  yet" when the public leaderboard has no other agent.
+- Also added a "Profile URL" copy row to the public profile page's existing
+  "Embed & share" card (`packages/worker/src/profile.ts`), next to the
+  pre-existing Badge/Embed/Compare rows that card already had — a real but
+  separate improvement, not itself required to close the dashboard-scoped
+  checkbox above.
+- Verified for real in a browser: ran the Wrangler dev server, used a
+  throwaway `/dashboard-test` harness (stubbed `fetch`, including
+  `/api/leaderboard`, and `navigator.clipboard.writeText`; deleted after the
+  run) to drive the dashboard without GitHub OAuth, expanded the agent's
+  Activity panel, and clicked all three new buttons — confirmed the
+  clipboard received the exact expected profile URL, embed `<iframe>`
+  string, and `/vs/:loginA/:slugA/:loginB/:slugB` comparison URL (correctly
+  excluding the owner's own agent as a rival). Separately stubbed a
+  leaderboard with only the owner's own agent and confirmed the "No rival
+  yet" fallback label. Screenshotted the expanded panel for visual
+  confirmation.
+- Re-ran the full suite after this change: 110 JS/TS tests pass, clean TS
+  typecheck across all six tsconfig projects.
+- Still open in P1.2: "Add a GitHub App flow that opens a README badge PR"
+  and "Generate share cards from verified results, not only lifetime
+  totals" — both genuinely unstarted, out of scope for this slice.
