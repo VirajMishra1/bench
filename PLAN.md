@@ -354,9 +354,9 @@ Suggested tables:
       sort by verified evidence, runs, or recency.
 - [ ] Add license, cost, latency, and live-callable filters once those fields
       have comparable contracts rather than ambiguous lifetime values.
-- [ ] Rank only within the same benchmark suite/version.
+- [x] Rank only within the same benchmark suite/version.
 - [ ] Add "similar agents" and task-specific comparisons.
-- [ ] Remove global winner language unsupported by controlled evidence.
+- [x] Remove global winner language unsupported by controlled evidence.
 
 ---
 
@@ -993,3 +993,40 @@ Never use KV or approximate rate-limit counters as financial accounting.
   recording cost/token/latency/trajectory evidence at submission time (no
   runner/CLI exists yet to execute the grader against a live agent and write
   results to D1).
+
+### 2026-06-28 — P2.3 honest discovery: remove unsupported winner language
+
+- Closed two of P2.3's remaining checkboxes after auditing the codebase for
+  ranking language that implies a controlled winner without controlled
+  evidence backing it.
+- Found a real instance: the agent directory (`leaderboard.ts`) painted rank
+  1/2/3 gold/silver/bronze regardless of which sort tab was active (most
+  runs, lowest cost/run, etc). Medal coloring implies overall championship
+  status, but the page sorts by one arbitrary, owner-reported production
+  metric — exactly the gap this checklist item exists to close, and it
+  visually contradicted the page's own disclaimer text ("owner-workload
+  observations, not controlled benchmark rankings") right above it. Removed
+  the `.lb-rank.gold/.silver/.bronze` CSS and the rank-class branch in
+  `row()`; rank numbers now render in the same neutral color regardless of
+  position.
+- Audited `compare.ts`'s per-metric `winner` field and found it already
+  correctly scoped: it's a field-by-field comparison between two agents the
+  visitor explicitly chose, each metric labeled individually, with an
+  explicit "context — not a benchmark verdict" label and verdict text
+  disclaiming any overall winner. No change needed there.
+- Checked "rank only within the same benchmark suite/version" and found it
+  already satisfied by the P2.2 work: `/benchmarks` groups and ranks
+  submissions strictly by `suite_version_id` (`benchmarks.ts`'s
+  `verifiedMeasurements()` query and `suiteBlock()` rendering), with no
+  code path anywhere that ranks or sorts agents across different suites or
+  versions. Checked the box; no code change required.
+- Verified for real in a browser: navigated to `/leaderboard`, queried the
+  top three `.lb-rank` elements via `preview_eval`, and confirmed all three
+  render with identical neutral color and no medal class.
+- Re-ran the full suite: 102/7/3 tests pass, clean TS typecheck across all
+  six tsconfig projects.
+- P2.3's remaining open items — license/cost/latency/live-callable filters
+  pending comparable contracts, and "similar agents"/task-specific
+  comparisons — are out of scope for this slice (the former needs the
+  contract fields P2.1/P2.2's write-path doesn't populate yet; the latter is
+  new product surface, not a cleanup of existing copy).
