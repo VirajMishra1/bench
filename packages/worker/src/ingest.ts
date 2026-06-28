@@ -1,6 +1,14 @@
 import type { Context } from "hono";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import type { Env, IngestBody, IngestEvent, DOIngestMessage, AgentStub, UserRow } from "./types";
+import type {
+  Env,
+  IngestBody,
+  IngestEvent,
+  DOIngestMessage,
+  AgentStub,
+  UserRow,
+  CostLineItem,
+} from "./types";
 import { getUserByToken, getAgentByIngestKey, getOrCreateAgent, sha256 } from "./auth";
 import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
@@ -82,6 +90,23 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     }
     if (typeof e.kind !== "string" || !e.kind) {
       return c.json({ error: "each event must have a string kind" }, 400);
+    }
+    if (
+      e.cost_usd !== undefined
+      && (
+        typeof e.cost_usd !== "number"
+        || !Number.isFinite(e.cost_usd)
+        || e.cost_usd < 0
+        || e.cost_usd > 1_000_000
+      )
+    ) {
+      return c.json({ error: "cost_usd must be a finite non-negative number" }, 400);
+    }
+    if (
+      e.cost_breakdown !== undefined
+      && normalizeCostEvidence(e.cost_usd ?? 0, e.cost_breakdown) === null
+    ) {
+      return c.json({ error: "cost_breakdown is invalid or does not match cost_usd" }, 400);
     }
   }
 
@@ -280,6 +305,7 @@ export async function persistEvents(
     }
 
     if (e.kind === "task.end" && e.task_id) {
+      const costEvidence = normalizeCostEvidence(e.cost_usd ?? 0, e.cost_breakdown);
       taskEnds.push(e);
       taskUpdates.push(
         env.DB.prepare(
@@ -288,7 +314,9 @@ export async function persistEvents(
                  output = ?,
                  ended_at = ?,
                  duration_ms = ?,
-                 cost_usd = ?
+                 cost_usd = ?,
+                 cost_source = ?,
+                 cost_breakdown = ?
            WHERE id = ? AND agent_id = ? AND ended_at IS NULL`,
         ).bind(
           e.status ?? "success",
@@ -296,6 +324,8 @@ export async function persistEvents(
           e.ts,
           e.duration_ms ?? null,
           e.cost_usd ?? 0,
+          costEvidence?.source ?? ((e.cost_usd ?? 0) > 0 ? "manual" : null),
+          costEvidence?.json ?? null,
           e.task_id,
           agentId,
         ),
@@ -360,4 +390,89 @@ export async function persistEvents(
   );
 
   return { acceptedEvents, completedEvents };
+}
+
+interface NormalizedCostEvidence {
+  source: CostLineItem["source"] | "mixed" | null;
+  json: string | null;
+}
+
+const TOKEN_FIELDS = [
+  "input_tokens",
+  "output_tokens",
+  "cache_read_input_tokens",
+  "cache_write_5m_input_tokens",
+  "cache_write_1h_input_tokens",
+] as const;
+
+/**
+ * Accept only a compact, auditable cost schema. Unknown fields are discarded,
+ * token counts are bounded integers, and line-item amounts must reconcile with
+ * the task total so public labels cannot contradict the displayed number.
+ */
+export function normalizeCostEvidence(
+  totalCostUsd: number,
+  breakdown: CostLineItem[] | undefined,
+): NormalizedCostEvidence | null {
+  if (breakdown === undefined) {
+    return {
+      source: totalCostUsd > 0 ? "manual" : null,
+      json: null,
+    };
+  }
+  if (!Array.isArray(breakdown) || breakdown.length < 1 || breakdown.length > 100) {
+    return null;
+  }
+
+  const normalized: CostLineItem[] = [];
+  for (const raw of breakdown) {
+    if (!raw || typeof raw !== "object") return null;
+    if (!["manual", "estimated", "provider_reported"].includes(raw.source)) return null;
+    if (
+      typeof raw.amount_usd !== "number"
+      || !Number.isFinite(raw.amount_usd)
+      || raw.amount_usd < 0
+      || raw.amount_usd > 1_000_000
+    ) {
+      return null;
+    }
+
+    const item: CostLineItem = {
+      source: raw.source,
+      amount_usd: raw.amount_usd,
+    };
+    for (const field of ["provider", "model", "pricing_version"] as const) {
+      const value = raw[field];
+      if (value !== undefined) {
+        if (typeof value !== "string" || !value || value.length > 120) return null;
+        item[field] = value;
+      }
+    }
+    if (raw.pricing_url !== undefined) {
+      if (typeof raw.pricing_url !== "string" || raw.pricing_url.length > 500) return null;
+      try {
+        if (new URL(raw.pricing_url).protocol !== "https:") return null;
+      } catch {
+        return null;
+      }
+      item.pricing_url = raw.pricing_url;
+    }
+    for (const field of TOKEN_FIELDS) {
+      const value = raw[field];
+      if (value !== undefined) {
+        if (!Number.isSafeInteger(value) || value < 0) return null;
+        item[field] = value;
+      }
+    }
+    normalized.push(item);
+  }
+
+  const lineItemTotal = normalized.reduce((sum, item) => sum + item.amount_usd, 0);
+  const tolerance = Math.max(1e-9, Math.abs(totalCostUsd) * 1e-6);
+  if (Math.abs(lineItemTotal - totalCostUsd) > tolerance) return null;
+  const sources = new Set(normalized.map((item) => item.source));
+  return {
+    source: sources.size === 1 ? normalized[0].source : "mixed",
+    json: JSON.stringify(normalized),
+  };
 }

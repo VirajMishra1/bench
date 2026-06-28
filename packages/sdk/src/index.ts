@@ -1,4 +1,9 @@
-import type { ObserveOptions, BenchEvent } from "./types";
+import type {
+  ObserveOptions,
+  BenchEvent,
+  CostDetails,
+  CostLineItem,
+} from "./types";
 
 const DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest";
 const DEFAULT_FLUSH_MS = 2000;
@@ -88,6 +93,7 @@ export class Agent {
         status: "success",
         duration_ms: duration,
         cost_usd: task._totalCost,
+        cost_breakdown: task._costBreakdown,
         data: task._metadata ?? undefined,
       });
       return output;
@@ -103,6 +109,7 @@ export class Agent {
         status: "failed",
         duration_ms: duration,
         cost_usd: task._totalCost,
+        cost_breakdown: task._costBreakdown,
         data: task._metadata ?? undefined,
       });
       throw err;
@@ -167,6 +174,8 @@ export class Agent {
 export class Task {
   /** @internal — accumulated cost from .cost() calls, included in task.end */
   _totalCost = 0;
+  /** @internal — auditable line items explaining how the total was derived. */
+  _costBreakdown: CostLineItem[] = [];
   /** @internal — metadata from .metadata() calls, included in task.end */
   _metadata: Record<string, unknown> | null = null;
 
@@ -190,9 +199,18 @@ export class Task {
     });
   }
 
-  /** Accumulate LLM spend for this task. Call multiple times — values are summed. */
-  cost(usd: number): void {
+  /**
+   * Accumulate LLM spend for this task. Call multiple times — values are
+   * summed. Adapters should include token/pricing provenance; direct calls
+   * default to owner-reported manual cost.
+   */
+  cost(usd: number, details: CostDetails = { source: "manual" }): void {
+    if (!Number.isFinite(usd) || usd < 0) {
+      throw new RangeError("cost must be a finite non-negative USD amount");
+    }
     this._totalCost += usd;
+    const lineItem: CostLineItem = { ...details, amount_usd: usd };
+    this._costBreakdown.push(lineItem);
     this.agent.push({
       id: uid(),
       task_id: this.id,
@@ -200,7 +218,7 @@ export class Task {
       kind: "task.log",
       ts: new Date().toISOString(),
       name: this.name,
-      data: { label: "cost", cost_usd: usd },
+      data: { label: "cost", cost_usd: usd, cost_details: details },
     });
   }
 
@@ -241,6 +259,7 @@ export class Task {
       const output = await fn(sub);
       const duration = Date.now() - startedAt;
       this._totalCost += sub._totalCost;
+      this._costBreakdown.push(...sub._costBreakdown);
       this.agent.push({
         id: uid(),
         task_id: subId,
@@ -252,12 +271,14 @@ export class Task {
         status: "success",
         duration_ms: duration,
         cost_usd: sub._totalCost,
+        cost_breakdown: sub._costBreakdown,
         data: sub._metadata ?? undefined,
       });
       return output;
     } catch (err) {
       const duration = Date.now() - startedAt;
       this._totalCost += sub._totalCost;
+      this._costBreakdown.push(...sub._costBreakdown);
       this.agent.push({
         id: uid(),
         task_id: subId,
@@ -269,6 +290,7 @@ export class Task {
         status: "failed",
         duration_ms: duration,
         cost_usd: sub._totalCost,
+        cost_breakdown: sub._costBreakdown,
         data: sub._metadata ?? undefined,
       });
       throw err;
@@ -283,4 +305,12 @@ function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export type { ObserveOptions, BenchEvent, TaskStatus, EventKind } from "./types";
+export type {
+  ObserveOptions,
+  BenchEvent,
+  TaskStatus,
+  EventKind,
+  CostSource,
+  CostDetails,
+  CostLineItem,
+} from "./types";

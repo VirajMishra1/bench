@@ -1,20 +1,36 @@
-import type { Agent } from "@virajmishra1/bench-sdk";
+import type { Agent, CostDetails } from "@virajmishra1/bench-sdk";
 
 /**
  * Per-model pricing in USD per 1M tokens.
- * Updated for Claude 4.x family (2026). Override via `priceTable` opt.
+ * Anthropic API standard/global list prices checked 2026-06-28.
+ * Override via `priceTable` when a provider contract or new SKU differs.
  */
-const DEFAULT_PRICES: Record<string, { input: number; output: number; cacheRead?: number; cacheWrite?: number }> = {
-  "claude-opus-4-8":    { input: 15,    output: 75, cacheRead: 1.50, cacheWrite: 18.75 },
-  "claude-opus-4-7":    { input: 15,    output: 75, cacheRead: 1.50, cacheWrite: 18.75 },
-  "claude-sonnet-4-6":  { input: 3,     output: 15, cacheRead: 0.30, cacheWrite: 3.75 },
-  "claude-haiku-4-5":   { input: 0.80,  output: 4,  cacheRead: 0.08, cacheWrite: 1.00 },
-  "claude-fable-5":     { input: 0.25,  output: 1.25, cacheRead: 0.03, cacheWrite: 0.30 },
+const PRICING_VERSION = "anthropic-api-standard-global-2026-06-28";
+const PRICING_URL = "https://platform.claude.com/docs/en/about-claude/pricing";
+
+type ModelPrice = {
+  input: number;
+  output: number;
+  cacheRead?: number;
+  cacheWrite5m?: number;
+  cacheWrite1h?: number;
+};
+
+const DEFAULT_PRICES: Record<string, ModelPrice> = {
+  "claude-fable-5":     { input: 10, output: 50, cacheRead: 1, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  "claude-mythos-5":    { input: 10, output: 50, cacheRead: 1, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  "claude-opus-4-8":    { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-7":    { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-6":    { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-5":    { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-sonnet-4-6":  { input: 3, output: 15, cacheRead: 0.3, cacheWrite5m: 3.75, cacheWrite1h: 6 },
+  "claude-sonnet-4-5":  { input: 3, output: 15, cacheRead: 0.3, cacheWrite5m: 3.75, cacheWrite1h: 6 },
+  "claude-haiku-4-5":   { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
 };
 
 export interface WrapOptions {
   /** Override the model→price map. Useful when Anthropic ships a new SKU before this adapter updates. */
-  priceTable?: Record<string, { input: number; output: number; cacheRead?: number; cacheWrite?: number }>;
+  priceTable?: Record<string, ModelPrice>;
   /** Task-name extractor. Default: "{method}" e.g. "messages.create". */
   taskName?: (method: string, params: any) => string;
   /** Whether to include the full messages array in the task input. Default: true. */
@@ -50,8 +66,8 @@ export function wrapAnthropic<T extends AnthropicShape>(client: T, bench: Agent,
       const name = taskNameFn("messages.create", params);
       return bench.task(name, captureInput ? scrubInput(params) : { model: params.model }, async (task) => {
         const result = await original(params, ...rest);
-        const cost = computeCost(prices, params.model, result?.usage);
-        if (cost) task.cost(cost);
+        const estimate = estimateAnthropicCost(params.model, result?.usage, prices);
+        if (estimate) task.cost(estimate.amountUsd, estimate.details);
         if (result?.usage) {
           task.log("usage", result.usage);
         }
@@ -85,28 +101,55 @@ interface UsageShape {
   output_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_read_input_tokens?: number;
+  cache_creation?: {
+    ephemeral_5m_input_tokens?: number;
+    ephemeral_1h_input_tokens?: number;
+  };
 }
 
-function computeCost(
-  prices: Record<string, { input: number; output: number; cacheRead?: number; cacheWrite?: number }>,
+export function estimateAnthropicCost(
   model: string,
   usage: UsageShape | undefined,
-): number {
-  if (!usage || !model) return 0;
-  const p = prices[model];
-  if (!p) return 0;
+  prices: Record<string, ModelPrice> = DEFAULT_PRICES,
+): { amountUsd: number; details: CostDetails } | null {
+  if (!usage || !model) return null;
+  const key = Object.keys(prices).find(
+    (candidate) => model === candidate || model.startsWith(`${candidate}-`),
+  ) ?? model;
+  const p = prices[key];
+  if (!p) return null;
 
-  const inp = (usage.input_tokens ?? 0) / 1_000_000;
-  const out = (usage.output_tokens ?? 0) / 1_000_000;
-  const cr = (usage.cache_read_input_tokens ?? 0) / 1_000_000;
-  const cw = (usage.cache_creation_input_tokens ?? 0) / 1_000_000;
+  const inputTokens = usage.input_tokens ?? 0;
+  const outputTokens = usage.output_tokens ?? 0;
+  const cacheReadTokens = usage.cache_read_input_tokens ?? 0;
+  const detailed5m = usage.cache_creation?.ephemeral_5m_input_tokens;
+  const detailed1h = usage.cache_creation?.ephemeral_1h_input_tokens;
+  const cacheWrite5mTokens = detailed5m
+    ?? (detailed1h == null ? usage.cache_creation_input_tokens ?? 0 : 0);
+  const cacheWrite1hTokens = detailed1h ?? 0;
 
-  return (
-    inp * p.input +
-    out * p.output +
-    cr * (p.cacheRead ?? p.input * 0.1) +
-    cw * (p.cacheWrite ?? p.input * 1.25)
+  const amountUsd = (
+    (inputTokens / 1_000_000) * p.input
+    + (outputTokens / 1_000_000) * p.output
+    + (cacheReadTokens / 1_000_000) * (p.cacheRead ?? p.input * 0.1)
+    + (cacheWrite5mTokens / 1_000_000) * (p.cacheWrite5m ?? p.input * 1.25)
+    + (cacheWrite1hTokens / 1_000_000) * (p.cacheWrite1h ?? p.input * 2)
   );
+  return {
+    amountUsd,
+    details: {
+      source: "estimated",
+      provider: "anthropic",
+      model,
+      pricing_version: PRICING_VERSION,
+      pricing_url: PRICING_URL,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      cache_read_input_tokens: cacheReadTokens,
+      cache_write_5m_input_tokens: cacheWrite5mTokens,
+      cache_write_1h_input_tokens: cacheWrite1hTokens,
+    },
+  };
 }
 
 /**

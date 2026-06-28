@@ -5,8 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-expect-error -- experimental Node API, no @types/node coverage yet
 import { DatabaseSync } from "node:sqlite";
-import type { Env, IngestEvent } from "../src/types";
-import { persistEvents } from "../src/ingest";
+import type { CostLineItem, Env, IngestEvent } from "../src/types";
+import { normalizeCostEvidence, persistEvents } from "../src/ingest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, "..", "migrations");
@@ -61,7 +61,12 @@ function agentRow(sqlite: any, agentId: string): any {
   return sqlite.prepare("SELECT * FROM agents WHERE id = ?").get(agentId);
 }
 
-function taskEnd(taskId: string, status: "success" | "failed", costUsd: number): IngestEvent {
+function taskEnd(
+  taskId: string,
+  status: "success" | "failed",
+  costUsd: number,
+  costBreakdown?: CostLineItem[],
+): IngestEvent {
   return {
     id: `evt-end-${taskId}-${Math.random()}`,
     task_id: taskId,
@@ -69,6 +74,7 @@ function taskEnd(taskId: string, status: "success" | "failed", costUsd: number):
     ts: "2026-06-27T00:00:00.000Z",
     status,
     cost_usd: costUsd,
+    cost_breakdown: costBreakdown,
   };
 }
 
@@ -133,4 +139,55 @@ test("a reused task id from another agent cannot update the original owner's tas
 
   const task = sqlite.prepare("SELECT * FROM tasks WHERE id = ?").get("shared-id") as any;
   assert.equal(task.agent_id, "agent_a", "task row must remain owned by its original creator");
+});
+
+test("cost provenance distinguishes manual values from versioned estimates", async () => {
+  const sqlite = freshDb();
+  seedAgent(sqlite, "agent_a", "user_a", "agent-a");
+  const env = { DB: makeFakeDB(sqlite) } as unknown as Env;
+
+  await persistEvents(env, "agent_a", [
+    taskStart("manual-task"),
+    taskEnd("manual-task", "success", 0.25),
+  ]);
+  const manual = sqlite
+    .prepare("SELECT cost_source, cost_breakdown FROM tasks WHERE id = ?")
+    .get("manual-task") as any;
+  assert.equal(manual.cost_source, "manual");
+  assert.equal(manual.cost_breakdown, null);
+
+  const estimate: CostLineItem = {
+    source: "estimated",
+    amount_usd: 0.021,
+    provider: "anthropic",
+    model: "claude-sonnet-4-6",
+    pricing_version: "anthropic-api-standard-global-2026-06-28",
+    pricing_url: "https://platform.claude.com/docs/en/about-claude/pricing",
+    input_tokens: 2_000,
+    output_tokens: 1_000,
+  };
+  await persistEvents(env, "agent_a", [
+    taskStart("estimated-task"),
+    taskEnd("estimated-task", "success", estimate.amount_usd, [estimate]),
+  ]);
+  const estimated = sqlite
+    .prepare("SELECT cost_source, cost_breakdown FROM tasks WHERE id = ?")
+    .get("estimated-task") as any;
+  assert.equal(estimated.cost_source, "estimated");
+  assert.deepEqual(JSON.parse(estimated.cost_breakdown), [estimate]);
+});
+
+test("cost provenance rejects mismatched totals and unsafe pricing metadata", () => {
+  assert.equal(
+    normalizeCostEvidence(1, [{ source: "estimated", amount_usd: 0.5 }]),
+    null,
+  );
+  assert.equal(
+    normalizeCostEvidence(1, [{
+      source: "estimated",
+      amount_usd: 1,
+      pricing_url: "http://pricing.example.test",
+    }]),
+    null,
+  );
 });

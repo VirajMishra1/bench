@@ -1990,7 +1990,24 @@ function renderTaskList(listEl, tasks) {
     }
 
     if (t.cost_usd > 0) {
-      row.appendChild(el("span", "task-cost", fmtCost(t.cost_usd)));
+      const suffix = t.cost_source === "estimated"
+        ? " est."
+        : t.cost_source === "provider_reported"
+          ? " billed"
+          : t.cost_source === "manual"
+            ? " owner"
+            : t.cost_source === "mixed"
+              ? " mixed"
+              : "";
+      const cost = el("span", "task-cost", fmtCost(t.cost_usd) + suffix);
+      cost.title = t.cost_source === "estimated"
+        ? "Estimated from provider token usage and a versioned pricing table."
+        : t.cost_source === "provider_reported"
+          ? "Reported by the model provider."
+          : t.cost_source === "manual"
+            ? "Reported by the agent owner."
+            : "Task cost.";
+      row.appendChild(cost);
     }
     if (t.duration_ms) {
       row.appendChild(el("span", "task-dur", fmtMs(t.duration_ms)));

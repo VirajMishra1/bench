@@ -21,6 +21,25 @@ export interface ObserveOptions {
   maxBatchSize?: number;
 }
 
+export type CostSource = "manual" | "estimated" | "provider_reported";
+
+export interface CostDetails {
+  source: CostSource;
+  provider?: string;
+  model?: string;
+  pricing_version?: string;
+  pricing_url?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_write_5m_input_tokens?: number;
+  cache_write_1h_input_tokens?: number;
+}
+
+export interface CostLineItem extends CostDetails {
+  amount_usd: number;
+}
+
 export interface BenchEvent {
   id: string;
   task_id?: string;
@@ -33,6 +52,7 @@ export interface BenchEvent {
   status?: TaskStatus;
   duration_ms?: number;
   cost_usd?: number;
+  cost_breakdown?: CostLineItem[];
   data?: unknown;
 }
 

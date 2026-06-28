@@ -12,11 +12,13 @@ back to unrestricted global `fetch()`.
 ## Required Cloudflare egress
 
 Use a Workers VPC network binding routed through Cloudflare Gateway. Workers
-VPC is currently beta, so validate the configuration against the current
-Cloudflare documentation before rollout.
+VPC is currently beta and free on all Workers plans. Ordinary Workers internet
+egress has no bandwidth fee; normal Worker request/CPU charges still apply.
+Dedicated static egress-IP policies are Enterprise-only, but Bench does not
+require a dedicated IP for its deny-policy boundary.
 
-After connecting the account to Cloudflare Mesh or Cloudflare WAN and
-configuring Gateway policies, add:
+The binding is checked into `wrangler.jsonc` with remote invocation still
+disabled:
 
 ```jsonc
 {
@@ -32,6 +34,10 @@ configuring Gateway policies, add:
 
 The invocation handler calls `env.EGRESS.fetch()` exclusively. It never uses
 global `fetch()` in production.
+
+The remaining account-level prerequisite is to initialize/configure Cloudflare
+Zero Trust Gateway and prove its DNS, network, and HTTP deny policies before
+changing `REMOTE_INVOCATION_ENABLED`.
 
 References:
 

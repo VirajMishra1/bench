@@ -55,7 +55,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
   const recent = await c.env.DB
     .prepare(
       `SELECT id, name, status, eval_score, eval_reasoning, started_at,
-       ended_at, duration_ms, cost_usd, input, output
+       ended_at, duration_ms, cost_usd, cost_source, input, output
        FROM tasks WHERE agent_id = ? ORDER BY started_at DESC LIMIT 50`,
     )
     .bind(agent.id)
@@ -185,10 +185,17 @@ function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(ms / 60_000)}m ${Math.floor((ms % 60_000) / 1000)}s`;
 }
 
-function formatCost(usd: number | null | undefined): string {
+function formatCost(
+  usd: number | null | undefined,
+  source?: TaskRow["cost_source"],
+): string {
   if (usd == null || usd === 0) return "—";
-  if (usd < 0.001) return `$${usd.toFixed(6)}`;
-  return `$${usd.toFixed(4)}`;
+  const value = usd < 0.001 ? `$${usd.toFixed(6)}` : `$${usd.toFixed(4)}`;
+  if (source === "estimated") return `${value} est.`;
+  if (source === "provider_reported") return `${value} billed`;
+  if (source === "manual") return `${value} owner`;
+  if (source === "mixed") return `${value} mixed`;
+  return value;
 }
 
 function sparklineSvg(activity: { day: string; runs: number }[]): string {
@@ -262,7 +269,7 @@ function renderProfile(params: {
     : null;
 
   const tweetText = encodeURIComponent(
-    `my agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} total cost.\n\nobservability for AI agents. one line of code. free.\n\n${profileUrl}`,
+    `my agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} observed spend.\n\nobservability for AI agents. one line of code. free.\n\n${profileUrl}`,
   );
 
   const dots = recent.slice(0, 50).map((t) => {
@@ -276,7 +283,7 @@ function renderProfile(params: {
     const statusLabel = t.status === "success" ? "✓ success" : t.status === "failed" ? "✗ failed" : "⟳ running";
     const score = t.eval_score != null ? Number(t.eval_score).toFixed(2) : "—";
     const duration = formatDuration(t.duration_ms);
-    const cost = formatCost(t.cost_usd);
+    const cost = formatCost(t.cost_usd, t.cost_source);
     const when = t.started_at ? timeAgo(t.started_at) : "—";
     return `<tr class="task-row" data-idx="${i}" role="button" tabindex="0" aria-label="Open task ${escape(t.name ?? "(unnamed)")}" style="cursor:pointer">
       <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${escape(t.name ?? "(unnamed)")}</td>
@@ -320,6 +327,7 @@ function renderProfile(params: {
     ended_at: t.ended_at,
     duration_ms: t.duration_ms,
     cost_usd: t.cost_usd,
+    cost_source: t.cost_source,
     input: hideIn ? null : (t.input
       ? (typeof t.input === "string" ? t.input.slice(0, 1200) : JSON.stringify(t.input).slice(0, 1200))
       : null),
@@ -336,7 +344,7 @@ function renderProfile(params: {
 <title>@${user.github_login}/${agent.slug} — Bench</title>
 <meta name="description" content="${escape(agent.display_name)} · ${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success on Bench" />
 <meta property="og:title" content="@${user.github_login}/${agent.slug}" />
-<meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} cost" />
+<meta property="og:description" content="${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} observed spend" />
 <meta property="og:image" content="${base}/og/${user.github_login}/${agent.slug}.png" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@virajm1shra" />
@@ -437,7 +445,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       <div class="stat-card">
         <div class="stat-label">cost / run</div>
         <div class="stat-value">${stats.cost_per_run < 0.0001 && stats.cost_per_run > 0 ? `$${stats.cost_per_run.toFixed(6)}` : stats.cost_per_run ? `$${stats.cost_per_run.toFixed(4)}` : "—"}</div>
-        <div class="stat-sub">$${stats.total_cost_usd.toFixed(4)} total</div>
+        <div class="stat-sub">$${stats.total_cost_usd.toFixed(4)} observed total</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">p50</div>
@@ -689,6 +697,13 @@ function fmtCost(usd) {
   if (usd < 0.001) return "$" + Number(usd).toFixed(6);
   return "$" + Number(usd).toFixed(4);
 }
+function costLabel(source) {
+  if (source === "estimated") return "Estimated cost";
+  if (source === "provider_reported") return "Provider billed";
+  if (source === "manual") return "Owner reported";
+  if (source === "mixed") return "Mixed cost";
+  return "Cost";
+}
 function timeAgoClient(iso) {
   if (!iso) return "—";
   var d = Date.now() - new Date(iso).getTime();
@@ -747,7 +762,7 @@ function openTaskModal(idx) {
 
   var metaRow = document.getElementById("modal-meta-row");
   while (metaRow.firstChild) metaRow.removeChild(metaRow.firstChild);
-  [["Duration", fmtDuration(t.duration_ms)], ["Cost", fmtCost(t.cost_usd)],
+  [["Duration", fmtDuration(t.duration_ms)], [costLabel(t.cost_source), fmtCost(t.cost_usd)],
    ["Started", timeAgoClient(t.started_at)], ["Ended", t.ended_at ? timeAgoClient(t.ended_at) : "—"]
   ].forEach(function(pair) { metaRow.appendChild(makeMeta(pair[0], pair[1])); });
 

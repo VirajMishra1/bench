@@ -32,6 +32,8 @@ All notable changes to Bench are recorded here.
   data, defaulting to hidden.
 - Dashboard and public-profile copy actions for connecting the read-only Bench
   MCP server to Codex and Claude Code.
+- Auditable cost provenance across TypeScript and Python tasks: owner-reported,
+  estimated, provider-reported, or mixed, with bounded token/pricing line items.
 
 ### Fixed
 
@@ -64,6 +66,9 @@ All notable changes to Bench are recorded here.
 - Benchmark measurements exclude invalid grader runs and calculate confidence
   intervals from complete repetition means using Student's t distribution.
 - LLM evaluation scheduling has a separate production rate-limit budget.
+- Corrected stale Anthropic model prices, added 5-minute/1-hour cache accounting,
+  and labeled API-equivalent estimates separately from provider billing.
+- Nested Python task costs now roll up to their parent task.
 
 ### Dashboard
 

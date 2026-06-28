@@ -50,6 +50,14 @@ test("every migration applies in order to a blank database", () => {
     ]) {
       assert.ok(agentColumns.includes(expected), `agents missing column ${expected}`);
     }
+
+    const taskColumns = db
+      .prepare("PRAGMA table_info(tasks)")
+      .all()
+      .map((row: any) => row.name);
+    for (const expected of ["cost_source", "cost_breakdown"]) {
+      assert.ok(taskColumns.includes(expected), `tasks missing column ${expected}`);
+    }
   } finally {
     db.close();
   }

@@ -66,6 +66,14 @@ function kindLabel(kind: string): string {
   return map[kind] ?? kind;
 }
 
+function costSourceLabel(source: string | null | undefined): string {
+  if (source === "estimated") return "estimated cost";
+  if (source === "provider_reported") return "provider-billed cost";
+  if (source === "manual") return "owner-reported cost";
+  if (source === "mixed") return "mixed-source cost";
+  return "cost";
+}
+
 function esc(s: unknown): string {
   return String(s ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -172,7 +180,7 @@ function render(task: any, events: any[], subtasks: any[]): string {
     <div class="rp-meta">
       <span><span class="val">${fmtDur(task.duration_ms)}</span> duration</span>
       <span><span class="val">${events.length}</span> events</span>
-      ${task.cost_usd ? `<span><span class="val">$${task.cost_usd.toFixed(4)}</span> cost</span>` : ""}
+      ${task.cost_usd ? `<span><span class="val">$${task.cost_usd.toFixed(4)}</span> ${costSourceLabel(task.cost_source)}</span>` : ""}
       <span style="margin-left:auto;color:var(--text-faint)">${esc(task.started_at?.slice(0, 19).replace("T", " ") ?? "")}</span>
     </div>
     ${task.eval_reasoning ? `<div style="margin-top:10px;padding:10px 14px;background:rgba(251,146,60,.06);border:1px solid rgba(251,146,60,.2);border-radius:8px;font-size:12.5px;color:var(--text-muted);font-style:italic">"${esc(task.eval_reasoning)}"</div>` : ""}

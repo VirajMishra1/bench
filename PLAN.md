@@ -188,6 +188,10 @@ Acceptance criteria:
       string; everything else in that package (imports, `Homepage`/
       `Repository` URLs) was already correct.
 - [x] Correct inaccurate competitor pricing/open-source claims.
+- [x] Make task cost provenance auditable. Owner-entered values, versioned
+      token-based estimates, provider-reported values, and mixed totals are
+      stored and labeled separately; public surfaces no longer imply every
+      number is a provider invoice.
 - [x] Add CI, npm, PyPI, a static live-site link, and license badges to the
       repository. Added CI (GitHub Actions status), npm version
       (`@virajmishra1/bench-sdk`), and PyPI version (`bench-observe`) badges

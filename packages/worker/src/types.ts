@@ -1,10 +1,8 @@
-import type { Fetcher, R2Bucket } from "@cloudflare/workers-types";
+import type { R2Bucket } from "@cloudflare/workers-types";
 
 /** Configured bindings come from Wrangler-generated `worker-bindings.d.ts`. */
 export interface Env extends WorkerBindings {
   ARCHIVE?: R2Bucket;
-  /** Cloudflare Gateway/VPC-controlled public egress for remote invocations. */
-  EGRESS?: Fetcher;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
   SESSION_SECRET: string;
 }
@@ -124,6 +122,8 @@ export interface TaskRow {
   ended_at: string | null;
   duration_ms: number | null;
   cost_usd: number;
+  cost_source: CostSource | "mixed" | null;
+  cost_breakdown: string | null;
   eval_score: number | null;
   eval_reasoning: string | null;
   metadata: string | null;
@@ -136,6 +136,22 @@ export type EventKind =
   | "llm.call"
   | "tool.use"
   | "custom";
+
+export type CostSource = "manual" | "estimated" | "provider_reported";
+
+export interface CostLineItem {
+  source: CostSource;
+  amount_usd: number;
+  provider?: string;
+  model?: string;
+  pricing_version?: string;
+  pricing_url?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_write_5m_input_tokens?: number;
+  cache_write_1h_input_tokens?: number;
+}
 
 export interface EventRow {
   id: string;
@@ -159,6 +175,7 @@ export interface IngestEvent {
   status?: TaskStatus;
   duration_ms?: number;
   cost_usd?: number;
+  cost_breakdown?: CostLineItem[];
   data?: unknown;
 }
 

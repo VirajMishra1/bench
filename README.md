@@ -242,6 +242,7 @@ const agent = observe({
 await agent.task("name", input, async (task) => {
   task.log("any_label", value);
   task.cost(0.003);
+  // Adapters additionally attach provider/model/token/pricing provenance.
   return result;
 });
 
@@ -251,6 +252,10 @@ agent.event("custom", { foo: "bar" });
 // Force-flush (auto-runs on batch full / interval)
 await agent.flush();
 ```
+
+Direct `task.cost()` calls are labeled owner-reported. Framework adapters can
+attach versioned token and pricing evidence, which Bench labels as estimated
+rather than presenting it as a provider invoice.
 
 Network errors are swallowed silently — observability must never crash your app.
 

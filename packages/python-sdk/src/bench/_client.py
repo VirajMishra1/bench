@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import atexit
 import json
+import math
 import time
 import urllib.request
 import uuid
@@ -39,6 +40,7 @@ class BenchTask:
         self._parent_id = parent_id
         self._start = time.monotonic()
         self._total_cost: float = 0.0
+        self._cost_breakdown: list[dict[str, Any]] = []
         self._metadata: dict[str, Any] | None = None
 
     def log(self, label: str, value: Any = None) -> None:
@@ -52,8 +54,12 @@ class BenchTask:
             "data": {"label": label, "value": value},
         })
 
-    def cost(self, usd: float) -> None:
+    def cost(self, usd: float, details: dict[str, Any] | None = None) -> None:
+        if not isinstance(usd, (int, float)) or not math.isfinite(usd) or usd < 0:
+            raise ValueError("cost must be a finite non-negative USD amount")
         self._total_cost += usd
+        cost_details = details or {"source": "manual"}
+        self._cost_breakdown.append({**cost_details, "amount_usd": usd})
         self._agent._push({
             "id": _uid(),
             "task_id": self._task_id,
@@ -61,7 +67,11 @@ class BenchTask:
             "kind": "task.log",
             "ts": _now_iso(),
             "name": self._name,
-            "data": {"label": "cost", "cost_usd": usd},
+            "data": {
+                "label": "cost",
+                "cost_usd": usd,
+                "cost_details": cost_details,
+            },
         })
 
     def metadata(self, obj: dict[str, Any]) -> None:
@@ -75,7 +85,13 @@ class BenchTask:
         input: Any,
         fn: Callable[[BenchTask], Coroutine[Any, Any, T]],
     ) -> T:
-        return await self._agent._run_task(name, input, fn, parent_id=self._task_id)
+        return await self._agent._run_task(
+            name,
+            input,
+            fn,
+            parent_id=self._task_id,
+            parent_task=self,
+        )
 
 
 class BenchAgent:
@@ -149,6 +165,7 @@ class BenchAgent:
                 "output": output,
                 "duration_ms": duration_ms,
                 "cost_usd": t._total_cost,
+                "cost_breakdown": t._cost_breakdown,
                 "data": t._metadata,
                 "ts": _now_iso(),
             })
@@ -176,6 +193,7 @@ class BenchAgent:
         input: Any,
         fn: Callable[[BenchTask], Coroutine[Any, Any, T]],
         parent_id: str | None = None,
+        parent_task: BenchTask | None = None,
     ) -> T:
         task_id = _uid()
         t = BenchTask(self, name, task_id, parent_id)
@@ -199,6 +217,9 @@ class BenchAgent:
             raise
         finally:
             duration_ms = int((time.monotonic() - t._start) * 1000)
+            if parent_task is not None:
+                parent_task._total_cost += t._total_cost
+                parent_task._cost_breakdown.extend(t._cost_breakdown)
             self._push({
                 "id": _uid(),
                 "task_id": task_id,
@@ -210,6 +231,7 @@ class BenchAgent:
                 "status": status,
                 "duration_ms": duration_ms,
                 "cost_usd": t._total_cost,
+                "cost_breakdown": t._cost_breakdown,
                 "data": t._metadata,
             })
             await self._maybe_flush()
