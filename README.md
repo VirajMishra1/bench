@@ -22,20 +22,16 @@ One line of code. Live dashboard, public profile, README badge.
 ## Three-minute setup
 
 Sign in to the [Bench dashboard](https://bench.virajmishratakehome.workers.dev),
-save the one-time account key, then run:
-
-```bash
-npx @virajmishra1/bench-cli init
-BENCH_KEY=bka_... npx @virajmishra1/bench-cli test
-```
-
-The CLI detects OpenAI, Anthropic, Vercel AI SDK, Mastra, or LangChain;
-generates a private-safe `bench.agent.json`; prepares `.env.example`; and
-prints the exact install command and code snippet. The test event contains only
-synthetic setup data. After the first event creates the agent, rotate to its
-scoped `bka_` ingest key from the dashboard.
+save the one-time account key, and use the guided TypeScript/Python setup card.
+It generates a copyable install/configuration bundle, listens for the first
+completed task, and links directly to the resulting profile and badge.
 
 Manual instrumentation remains one small API:
+
+```bash
+npm install @virajmishra1/bench-sdk
+export BENCH_KEY="bk_..."
+```
 
 ```typescript
 import { observe } from "@virajmishra1/bench-sdk";
@@ -51,6 +47,10 @@ await agent.task("search", { query }, async (t) => {
 ```
 
 That's the whole runtime API.
+
+A stack-detecting CLI for OpenAI, Anthropic, Vercel AI SDK, Mastra, and
+LangChain is implemented and tested in `packages/cli`; its public `npx`
+quickstart will be enabled after the first npm publication.
 
 Already using OpenTelemetry? Bench accepts OTLP/HTTP JSON GenAI spans:
 

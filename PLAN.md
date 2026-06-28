@@ -405,7 +405,8 @@ Never use KV or approximate rate-limit counters as financial accounting.
 ## Current production facts
 
 - Git branch: `main`
-- Deployed feature commit on GitHub and local `main`: `b26ca70`
+- GitHub and local `main`: `829acbe`
+- Worker deployment source commit: `b26ca70`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
 - Worker version: `1ce6ca33-bd7b-422e-82e2-e0cf0bef5b15`
 - Production migration ledger is reconciled through
@@ -719,3 +720,6 @@ Never use KV or approximate rate-limit counters as financial accounting.
   agent directory, benchmark registry, owner-auth boundary, OTLP auth
   boundary, and the invocation security gate. Browser checks found no console
   errors or horizontal overflow on the landing, directory, or public profile.
+- Fixed clean-run CI by moving the workflow to Node 22 (required by
+  `node:sqlite`) and building SDK declarations before adapter type-checks.
+  Follow-up commit `829acbe` passed all GitHub Actions jobs.
