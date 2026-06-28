@@ -458,14 +458,16 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 - Git branch: `main`
 - GitHub and local `main`: synchronized (see `git log -1`)
-- Worker deployment source commit: `1ce75af`
+- Worker deployment source commit: `8d8ff7c`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `b5e8bbc3-04f2-4186-a162-8ba0902c02b8`
+- Worker version: `aadd4be3-8c80-4929-92a4-f69d24332196`
 - Production migration ledger is reconciled through
-  `0016_event_data_privacy.sql`; Wrangler reports no pending migrations.
+  `0017_task_cost_provenance.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
 - The public MCP endpoint at `/mcp` exposes `search_agents`, `get_agent`, and
-  `list_benchmarks`; production remote invocation remains disabled.
+  `list_benchmarks`. The free-beta `cf1:network` VPC binding is deployed, but
+  production remote invocation remains disabled until Gateway deny policies
+  are configured and independently verified.
 
 ## Progress log
 
@@ -1076,7 +1078,7 @@ Never use KV or approximate rate-limit counters as financial accounting.
   is out of scope for this slice: it needs contract fields that P2.1/P2.2's
   write-path doesn't populate yet, not just a copy/ranking cleanup.
 
-### 2026-06-28 — P2.3 similar agents + task-specific comparisons (closes P2.3)
+### 2026-06-28 — P2.3 similar agents + task-specific comparisons
 
 - Added `findSimilarAgents()` in `profile.ts`: ranks public, listed agents by
   how many of category/model/framework/architecture they share with the
@@ -1101,4 +1103,30 @@ Never use KV or approximate rate-limit counters as financial accounting.
   reverted the local-D1 rows back to NULL.
 - Full suite: 105 worker / 7 CLI / 3 benchmark tests pass. Clean TS
   typecheck across all six tsconfig projects.
-- This closes every checkbox under P2.3.
+- License/cost/latency/live-callable filters remain intentionally open until
+  their comparable contracts are populated.
+
+### 2026-06-28 — Cost truth and fail-closed VPC binding
+
+- Replaced ambiguous task spend with auditable provenance: TypeScript and
+  Python SDKs now send bounded line items identifying owner-reported,
+  estimated, provider-reported, or mixed cost, including provider, model,
+  token/cache counts, pricing version, and pricing source.
+- Corrected the Anthropic adapter against current standard/global list prices,
+  added dated-model matching and distinct 5-minute/1-hour cache-write rates,
+  and made every calculated value explicitly an API-equivalent estimate rather
+  than a provider invoice. Public and owner task views display the source.
+- Fixed Python nested tasks so child spend and line items roll up to the parent.
+- Added migration `0017_task_cost_provenance.sql` with database constraints and
+  strict ingest reconciliation so malformed or contradictory breakdowns fail
+  closed.
+- Added the Workers VPC `EGRESS` binding using `cf1:network`. Workers VPC is
+  currently free during beta and Worker internet bandwidth has no egress fee;
+  remote invocation remains disabled until account-level Gateway DNS/network/
+  HTTP deny policies and logs pass the rollout matrix.
+- Verification passed: 117 Worker tests, 7 CLI tests, 3 benchmark-grader tests,
+  9 Python SDK/CLI tests, every TypeScript project, SDK build, browser-JS syntax,
+  Worker dry-run, live health, exact deployed `app.js` digest, and a live 503
+  proving invocation is still fail-closed.
+- Pushed `8d8ff7c`, applied migration `0017`, and deployed Worker version
+  `aadd4be3-8c80-4929-92a4-f69d24332196`.
