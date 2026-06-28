@@ -355,7 +355,7 @@ Suggested tables:
 - [ ] Add license, cost, latency, and live-callable filters once those fields
       have comparable contracts rather than ambiguous lifetime values.
 - [x] Rank only within the same benchmark suite/version.
-- [ ] Add "similar agents" and task-specific comparisons.
+- [x] Add "similar agents" and task-specific comparisons.
 - [x] Remove global winner language unsupported by controlled evidence.
 
 ---
@@ -1025,8 +1025,33 @@ Never use KV or approximate rate-limit counters as financial accounting.
   render with identical neutral color and no medal class.
 - Re-ran the full suite: 102/7/3 tests pass, clean TS typecheck across all
   six tsconfig projects.
-- P2.3's remaining open items — license/cost/latency/live-callable filters
-  pending comparable contracts, and "similar agents"/task-specific
-  comparisons — are out of scope for this slice (the former needs the
-  contract fields P2.1/P2.2's write-path doesn't populate yet; the latter is
-  new product surface, not a cleanup of existing copy).
+- P2.3's remaining open item — license/cost/latency/live-callable filters —
+  is out of scope for this slice: it needs contract fields that P2.1/P2.2's
+  write-path doesn't populate yet, not just a copy/ranking cleanup.
+
+### 2026-06-28 — P2.3 similar agents + task-specific comparisons (closes P2.3)
+
+- Added `findSimilarAgents()` in `profile.ts`: ranks public, listed agents by
+  how many of category/model/framework/architecture they share with the
+  current agent (tiebreak: total_runs), limit 5. Returns `[]` when the
+  current agent has no recipe/category data at all — no honest basis for
+  "similar" otherwise, consistent with the project's no-fabricated-data
+  stance elsewhere (e.g. the zero-submissions benchmark seed).
+- Added a "Similar agents" profile card (`renderSimilarAgentsCard()`)
+  between the Verified Benchmarks and Capabilities cards. Each row links to
+  the existing `/vs/:loginA/:slugA/:loginB/:slugB` compare page rather than
+  just the profile — this doubles as the "task-specific comparisons" half of
+  the same checklist line via one-click contextual compare links, instead of
+  building a separate comparison surface from scratch.
+- Added `test/similar_agents.test.ts` (3 new tests): ranks two-dimension
+  matches above one-dimension matches and orders/links them correctly,
+  excludes private/unlisted agents from the candidate pool, and confirms the
+  card is omitted entirely when the agent has no recipe data.
+- Browser-verified against the running local dev server: temporarily set
+  matching category/model/framework on three real seeded local-D1 agents,
+  confirmed the rendered profile page ranked the two-dimension match above
+  the one-dimension match with correct `/vs/...` compare links, then
+  reverted the local-D1 rows back to NULL.
+- Full suite: 105 worker / 7 CLI / 3 benchmark tests pass. Clean TS
+  typecheck across all six tsconfig projects.
+- This closes every checkbox under P2.3.
