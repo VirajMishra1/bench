@@ -407,9 +407,9 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 - Git branch: `main`
 - GitHub and local `main`: synchronized (see `git log -1`)
-- Worker deployment source commit: `b26ca70`
+- Worker deployment source commit: `69eec07`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `1ce6ca33-bd7b-422e-82e2-e0cf0bef5b15`
+- Worker version: `1fe1973d-546b-424c-b448-0901c2a3963a`
 - Production migration ledger is reconciled through
   `0015_benchmark_registry.sql`; Wrangler reports no pending migrations.
 - The public site currently has one real owner and two visible agents.
@@ -737,3 +737,7 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Replaced the configured portion of the handwritten Worker `Env` interface
   with `worker-bindings.d.ts` generated from `wrangler.jsonc`; CI now fails if
   the binding contract drifts.
+- Pushed and deployed hardened commit `69eec07` as Worker version
+  `1fe1973d-546b-424c-b448-0901c2a3963a`. GitHub CI passed, the live health and
+  benchmark routes returned 200, invocation remained security-gated with 503,
+  and production reported no pending migrations.
