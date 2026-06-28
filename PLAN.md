@@ -315,12 +315,17 @@ Target flow:
 
 ### P2.1 Portable agent manifest
 
-- [ ] Import official A2A Agent Cards from a repository or endpoint.
+- [x] Import official A2A Agent Cards from a repository or endpoint.
 - [ ] Define a versioned Bench extension for provenance, license, source
       visibility, benchmark claims, retention policy, and invocation policy.
-- [ ] Verify repository ownership with a GitHub App or a signed file.
-- [ ] Verify remote endpoint ownership with a challenge.
-- [ ] Store immutable manifest/evidence artifacts in R2 and relational indexes
+      Provenance (source repository, license, provider) and invocation policy
+      now travel with each manifest version; benchmark claims and retention
+      policy fields are not yet defined — likely fold into P2.2's
+      `provenance_checks`/`benchmark_submissions` tables instead of duplicating
+      here.
+- [x] Verify repository ownership with a GitHub App or a signed file.
+- [x] Verify remote endpoint ownership with a challenge.
+- [x] Store immutable manifest/evidence artifacts in R2 and relational indexes
       in D1.
 
 Minimum manifest information:
@@ -1162,3 +1167,60 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Verification passed: 122 Worker tests (5 new for `cli_auth`), 10 CLI tests
   (3 new for `loginCli`, including a state-mismatch rejection case), 3
   benchmark-grader tests, full `npm run typecheck` across worker/sdk/adapters.
+
+### 2026-06-28 — P2.1 portable agent manifest: A2A import, provenance, ownership verification
+
+- Extended the existing immutable `agent_capability_manifests` table
+  (migration `0018_manifest_provenance.sql`) with `provenance_json` and
+  `r2_key` columns rather than building a parallel "portable manifest"
+  concept — a manifest version's claimed source repo/license/provider now
+  travels with the same row as its skills. Added
+  `agent_manifest_verifications` (composite PK on
+  `agent_id, manifest_version, kind`) so a later unverified edit can never
+  silently inherit an earlier version's verified status.
+- `packages/worker/src/capabilities.ts`: `importA2ACard()` maps the official
+  A2A Agent Card spec's camelCase fields (`inputModes`/`outputModes`, `url`,
+  `provider.organization`) onto Bench's manifest + provenance shape, reusing
+  the existing `validateSkill`/`validateInterface` SSRF guards rather than
+  re-validating by hand. `postImportManifestHandler` accepts either an inline
+  `card` or a `url` to fetch (https-only, blocklist-checked, `redirect:
+  "error"`, 5s timeout, 4 KiB bounded read).
+- Repository ownership verification (`postVerifyRepoHandler`) uses the
+  "signed file" alternative PLAN.md explicitly allows in place of a GitHub
+  App: owner/repo are regex-extracted from a previously-validated
+  `source_repository` claim and interpolated only into a hardcoded
+  `raw.githubusercontent.com` path — the fetch host is never user-derived, so
+  this can't be redirected via SSRF. Endpoint ownership verification
+  (`postVerifyEndpointHandler`) requires the challenge target to exactly
+  match one of the manifest version's own already-SSRF-validated
+  `interfaces[].url` entries, so it can never probe an arbitrary
+  attacker-chosen host. Both share a `fetchChallengeResponse`/
+  `challengeTokenFor` helper pair to avoid duplicating the fetch/bounded-read/
+  token-reuse logic.
+- `insertManifestVersion()` is now the single insert path for both the
+  existing PUT-manifest route and the new import route; it best-effort
+  archives `{manifest, provenance, created_at}` to R2 under
+  `env.ARCHIVE` (not yet provisioned in production) wrapped in try/catch — D1
+  remains authoritative regardless, mirroring the existing optional-`EGRESS`
+  pattern.
+- `getOwnerCapabilityHandler`/`getPublicCapabilityHandler` now surface a
+  `verification` summary, and the public route additionally derives
+  `live_callable` (`endpoint_verified && invocable`) — laying the groundwork
+  for P2.3's still-open "live-callable filter" item.
+- Ran a security-reviewer and typescript-reviewer pass on the diff: fixed a
+  non-null assertion on `manifestRow!` in the public capability handler that
+  could have thrown on a public route if `serializeManifest`'s null-cases
+  ever diverged from "row is null", and extracted the verify-handler
+  duplication both reviewers flagged. DNS-rebinding TOCTOU on outbound
+  fetches is a known residual limitation shared with the pre-existing
+  webhook-test handler, not a new regression. No UI yet renders
+  `provenance`/`manifest` free-text fields, so the stored-XSS question raised
+  in review doesn't yet apply — flag it when P2.1's data is first surfaced in
+  `profile.ts`/dashboard.
+- Left intentionally unscoped: "benchmark claims" and "retention policy"
+  fields from the broader P2.1 manifest-extension checkbox — these overlap
+  with P2.2's `provenance_checks`/`benchmark_submissions` tables and are
+  better defined there than duplicated into provenance.
+- Verification passed: 130 Worker tests (15 new for this slice), 10 CLI
+  tests, 3 benchmark-grader tests, full `npm run typecheck` across
+  worker/sdk/adapters.
