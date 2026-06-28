@@ -117,6 +117,8 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
   const verifiedBenchmarks = (await listPublicBenchmarks(c.env, { agentId: agent.id }))
     .filter((benchmark) => benchmark.submissions.length > 0);
 
+  const similarAgents = await findSimilarAgents(c.env, agent);
+
   const html = renderProfile({
     env: c.env,
     user,
@@ -129,8 +131,44 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     capability,
     invocationPolicy,
     verifiedBenchmarks,
+    similarAgents,
   });
   return c.html(html);
+}
+
+/**
+ * Public agents that share a category, model, framework, or architecture
+ * with `agent`, ranked by how many of those dimensions match (then by
+ * total_runs as a tiebreak). Returns [] when the agent has no recipe/category
+ * data to compare against — there's no honest basis for "similar" otherwise.
+ */
+async function findSimilarAgents(
+  env: Env,
+  agent: AgentRow,
+): Promise<(AgentRow & { github_login: string })[]> {
+  if (!agent.category && !agent.model && !agent.framework && !agent.architecture) {
+    return [];
+  }
+  const rows = await env.DB
+    .prepare(
+      `SELECT a.*, u.github_login,
+         (CASE WHEN a.category = ? THEN 1 ELSE 0 END +
+          CASE WHEN a.model = ? THEN 1 ELSE 0 END +
+          CASE WHEN a.framework = ? THEN 1 ELSE 0 END +
+          CASE WHEN a.architecture = ? THEN 1 ELSE 0 END) AS similarity
+       FROM agents a JOIN users u ON u.id = a.user_id
+       WHERE a.is_public = 1 AND a.is_listed = 1 AND a.id != ?
+         AND (a.category = ? OR a.model = ? OR a.framework = ? OR a.architecture = ?)
+       ORDER BY similarity DESC, a.total_runs DESC
+       LIMIT 5`,
+    )
+    .bind(
+      agent.category, agent.model, agent.framework, agent.architecture,
+      agent.id,
+      agent.category, agent.model, agent.framework, agent.architecture,
+    )
+    .all<AgentRow & { github_login: string }>();
+  return rows.results;
 }
 
 const MILESTONES = [100, 500, 1000, 5000, 10000, 50000, 100000];
@@ -192,6 +230,7 @@ function renderProfile(params: {
   capability: CapabilityManifestV1 | null;
   invocationPolicy: AgentInvocationPolicyRow | null;
   verifiedBenchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>;
+  similarAgents: (AgentRow & { github_login: string })[];
 }): string {
   const {
     env,
@@ -205,6 +244,7 @@ function renderProfile(params: {
     capability,
     invocationPolicy,
     verifiedBenchmarks,
+    similarAgents,
   } = params;
   const isActive = agent.last_event_at &&
     Date.now() - new Date(agent.last_event_at).getTime() < 60_000;
@@ -408,6 +448,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
     ${renderRecipeCard(agent)}
     ${renderVerifiedBenchmarkCard(verifiedBenchmarks)}
+    ${renderSimilarAgentsCard({ login: user.github_login, slug: agent.slug }, similarAgents)}
     ${renderCapabilityCard(
       capability,
       invocationPolicy,
@@ -902,6 +943,32 @@ function renderVerifiedBenchmarkCard(
       <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em">Verified benchmarks</span>
       <a href="/benchmarks" class="link-muted" style="font-size:11px">methodology →</a>
     </div>
+    ${rows}
+  </div>`;
+}
+
+function renderSimilarAgentsCard(
+  current: { login: string; slug: string },
+  similarAgents: (AgentRow & { github_login: string })[],
+): string {
+  if (!similarAgents.length) return "";
+
+  const sharedDims = (a: AgentRow): string =>
+    [a.category, a.framework, a.model].filter(Boolean).slice(0, 2).join(" · ");
+
+  const rows = similarAgents.map((a) => {
+    const compareUrl = `/vs/${encodeURIComponent(current.login)}/${encodeURIComponent(current.slug)}/${encodeURIComponent(a.github_login)}/${encodeURIComponent(a.slug)}`;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)">
+      <div style="min-width:0">
+        <a href="/u/${encodeURIComponent(a.github_login)}/${encodeURIComponent(a.slug)}" style="font-size:13px;font-weight:600;color:var(--text);text-decoration:none">${escape(a.display_name || a.slug)}</a>
+        <div style="color:var(--text-muted);font-size:11px;margin-top:2px">@${escape(a.github_login)}${sharedDims(a) ? ` · ${escape(sharedDims(a))}` : ""}</div>
+      </div>
+      <a href="${compareUrl}" class="link-muted" style="font-size:11px;white-space:nowrap">compare →</a>
+    </div>`;
+  }).join("");
+
+  return `<div class="card" style="padding:16px 20px;margin-bottom:14px">
+    <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Similar agents</div>
     ${rows}
   </div>`;
 }
