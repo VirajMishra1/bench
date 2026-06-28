@@ -6,6 +6,8 @@ import { baseUrl } from "./lib";
 import { recordMetrics } from "./sse_route";
 import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
 import { redactEvent } from "./redact";
+import { validateWebhookUrl } from "./agents_api";
+import { readBoundedJsonRequest } from "./remote_invocation";
 
 /**
  * POST /ingest — receives batched events from the SDK.
@@ -53,13 +55,13 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     });
   }
 
-  // ── Body size guard ──────────────────────────────────────────────
-  const cl = c.req.header("content-length");
-  if (cl && parseInt(cl, 10) > 1_000_000) {
-    return c.json({ error: "payload too large — 1 MB max" }, 413);
+  // Bound streamed/chunked bodies as they are read; Content-Length alone can
+  // be absent or dishonest.
+  const parsedBody = await readBoundedJsonRequest(c.req.raw, 1_000_000);
+  if (!parsedBody.ok) {
+    return c.json({ error: parsedBody.error }, parsedBody.status);
   }
-
-  const body = await c.req.json<IngestBody>().catch(() => null);
+  const body = parsedBody.value as IngestBody | null;
   if (!body?.agent_slug || !Array.isArray(body.events) || !body.events.length) {
     return c.json({ error: "agent_slug and non-empty events required" }, 400);
   }
@@ -135,6 +137,8 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
 
   // ── 6. Schedule LLM-as-judge eval for each completed task ────────
   for (const taskId of completion.taskIds) {
+    const evalBudget = await c.env.EVAL_RATE_LIMITER.limit({ key: tokenHash });
+    if (!evalBudget.success) break;
     try {
       await c.env.EVAL.create({
         id: `eval_${taskId}`,
@@ -160,7 +164,7 @@ async function fireWebhookIfConfigured(
       .bind(userId)
       .first<{ notify_webhook_url: string | null }>();
     const url = row?.notify_webhook_url;
-    if (!url) return;
+    if (!url || validateWebhookUrl(url)) return;
 
     const count = failures.length;
     const names = failures.map((e) => e.name ?? "task").slice(0, 3).join(", ");
@@ -177,11 +181,14 @@ async function fireWebhookIfConfigured(
       ],
     };
 
-    await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
+    await response.body?.cancel();
   } catch {
     // Never let webhook errors affect ingest
   }
@@ -213,12 +220,12 @@ async function fireMilestoneIfCrossed(
     ).catch(() => {});
 
     const url = row.notify_webhook_url;
-    if (!url) return;
+    if (!url || validateWebhookUrl(url)) return;
 
     const label = crossed >= 1000 ? `${crossed / 1000}k` : String(crossed);
     const text = `*${agentSlug}* just hit *${label} runs* on Bench!`;
     const cardUrl = `${baseUrl(env)}/milestone/${row.github_login}/${agentSlug}/${crossed}`;
-    await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -228,7 +235,10 @@ async function fireMilestoneIfCrossed(
           { type: "section", text: { type: "mrkdwn", text: `<${cardUrl}|Share card>` } },
         ],
       }),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
+    await response.body?.cancel();
   } catch {
     // Never let milestone webhook errors affect ingest
   }

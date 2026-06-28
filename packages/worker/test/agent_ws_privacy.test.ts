@@ -99,6 +99,7 @@ test("public WebSocket filters hidden fields for anonymous viewers but not owner
   assert.equal(anonUrl.pathname, "/ws");
   assert.equal(anonUrl.searchParams.get("hideInputs"), "1");
   assert.equal(anonUrl.searchParams.get("hideOutputs"), "1");
+  assert.equal(anonUrl.searchParams.get("hideEventData"), "1");
 
   const ownerEnv = wsEnv(sqlite);
   const ownerCookie = await makeSessionCookie(ownerEnv.env, "user_a");
@@ -113,6 +114,7 @@ test("public WebSocket filters hidden fields for anonymous viewers but not owner
   const ownerUrl = new URL(ownerEnv.forwardedUrl()!);
   assert.equal(ownerUrl.searchParams.get("hideInputs"), "0");
   assert.equal(ownerUrl.searchParams.get("hideOutputs"), "0");
+  assert.equal(ownerUrl.searchParams.get("hideEventData"), "0");
 });
 
 test("private WebSocket is owner-only and owner receives an unfiltered stream", async () => {
@@ -148,6 +150,7 @@ test("private WebSocket is owner-only and owner receives an unfiltered stream", 
   const ownerUrl = new URL(ownerEnv.forwardedUrl()!);
   assert.equal(ownerUrl.searchParams.get("hideInputs"), "0");
   assert.equal(ownerUrl.searchParams.get("hideOutputs"), "0");
+  assert.equal(ownerUrl.searchParams.get("hideEventData"), "0");
 });
 
 test("WebSocket route rejects non-upgrade requests before agent lookup", async () => {

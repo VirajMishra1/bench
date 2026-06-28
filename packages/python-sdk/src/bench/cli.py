@@ -14,6 +14,7 @@ import re
 import shlex
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone

@@ -135,13 +135,24 @@ function makeEnv(sqlite: any): Env {
         return { success: true };
       },
     },
+    EVAL_RATE_LIMITER: {
+      async limit() {
+        return { success: true };
+      },
+    },
   } as unknown as Env;
 }
 
 function makeIngestContext(opts: { env: Env; headers: Record<string, string>; body: unknown }) {
   let captured: { body: unknown; status: number } | null = null;
+  const raw = new Request("https://bench.example/ingest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...opts.headers },
+    body: JSON.stringify(opts.body),
+  });
   const c = {
     req: {
+      raw,
       header(name: string) {
         const key = Object.keys(opts.headers).find((h) => h.toLowerCase() === name.toLowerCase());
         return key ? opts.headers[key] : undefined;
@@ -275,6 +286,33 @@ test("resolveAuthedUser prefers cookie over token, and falls back to token", asy
 
   const viaNeither = await resolveAuthedUser(env, null, null);
   assert.equal(viaNeither, null);
+});
+
+test("session cookies expire server-side and reject tampered signatures", async () => {
+  const sqlite = freshDb();
+  sqlite
+    .prepare(`INSERT INTO users (id, github_id, github_login, api_token) VALUES (?, ?, ?, ?)`)
+    .run("user_a", "user_a", "alice", "irrelevant");
+  const { getUserFromCookies, makeSessionCookie } = await import("../src/auth");
+  const env = { DB: makeFakeDBForIngest(sqlite), SESSION_SECRET: "test-secret" } as unknown as Env;
+  const originalNow = Date.now;
+
+  try {
+    const issuedAt = Date.UTC(2026, 5, 28);
+    Date.now = () => issuedAt;
+    const cookie = await makeSessionCookie(env, "user_a");
+    const value = cookie.split("bench_session=")[1].split(";")[0];
+    const tamperedValue = `${value.slice(0, -1)}${value.endsWith("0") ? "1" : "0"}`;
+
+    assert.equal((await getUserFromCookies(env, `bench_session=${value}`))?.id, "user_a");
+    assert.equal(await getUserFromCookies(env, `bench_session=${tamperedValue}`), null);
+
+    Date.now = () => issuedAt + (31 * 24 * 60 * 60 * 1000);
+    assert.equal(await getUserFromCookies(env, `bench_session=${value}`), null);
+  } finally {
+    Date.now = originalNow;
+    sqlite.close();
+  }
 });
 
 test("csrfOk requires a matching Origin on mutating verbs for cookie auth, exempts GET", () => {

@@ -7,6 +7,7 @@
 One line of code. Live dashboard, public profile, README badge.
 
 [![Live](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
+[![Production health](https://img.shields.io/github/actions/workflow/status/VirajMishra1/bench/health.yml?branch=main&label=health&style=for-the-badge)](https://github.com/VirajMishra1/bench/actions/workflows/health.yml)
 [![CI](https://img.shields.io/github/actions/workflow/status/VirajMishra1/bench/ci.yml?branch=main&label=CI&style=for-the-badge)](https://github.com/VirajMishra1/bench/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/%40virajmishra1%2Fbench-sdk?style=for-the-badge&label=npm)](https://www.npmjs.com/package/@virajmishra1/bench-sdk)
 [![PyPI](https://img.shields.io/pypi/v/bench-observe?style=for-the-badge&label=PyPI)](https://pypi.org/project/bench-observe/)

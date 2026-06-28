@@ -49,5 +49,9 @@ export async function agentWebSocketHandler(
     "hideOutputs",
     !isOwner && !!agent.hide_outputs ? "1" : "0",
   );
+  upstream.searchParams.set(
+    "hideEventData",
+    !isOwner && !!agent.hide_event_data ? "1" : "0",
+  );
   return stub.fetch(new Request(upstream.toString(), c.req.raw));
 }

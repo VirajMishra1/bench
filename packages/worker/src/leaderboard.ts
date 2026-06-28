@@ -19,6 +19,7 @@ export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Re
   const sort = (c.req.query("sort") ?? "runs") as SortBy;
   const pathCat = c.req.param("category");
   const cat = (pathCat ?? c.req.query("cat")) as Category | undefined;
+  const query = (c.req.query("q") ?? "").trim().slice(0, 100);
   const cfg = SORTS[sort] ?? SORTS.runs;
 
   const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
@@ -28,16 +29,46 @@ export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Re
   const extraBinds: string[] = [];
   if (modelFilter) { extraWhere += " AND a.model = ?"; extraBinds.push(modelFilter); }
   if (fwFilter) { extraWhere += " AND a.framework = ?"; extraBinds.push(fwFilter); }
+  if (query) {
+    const pattern = `%${query.toLowerCase()}%`;
+    extraWhere += ` AND (
+      LOWER(a.slug) LIKE ? OR LOWER(a.display_name) LIKE ?
+      OR LOWER(COALESCE(a.description, '')) LIKE ?
+      OR LOWER(COALESCE(a.category, '')) LIKE ?
+      OR LOWER(COALESCE(a.model, '')) LIKE ?
+      OR LOWER(COALESCE(a.framework, '')) LIKE ?
+      OR LOWER(COALESCE(a.architecture, '')) LIKE ?
+      OR LOWER(COALESCE(a.tools, '')) LIKE ?
+      OR LOWER(u.github_login) LIKE ?
+      OR EXISTS (
+        SELECT 1 FROM agent_capability_manifests cm
+        WHERE cm.agent_id = a.id
+          AND cm.version = (
+            SELECT MAX(cm2.version)
+            FROM agent_capability_manifests cm2
+            WHERE cm2.agent_id = a.id
+          )
+          AND LOWER(cm.manifest_json) LIKE ?
+      )
+    )`;
+    extraBinds.push(...Array(10).fill(pattern));
+  }
   const sql = `SELECT a.*, u.github_login, u.avatar_url
     FROM agents a JOIN users u ON u.id = a.user_id
     WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0 ${catFilter}${extraWhere}
-    ${cfg.sql} LIMIT 20`;
+    ${cfg.sql} LIMIT 50`;
 
   const rows = extraBinds.length
     ? await c.env.DB.prepare(sql).bind(...extraBinds).all<AgentRow & { github_login: string; avatar_url: string | null }>()
     : await c.env.DB.prepare(sql).all<AgentRow & { github_login: string; avatar_url: string | null }>();
 
-  return c.html(render({ sort, sortLabel: cfg.label, rows: rows.results, cat: cat ?? null }));
+  return c.html(render({
+    sort,
+    sortLabel: cfg.label,
+    rows: rows.results,
+    cat: cat ?? null,
+    query,
+  }));
 }
 
 /**
@@ -54,10 +85,35 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
   const catFilter = cat && CATEGORIES.includes(cat as Category) ? `AND a.category = '${cat}'` : "";
   const modelFilter = c.req.query("model");
   const fwFilter = c.req.query("framework");
+  const query = (c.req.query("q") ?? "").trim().slice(0, 100);
   let extraWhere = "";
   const extraBinds: unknown[] = [];
   if (modelFilter) { extraWhere += " AND a.model = ?"; extraBinds.push(modelFilter); }
   if (fwFilter) { extraWhere += " AND a.framework = ?"; extraBinds.push(fwFilter); }
+  if (query) {
+    const pattern = `%${query.toLowerCase()}%`;
+    extraWhere += ` AND (
+      LOWER(a.slug) LIKE ? OR LOWER(a.display_name) LIKE ?
+      OR LOWER(COALESCE(a.description, '')) LIKE ?
+      OR LOWER(COALESCE(a.category, '')) LIKE ?
+      OR LOWER(COALESCE(a.model, '')) LIKE ?
+      OR LOWER(COALESCE(a.framework, '')) LIKE ?
+      OR LOWER(COALESCE(a.architecture, '')) LIKE ?
+      OR LOWER(COALESCE(a.tools, '')) LIKE ?
+      OR LOWER(u.github_login) LIKE ?
+      OR EXISTS (
+        SELECT 1 FROM agent_capability_manifests cm
+        WHERE cm.agent_id = a.id
+          AND cm.version = (
+            SELECT MAX(cm2.version)
+            FROM agent_capability_manifests cm2
+            WHERE cm2.agent_id = a.id
+          )
+          AND LOWER(cm.manifest_json) LIKE ?
+      )
+    )`;
+    extraBinds.push(...Array(10).fill(pattern));
+  }
   const sql = `SELECT a.slug, a.display_name, a.description, a.category,
                       a.total_runs, a.success_runs, a.total_cost_usd,
                       a.avg_eval_score, a.p50_latency_ms, a.last_event_at,
@@ -74,6 +130,7 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
     {
       sort,
       category: cat ?? null,
+      query: query || null,
       count: rows.results.length,
       agents: rows.results.map((a: any) => ({
         login: a.github_login,
@@ -99,7 +156,13 @@ export async function leaderboardApi(c: Context<{ Bindings: Env }>): Promise<Res
   );
 }
 
-function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string | null }): string {
+function render(p: {
+  sort: SortBy;
+  sortLabel: string;
+  rows: any[];
+  cat: string | null;
+  query: string;
+}): string {
   const tabs: SortBy[] = ["runs", "success", "score", "cost", "active"];
 
   return `<!DOCTYPE html>
@@ -156,17 +219,22 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
       <p class="muted" style="margin:0;max-width:620px">Browse public agents by <strong style="color:var(--text)">${p.sortLabel}</strong>. These are owner-workload observations, not controlled benchmark rankings; verified suite results are reported separately.</p>
     </div>
 
-    <div style="display:flex;align-items:center;gap:10px;margin-top:22px;margin-bottom:10px">
+    <form method="get" action="/leaderboard" style="display:flex;align-items:center;gap:8px;margin-top:22px;margin-bottom:4px">
+      <input type="hidden" name="sort" value="${escape(p.sort)}" />
+      ${p.cat ? `<input type="hidden" name="cat" value="${escape(p.cat)}" />` : ""}
       <input id="lb-search" type="text" placeholder="Filter agents…" autocomplete="off"
+        name="q" value="${escape(p.query)}" aria-label="Search all public agent metadata and capabilities"
         style="flex:1;max-width:280px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);font-family:inherit;font-size:13px;outline:none"
         oninput="filterLb(this.value)" />
-    </div>
+      <button class="btn btn-ghost" type="submit" style="padding:7px 11px">Search all</button>
+    </form>
+    <p class="muted" style="font-size:11px;margin:0 0 10px">Instantly filters these results; submit to search all public descriptions, recipes, and capabilities.</p>
     <div class="lb-tabs" style="margin-top:10px">
-      ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}${p.cat ? `&cat=${p.cat}` : ""}">${SORTS[t].label}</a>`).join("")}
+      ${tabs.map(t => `<a class="lb-tab ${t === p.sort ? "active" : ""}" href="?sort=${t}${p.cat ? `&cat=${encode(p.cat)}` : ""}${p.query ? `&q=${encode(p.query)}` : ""}">${SORTS[t].label}</a>`).join("")}
     </div>
     <div class="lb-tabs" style="margin-top:6px">
-      <a class="lb-tab ${!p.cat ? "active" : ""}" href="?sort=${p.sort}">all</a>
-      ${["coding","research","writing","data","travel","finance","other"].map(c => `<a class="lb-tab ${p.cat === c ? "active" : ""}" href="?sort=${p.sort}&cat=${c}">${c}</a>`).join("")}
+      <a class="lb-tab ${!p.cat ? "active" : ""}" href="?sort=${p.sort}${p.query ? `&q=${encode(p.query)}` : ""}">all</a>
+      ${["coding","research","writing","data","travel","finance","other"].map(c => `<a class="lb-tab ${p.cat === c ? "active" : ""}" href="?sort=${p.sort}&cat=${c}${p.query ? `&q=${encode(p.query)}` : ""}">${c}</a>`).join("")}
     </div>
 
     <div class="lb-table">
@@ -180,7 +248,7 @@ function render(p: { sort: SortBy; sortLabel: string; rows: any[]; cat: string |
         <div class="lb-col-hide" style="text-align:right">Cost / run</div>
       </div>
 
-      ${p.rows.length === 0 ? `<div class="lb-empty">No public agents yet. Be the first to ship something.</div>` :
+      ${p.rows.length === 0 ? `<div class="lb-empty">${p.query ? `No public agents match “${escape(p.query)}”.` : "No public agents yet. Be the first to ship something."}</div>` :
         p.rows.map((r, i) => row(r, i)).join("")}
     </div>
 
@@ -221,7 +289,12 @@ function row(a: any, idx: number): string {
   const costPerRun = a.total_runs ? a.total_cost_usd / a.total_runs : 0;
   const costStr = costPerRun < 0.01 ? `$${costPerRun.toFixed(4)}` : `$${costPerRun.toFixed(2)}`;
 
-  return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" data-q="${escape(a.slug)} ${escape(a.github_login)} ${escape(a.display_name || '')}" style="text-decoration:none;color:inherit">
+  const searchable = [
+    a.slug, a.github_login, a.display_name, a.description, a.category,
+    a.model, a.framework, a.architecture, a.tools,
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  return `<a class="lb-row" href="/u/${encode(a.github_login)}/${encode(a.slug)}" data-q="${escape(searchable)}" style="text-decoration:none;color:inherit">
     <div class="lb-rank">${rank}</div>
     <div class="lb-agent">
       <span class="slug-link">${escape(a.slug)}</span>

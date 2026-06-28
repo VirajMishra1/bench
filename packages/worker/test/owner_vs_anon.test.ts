@@ -52,7 +52,7 @@ function makeFakeDB(sqlite: any) {
   };
 }
 
-// Fake AgentStub — stats() echoes back whatever hideInputs/hideOutputs the
+// Fake AgentStub — stats() echoes back whatever privacy filters the
 // caller passed, so tests can assert on what the handler decided to request.
 function makeFakeAgentNamespace() {
   return {
@@ -61,13 +61,18 @@ function makeFakeAgentNamespace() {
     },
     get(_id: string) {
       return {
-        async stats(filter?: { hideInputs?: boolean; hideOutputs?: boolean }) {
+        async stats(filter?: {
+          hideInputs?: boolean;
+          hideOutputs?: boolean;
+          hideEventData?: boolean;
+        }) {
           return {
             p50_latency_ms: 0,
             p95_latency_ms: 0,
             recent_events: [],
             _requestedHideInputs: !!filter?.hideInputs,
             _requestedHideOutputs: !!filter?.hideOutputs,
+            _requestedHideEventData: !!filter?.hideEventData,
           } as any;
         },
       };
@@ -186,12 +191,14 @@ test("stats endpoint requests filtered output for anonymous viewers, raw for the
   const anonBody = anon.getCaptured().body as { stats: any };
   assert.equal(anonBody.stats._requestedHideInputs, true);
   assert.equal(anonBody.stats._requestedHideOutputs, true);
+  assert.equal(anonBody.stats._requestedHideEventData, true);
 
   const owner = makeContext({ env, params: { login: "alice", slug: "bot" }, cookie: ownerCookie });
   await getAgentStatsHandler(owner.c as any);
   const ownerBody = owner.getCaptured().body as { stats: any };
   assert.equal(ownerBody.stats._requestedHideInputs, false);
   assert.equal(ownerBody.stats._requestedHideOutputs, false);
+  assert.equal(ownerBody.stats._requestedHideEventData, false);
 });
 
 test("stats endpoint hides a private agent from anonymous viewers entirely", async () => {

@@ -63,6 +63,7 @@ interface SubmissionAccumulator {
   case_ids: Set<string>;
   run_ids: Set<string>;
   scores: number[];
+  scores_by_repetition: Map<string, number[]>;
   latencies: number[];
   total_cost_usd: number;
   public_evidence_count: number;
@@ -87,13 +88,19 @@ function median(sorted: number[]): number | null {
     : round((sorted[middle - 1] + sorted[middle]) / 2, 2);
 }
 
-/** 95% CI on the mean score via normal approximation. Needs >=2 samples to have a defined spread. */
+/** 95% CI on the mean score using Student's t for small repetition counts. */
 function scoreConfidenceInterval95(scores: number[]): { mean: number; lower: number; upper: number } | null {
   if (scores.length < 2) return null;
   const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
   const variance = scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / (scores.length - 1);
   const standardError = Math.sqrt(variance / scores.length);
-  const margin = 1.96 * standardError;
+  const t95 = [
+    12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+    2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086,
+    2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042,
+  ];
+  const critical = t95[scores.length - 2] ?? 1.96;
+  const margin = critical * standardError;
   return {
     mean: round(mean),
     lower: round(Math.max(0, mean - margin)),
@@ -164,6 +171,7 @@ function aggregateSubmissions(
         case_ids: new Set(),
         run_ids: new Set(),
         scores: [],
+        scores_by_repetition: new Map(),
         latencies: [],
         total_cost_usd: 0,
         public_evidence_count: 0,
@@ -186,6 +194,11 @@ function aggregateSubmissions(
         }
       }
       if (typeof row.score === "number") aggregate.scores.push(row.score);
+      if (typeof row.score === "number" && row.repetition_id) {
+        const repetitionScores = aggregate.scores_by_repetition.get(row.repetition_id) ?? [];
+        repetitionScores.push(row.score);
+        aggregate.scores_by_repetition.set(row.repetition_id, repetitionScores);
+      }
       if (typeof row.duration_ms === "number") aggregate.latencies.push(row.duration_ms);
       if (typeof row.cost_usd === "number") aggregate.total_cost_usd += row.cost_usd;
       aggregate.public_evidence_count += Number(row.public_evidence_count) || 0;
@@ -200,7 +213,10 @@ function aggregateSubmissions(
       const latencies = [...submission.latencies].sort((a, b) => a - b);
       const expectedSampleSize = suite.case_count * suite.required_repetitions;
       const sampleSize = submission.run_ids.size;
-      const ci95 = scoreConfidenceInterval95(submission.scores);
+      const repetitionScores = [...submission.scores_by_repetition.values()]
+        .filter((scores) => scores.length === suite.case_count)
+        .map((scores) => scores.reduce((sum, score) => sum + score, 0) / scores.length);
+      const ci95 = scoreConfidenceInterval95(repetitionScores);
       const eachRepetitionComplete =
         submission.cases_by_repetition.size === suite.required_repetitions
         && [...submission.cases_by_repetition.values()]
@@ -319,7 +335,7 @@ async function verifiedMeasurements(
        JOIN agents a ON a.id = s.agent_id
        JOIN users u ON u.id = a.user_id
        LEFT JOIN benchmark_repetitions r ON r.submission_id = s.id
-       LEFT JOIN benchmark_runs br ON br.repetition_id = r.id
+       LEFT JOIN benchmark_runs br ON br.repetition_id = r.id AND br.grader_valid = 1
        WHERE ${conditions.join(" AND ")}
        ORDER BY s.verified_at DESC, s.id ASC, r.repetition_index ASC, br.case_id ASC`,
     )
@@ -403,6 +419,7 @@ function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBe
   .bm-meta-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
   .bm-digest { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
   .bm-table { margin-top: 14px; width: 100%; border-collapse: collapse; }
+  .bm-table-wrap { margin-top: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .bm-table th { text-align: left; font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); padding: 6px 10px; border-bottom: 1px solid var(--border); }
   .bm-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
   .bm-table tr:last-child td { border-bottom: none; }
@@ -484,12 +501,12 @@ function suiteBlock(benchmark: Awaited<ReturnType<typeof listPublicBenchmarks>>[
     </div>
     ${benchmark.submissions.length === 0
       ? `<p class="muted" style="margin-top:14px;font-size:12.5px">No verified submissions yet for this version.</p>`
-      : `<table class="bm-table">
+      : `<div class="bm-table-wrap"><table class="bm-table">
         <thead><tr>
           <th>Agent</th><th>Score</th><th>95% CI</th><th>Coverage</th><th>Cost</th><th>Latency (p50)</th><th>Runner</th><th>Verified</th>
         </tr></thead>
         <tbody>${rows}</tbody>
-      </table>`}
+      </table></div>`}
   </section>`;
 }
 

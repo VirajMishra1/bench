@@ -483,6 +483,14 @@ export async function getOwnerCapabilityHandler(c: Context<Ctx>) {
   return c.json({
     manifest: serializeManifest(manifest),
     invocation: serializeOwnerPolicy(policy),
+    gateway: {
+      available: c.env.REMOTE_INVOCATION_ENABLED === "true" && !!c.env.EGRESS,
+      reason: c.env.REMOTE_INVOCATION_ENABLED !== "true"
+        ? "deployment_disabled"
+        : !c.env.EGRESS
+          ? "egress_not_configured"
+          : null,
+    },
   });
 }
 

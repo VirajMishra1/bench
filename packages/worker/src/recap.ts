@@ -76,8 +76,12 @@ export async function recapPage(c: Context<{ Bindings: Env }>): Promise<Response
         cost: wk?.cost ?? 0,
         avgScore: wk?.avg_score ?? 0,
         runsDelta: (wk?.runs ?? 0) - (prev?.runs ?? 0),
-        top,
-        worst,
+        top: top
+          ? { ...top, eval_reasoning: a.hide_inputs || a.hide_outputs ? null : top.eval_reasoning }
+          : null,
+        worst: worst
+          ? { ...worst, eval_reasoning: a.hide_inputs || a.hide_outputs ? null : worst.eval_reasoning }
+          : null,
       };
     }),
   );

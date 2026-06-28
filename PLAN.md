@@ -126,6 +126,8 @@ Acceptance criteria:
 ### P0.3 Privacy boundaries
 
 - [x] New agents hide raw inputs and outputs by default.
+- [x] Hide raw logs, tool arguments, and generic event data by default with an
+      independent owner-controlled publication setting.
 - [x] Apply privacy rules to public profiles, stats APIs, replays, event payloads,
       and WebSocket streams.
 - [x] Add secret/PII redaction before storage or publication.
@@ -190,14 +192,15 @@ Acceptance criteria:
       repository. Added CI (GitHub Actions status), npm version
       (`@virajmishra1/bench-sdk`), and PyPI version (`bench-observe`) badges
       to `README.md` alongside the existing Live/License/Built-on badges.
-      The "Live" badge is a static link, not a real uptime check — no
-      dynamic health-check badge exists; revisit if a status-page service is
-      ever added.
-- [ ] Add a real deployment-health/status badge.
+      The "Live" badge remains a static link; the separate Production health
+      badge below is backed by the scheduled smoke-test workflow.
+- [x] Add a real deployment-health/status badge. The scheduled
+      `health.yml` workflow checks the health API, benchmark registry, public
+      pages, and exact deployed `app.js` source every 15 minutes.
 - [x] Add a changelog and repeatable release checklist.
 
-Current release gap (the one remaining blocker for P0.5 — needs a human with
-npm/PyPI credentials, not just code changes):
+Current release gap (external credentials/configuration, not missing package
+code):
 
 - Repository TypeScript SDK: `0.1.2` prepared, builds clean, NOT published —
   npm latest is still `0.1.0`. Publish via `git tag vX.Y.Z && git push --tags`
@@ -349,7 +352,9 @@ Suggested tables:
 ### P2.3 Honest discovery
 
 - [x] Search by task/skill rather than only agent name. The public MCP
-      `search_agents` tool searches profile, recipe, and capability metadata.
+      `search_agents` tool and server-backed web directory search profile,
+      recipe, and latest capability metadata rather than filtering only the
+      first rendered page.
 - [x] Filter by verified status, reusable configuration, framework, and model;
       sort by verified evidence, runs, or recency.
 - [ ] Add license, cost, latency, and live-callable filters once those fields
@@ -425,17 +430,20 @@ Never use KV or approximate rate-limit counters as financial accounting.
 ## Known code hotspots
 
 - `packages/worker/src/workflows/eval.ts`
-  - generic, reference-free judge; unrelated scores averaged together
+  - generic, reference-free judge; unrelated observed eval scores are still
+    averaged together, though scheduling is now capped by a dedicated
+    production rate limit
 - `packages/worker/src/compare.ts`
   - rendered comparisons are contextualized, but the JSON API still exposes
     per-metric `winner` fields
 - `packages/worker/src/do/agent.ts`
   - recent-ring stats are not lifetime stats
 - `packages/worker/public/app.js`
-  - framework-aware setup and granular per-step copy controls remain
+  - large single-file dashboard; future product slices should be split into
+    testable modules rather than extending it indefinitely
 - `packages/worker/src/agents_api.ts`
-  - webhook literal-host SSRF validation is tested; DNS rebinding remains a
-    documented platform limitation
+  - webhook delivery is deliberately restricted to exact Slack and Discord
+    HTTPS webhook hosts; adding providers requires a reviewed allowlist entry
 - `packages/worker/src/remote_invocation.ts`
   - gateway requires a Cloudflare Gateway/Workers VPC `EGRESS` binding and
     remains production-disabled until the account policy is configured;

@@ -129,13 +129,23 @@ function telemetry(row: DiscoveryRow) {
 }
 
 function recipe(row: DiscoveryRow) {
+  let tools: string[] = [];
+  if (row.tools) {
+    try {
+      const parsed = JSON.parse(row.tools);
+      if (Array.isArray(parsed)) {
+        tools = parsed.filter((tool): tool is string => typeof tool === "string");
+      }
+    } catch {
+      // Legacy comma-separated values remain readable without exposing raw JSON.
+      tools = row.tools.split(",").map((tool) => tool.trim()).filter(Boolean);
+    }
+  }
   return {
     model: row.model,
     framework: row.framework,
     architecture: row.architecture,
-    tools: row.tools
-      ? row.tools.split(",").map((tool) => tool.trim()).filter(Boolean)
-      : [],
+    tools,
   };
 }
 

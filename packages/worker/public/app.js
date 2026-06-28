@@ -185,9 +185,13 @@ function renderUser(me) {
 }
 
 async function loadAgents() {
-  try {
-    return await fetch("/api/agents").then((r) => r.ok ? r.json() : []);
-  } catch { return []; }
+  const response = await fetch("/api/agents");
+  if (!response.ok) {
+    throw new Error("Unable to load agents (" + response.status + ").");
+  }
+  const agents = await response.json();
+  if (!Array.isArray(agents)) throw new Error("Bench returned an invalid agent list.");
+  return agents;
 }
 
 let activationPollTimer = null;
@@ -206,9 +210,10 @@ function activationSlug(value) {
 }
 
 function activationParts(language, token, slug) {
-  const key = token || "bk_your_token_here";
+  const key = token || "";
+  const displayKey = token || "<your saved Bench key>";
   const safeSlug = activationSlug(slug);
-  const envLine = `export BENCH_KEY="${key}"`;
+  const envLine = `export BENCH_KEY="${displayKey}"`;
   if (language === "py") {
     return {
       key,
@@ -301,14 +306,19 @@ function renderActivationSetup(agents, me) {
   headerCopy.appendChild(el(
     "p",
     "activation-subtitle",
-    "Copy one setup bundle, run your agent, and leave this page open. Bench will notice the first event automatically.",
+    "Copy the setup pieces you need, run your agent, and leave this page open. Bench will notice the first event automatically.",
   ));
   header.appendChild(headerCopy);
   header.appendChild(el("div", "activation-progress", knownAgent ? "2 of 3 complete" : "1 of 3 complete"));
   card.appendChild(header);
 
   const steps = el("div", "activation-steps");
-  steps.appendChild(buildActivationStep("1", "API key", activationToken ? "Ready and included below" : "Use your saved key", "done"));
+  steps.appendChild(buildActivationStep(
+    "1",
+    "API key",
+    activationToken ? "Ready and included below" : "Use your saved key or rotate it below",
+    activationToken ? "done" : "active",
+  ));
   steps.appendChild(buildActivationStep("2", "Instrument", knownAgent ? "Agent connected" : "Copy and run the setup", knownAgent ? "done" : "active"));
   steps.appendChild(buildActivationStep("3", "First run", "Waiting for a completed task", knownAgent ? "active" : ""));
   card.appendChild(steps);
@@ -358,11 +368,25 @@ function renderActivationSetup(agents, me) {
   quickCopy.appendChild(snippetButton);
   card.appendChild(quickCopy);
 
+  if (!activationToken) {
+    const keyNotice = el(
+      "p",
+      "agent-panel-copy",
+      "Bench only shows a raw key once. Copy your saved key, or use the API key section below to rotate it. Placeholder key actions are disabled.",
+    );
+    keyNotice.setAttribute("role", "note");
+    card.appendChild(keyNotice);
+    keyButton.disabled = true;
+    keyButton.title = "Rotate your API key below to receive a new one-time key.";
+    envButton.disabled = true;
+    envButton.title = "Add your saved Bench key before copying this line.";
+  }
+
   const codeWrap = el("div", "activation-code-wrap");
   const codeBlock = el("pre", "code activation-code");
   const code = document.createElement("code");
   codeBlock.appendChild(code);
-  const copyButton = el("button", "btn btn-primary btn-sm activation-copy", "Copy all setup");
+  const copyButton = el("button", "btn btn-primary btn-sm activation-copy", "Copy setup guide");
   copyButton.type = "button";
   codeWrap.appendChild(codeBlock);
   codeWrap.appendChild(copyButton);
@@ -392,10 +416,14 @@ function renderActivationSetup(agents, me) {
     });
     refreshBundle();
   });
-  copyButton.addEventListener("click", () => copyText(code.textContent, copyButton, "Setup copied"));
-  keyButton.addEventListener("click", () => copyText(parts.key, keyButton, "Key copied"));
+  copyButton.addEventListener("click", () => copyText(code.textContent, copyButton, "Guide copied"));
+  keyButton.addEventListener("click", () => {
+    if (parts.key) copyText(parts.key, keyButton, "Key copied");
+  });
   installButton.addEventListener("click", () => copyText(parts.install, installButton, "Command copied"));
-  envButton.addEventListener("click", () => copyText(parts.envLine, envButton, "Line copied"));
+  envButton.addEventListener("click", () => {
+    if (parts.key) copyText(parts.envLine, envButton, "Line copied");
+  });
   snippetButton.addEventListener("click", () => copyText(parts.snippet, snippetButton, "Snippet copied"));
   refreshBundle();
 
@@ -462,7 +490,12 @@ function startActivationPolling(me) {
   if (activationPollTimer) return;
   activationPollTimer = window.setInterval(async () => {
     if (document.hidden) return;
-    const agents = await loadAgents();
+    let agents;
+    try {
+      agents = await loadAgents();
+    } catch {
+      return;
+    }
     const completed = agents.find((a) => (a.total_runs || 0) > 0);
     if (!completed) return;
     renderAggStats(agents);
@@ -542,6 +575,24 @@ function renderAgents(agents, me) {
   });
 }
 
+function renderDashboardLoadError(message) {
+  stopActivationPolling();
+  const activation = $("#activation-holder");
+  if (activation) activation.hidden = true;
+  const list = $("#agent-list");
+  if (!list) return;
+  while (list.firstChild) list.removeChild(list.firstChild);
+  const error = el("div", "dash-empty");
+  error.setAttribute("role", "alert");
+  error.appendChild(el("p", "", "Bench could not load your agents."));
+  error.appendChild(el("p", "muted", message || "Check your connection and try again."));
+  const retry = el("button", "btn btn-primary btn-sm", "Retry");
+  retry.type = "button";
+  retry.addEventListener("click", () => window.location.reload());
+  error.appendChild(retry);
+  list.appendChild(error);
+}
+
 function buildAgentCard(a, me) {
   const card = el("div", "agent-card");
   card.dataset.slug = a.slug;
@@ -610,7 +661,7 @@ function buildAgentCard(a, me) {
   const viewLink = document.createElement("a");
   viewLink.className = "btn btn-ghost btn-xs";
   viewLink.href = "/u/" + me.login + "/" + a.slug;
-  viewLink.textContent = "Profile →";
+  viewLink.textContent = a.is_public ? "Profile →" : "Owner preview →";
   actions.appendChild(viewLink);
 
   const badgeButton = el("button", "btn btn-ghost btn-xs", "Copy badge");
@@ -618,6 +669,11 @@ function buildAgentCard(a, me) {
   const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
   const badgeMarkdown = "[![" + a.slug + "](" + badgeUrl + ")](" + profileUrl + ")";
   badgeButton.addEventListener("click", () => copyText(badgeMarkdown, badgeButton));
+  if (!a.is_public) {
+    badgeButton.disabled = true;
+    badgeButton.textContent = "Make public to share";
+    badgeButton.title = "Private agents do not expose public badges.";
+  }
   actions.appendChild(badgeButton);
 
   const detailToggle = el("button", "agent-panel-toggle", "Activity ");
@@ -853,6 +909,26 @@ function buildSettingsPanel(a, me, card) {
   gHO.appendChild(hoRow);
   form.appendChild(gHO);
 
+  // Raw event data includes task logs and tool arguments. Keep it private
+  // independently from task input/output.
+  const gHD = el("div", "form-group full-width");
+  const hdRow = el("div", "toggle-row");
+  const hdWrap = el("label", "toggle-switch");
+  const hdInput = document.createElement("input");
+  hdInput.type = "checkbox";
+  hdInput.checked = a.hide_event_data === undefined ? true : !!a.hide_event_data;
+  hdInput.dataset.field = "hide_event_data";
+  hdWrap.appendChild(hdInput);
+  hdWrap.appendChild(el("span", "toggle-track"));
+  hdRow.appendChild(hdWrap);
+  hdRow.appendChild(el(
+    "span",
+    "toggle-label",
+    "Hide logs and tool/event data on public replays and live streams",
+  ));
+  gHD.appendChild(hdRow);
+  form.appendChild(gHD);
+
   panel.appendChild(form);
 
   // Footer
@@ -890,6 +966,7 @@ function buildAgentDetailPanel(a, me) {
   panel.appendChild(heading);
 
   const tasksState = { tasks: null, loading: false };
+  const benchmarksState = { loaded: false, loading: false };
 
   const sections = [
     { key: "overview", label: "Overview", el: buildOverviewSection(a) },
@@ -920,8 +997,11 @@ function buildAgentDetailPanel(a, me) {
       section.el.hidden = !active;
       section.tab.setAttribute("aria-pressed", active ? "true" : "false");
     });
-    if ((key === "runs" || key === "failures" || key === "benchmarks") && !tasksState.tasks && !tasksState.loading) {
+    if ((key === "runs" || key === "failures") && !tasksState.tasks && !tasksState.loading) {
       loadTasks();
+    }
+    if (key === "benchmarks" && !benchmarksState.loaded && !benchmarksState.loading) {
+      loadBenchmarks();
     }
   }
 
@@ -937,7 +1017,32 @@ function buildAgentDetailPanel(a, me) {
     tasksState.loading = false;
     renderRunsSection(sections[1].el, tasks);
     renderFailuresSection(sections[2].el, tasks);
-    renderBenchmarksSection(sections[3].el, tasks);
+  }
+
+  async function loadBenchmarks() {
+    benchmarksState.loading = true;
+    try {
+      const response = await fetch("/api/benchmarks");
+      if (!response.ok) throw new Error("Unable to load verified benchmarks.");
+      const data = await response.json();
+      const login = String(me.login || "").toLowerCase();
+      const matches = (data.benchmarks || []).flatMap((benchmark) =>
+        (benchmark.submissions || [])
+          .filter((submission) =>
+            String(submission.agent?.login || "").toLowerCase() === login
+            && submission.agent?.slug === a.slug)
+          .map((submission) => ({ benchmark, submission })),
+      );
+      renderBenchmarksSection(sections[3].el, matches);
+      benchmarksState.loaded = true;
+    } catch (error) {
+      renderBenchmarksError(
+        sections[3].el,
+        error.message || "Unable to load verified benchmarks.",
+      );
+    } finally {
+      benchmarksState.loading = false;
+    }
   }
 
   // Hidden trigger kept for toggleAgentPanel's existing "auto-load on open" hook.
@@ -1058,37 +1163,63 @@ function buildBenchmarksSection() {
   return wrap;
 }
 
-function renderBenchmarksSection(wrap, tasks) {
+function renderBenchmarksSection(wrap, entries) {
   while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
 
-  const graded = tasks.filter((t) => t.eval_score != null);
-  if (!graded.length) {
-    wrap.appendChild(el("span", "tasks-empty", "No graded runs yet. Send eval_score from your SDK or grader to see benchmark trends here."));
+  const explanation = el(
+    "p",
+    "overview-description",
+    "Controlled benchmark evidence is reported separately from the observed eval scores in your Runs tab.",
+  );
+  wrap.appendChild(explanation);
+
+  if (!entries.length) {
+    wrap.appendChild(el(
+      "span",
+      "tasks-empty",
+      "No trusted-runner-verified submissions for this agent yet.",
+    ));
+    const registryLink = document.createElement("a");
+    registryLink.className = "btn btn-ghost btn-xs";
+    registryLink.href = "/benchmarks";
+    registryLink.textContent = "View benchmark methodology →";
+    wrap.appendChild(registryLink);
     return;
   }
 
-  const avg = graded.reduce((sum, t) => sum + t.eval_score, 0) / graded.length;
-  const high = graded.filter((t) => t.eval_score >= 0.85).length;
-  const mid = graded.filter((t) => t.eval_score >= 0.65 && t.eval_score < 0.85).length;
-  const low = graded.filter((t) => t.eval_score < 0.65).length;
+  entries.forEach(({ benchmark, submission }) => {
+    const row = el("div", "failure-row");
+    const head = el("div", "failure-row-head");
+    head.appendChild(el(
+      "span",
+      "task-name",
+      benchmark.title + " v" + benchmark.version.version,
+    ));
+    const score = submission.measurement.score;
+    head.appendChild(el(
+      "span",
+      "task-score " + scoreClass(score),
+      score == null ? "—" : (score * 100).toFixed(0) + "%",
+    ));
+    row.appendChild(head);
+    const coverage = submission.measurement.sample_size + "/"
+      + submission.measurement.expected_sample_size + " runs";
+    const verified = String(submission.verification.verified_at || "").slice(0, 10);
+    row.appendChild(el(
+      "div",
+      "failure-insight",
+      coverage + " · grader v" + benchmark.version.grader.version
+        + " · verified " + verified,
+    ));
+    wrap.appendChild(row);
+  });
+}
 
-  const summary = el("div", "benchmark-summary");
-  const stat = (label, value, cls) => {
-    const s = el("div", "benchmark-stat" + (cls ? " " + cls : ""));
-    s.appendChild(el("span", "benchmark-stat-value", value));
-    s.appendChild(el("span", "benchmark-stat-label", label));
-    return s;
-  };
-  summary.appendChild(stat("avg score", (avg * 100).toFixed(0) + "%"));
-  summary.appendChild(stat("graded runs", String(graded.length)));
-  summary.appendChild(stat("high", String(high), "high"));
-  summary.appendChild(stat("mid", String(mid), "mid"));
-  summary.appendChild(stat("low", String(low), "low"));
-  wrap.appendChild(summary);
-
-  const listEl = el("div", "task-list");
-  renderTaskList(listEl, graded);
-  wrap.appendChild(listEl);
+function renderBenchmarksError(wrap, message) {
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+  const error = el("div", "tasks-empty", message);
+  error.style.color = "var(--red)";
+  wrap.appendChild(error);
 }
 
 function capabilityField(label, field, options = {}) {
@@ -1369,6 +1500,7 @@ async function loadCapabilityPanel(panel) {
       throw new Error(error.error || "Unable to load capability settings.");
     }
     const data = await response.json();
+    panel.dataset.gatewayAvailable = data.gateway?.available === true ? "true" : "false";
     const manifest = data.manifest;
     const skill = manifest && Array.isArray(manifest.skills) ? manifest.skills[0] : null;
     const httpsInterface = manifest && Array.isArray(manifest.interfaces)
@@ -1408,6 +1540,8 @@ async function loadCapabilityPanel(panel) {
       panel,
       policy.mode === "disabled"
         ? "Remote execution is disabled; all requests are denied."
+        : panel.dataset.gatewayAvailable !== "true"
+          ? capabilityModeLabel(policy.mode) + " policy is saved, but this deployment's execution gateway is offline."
         : panel.dataset.hasHttpsEndpoint === "true"
           ? capabilityModeLabel(policy.mode) + " policy is active."
           : capabilityModeLabel(policy.mode) + " is saved, but no HTTPS endpoint is available.",
@@ -1707,7 +1841,9 @@ async function saveCapabilityPolicy(panel) {
       panel,
       mode === "disabled"
         ? "Remote execution disabled. All invocation requests are denied."
-        : capabilityModeLabel(mode) + " policy saved.",
+        : panel.dataset.gatewayAvailable === "true"
+          ? capabilityModeLabel(mode) + " policy saved and active."
+          : capabilityModeLabel(mode) + " policy saved. Execution gateway remains offline.",
       "policy:success",
     );
   } catch (error) {
@@ -1729,10 +1865,33 @@ function buildDistributionPanel(a, me) {
   const profileUrl = window.location.origin + "/u/" + me.login + "/" + a.slug;
   const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
   const embedUrl = window.location.origin + "/embed/" + me.login + "/" + a.slug;
+  const mcpUrl = window.location.origin + "/mcp";
   const badgeMarkdown = "[![" + a.slug + "](" + badgeUrl + ")](" + profileUrl + ")";
   const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
+  const codexCommand = "codex mcp add bench --url " + mcpUrl;
+  const claudeCommand = "claude mcp add --transport http bench " + mcpUrl;
 
   const wrap = el("div", "agent-distribution");
+  const body = el("div", "agent-distribution-body");
+
+  if (!a.is_public) {
+    body.appendChild(el("div", "agent-distribution-title", "Public sharing is off"));
+    body.appendChild(el(
+      "p",
+      "agent-panel-copy",
+      "Make this agent public in Settings before copying a badge, embed, profile, or comparison link.",
+    ));
+    const previewOnly = document.createElement("a");
+    previewOnly.className = "btn btn-ghost btn-xs";
+    previewOnly.href = profileUrl;
+    previewOnly.target = "_blank";
+    previewOnly.rel = "noopener";
+    previewOnly.textContent = "Open owner preview →";
+    body.appendChild(previewOnly);
+    wrap.appendChild(body);
+    return wrap;
+  }
+
   const previewLink = document.createElement("a");
   previewLink.className = "agent-distribution-preview";
   previewLink.href = profileUrl;
@@ -1745,7 +1904,6 @@ function buildDistributionPanel(a, me) {
   previewLink.appendChild(preview);
   wrap.appendChild(previewLink);
 
-  const body = el("div", "agent-distribution-body");
   body.appendChild(el("div", "agent-distribution-title", "README badge & public proof"));
   const actions = el("div", "agent-distribution-actions");
 
@@ -1786,6 +1944,27 @@ function buildDistributionPanel(a, me) {
   actions.appendChild(embedCopyButton);
   actions.appendChild(compareCopyButton);
   body.appendChild(actions);
+
+  const aiTitle = el("div", "agent-distribution-title", "Connect Bench discovery to your AI");
+  aiTitle.style.marginTop = "14px";
+  body.appendChild(aiTitle);
+  const aiActions = el("div", "agent-distribution-actions");
+  const codexButton = el("button", "btn btn-ghost btn-xs", "Copy Codex command");
+  codexButton.type = "button";
+  codexButton.addEventListener("click", () =>
+    copyText(codexCommand, codexButton, "Codex command copied"));
+  const claudeButton = el("button", "btn btn-ghost btn-xs", "Copy Claude command");
+  claudeButton.type = "button";
+  claudeButton.addEventListener("click", () =>
+    copyText(claudeCommand, claudeButton, "Claude command copied"));
+  aiActions.appendChild(codexButton);
+  aiActions.appendChild(claudeButton);
+  body.appendChild(aiActions);
+  body.appendChild(el(
+    "p",
+    "agent-panel-copy",
+    "MCP discovers capabilities and verified evidence. It stays read-only while remote execution is security-gated.",
+  ));
   wrap.appendChild(body);
   return wrap;
 }
@@ -1857,6 +2036,7 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   const isListedEl = $('[data-field="is_listed"]', panel);
   const hideInputsEl = $('[data-field="hide_inputs"]', panel);
   const hideOutputsEl = $('[data-field="hide_outputs"]', panel);
+  const hideEventDataEl = $('[data-field="hide_event_data"]', panel);
   const categoryEl = $('[data-field="category"]', panel);
 
   const body = { is_public: isPublic, description };
@@ -1864,6 +2044,7 @@ async function saveAgentSettings(slug, panel, statusEl, card) {
   if (displayName != null) body.display_name = displayName.trim();
   if (hideInputsEl) body.hide_inputs = hideInputsEl.checked;
   if (hideOutputsEl) body.hide_outputs = hideOutputsEl.checked;
+  if (hideEventDataEl) body.hide_event_data = hideEventDataEl.checked;
   if (categoryEl) body.category = categoryEl.value || null;
   const repoUrlEl = $('[data-field="repo_url"]', panel);
   if (repoUrlEl) body.repo_url = repoUrlEl.value.trim() || null;
@@ -2184,7 +2365,13 @@ if (ON_DASHBOARD) {
     if (!me) return;
     renderUser(me);
     setText("#welcome-title", "Welcome, " + me.login + ".");
-    const agents = await loadAgents();
+    let agents;
+    try {
+      agents = await loadAgents();
+    } catch (error) {
+      renderDashboardLoadError(error.message);
+      return;
+    }
     renderAggStats(agents);
     renderAgents(agents, me);
     renderActivation(agents, me);

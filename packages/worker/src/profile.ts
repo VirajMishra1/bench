@@ -49,6 +49,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
   const liveStats = await stub.stats({
     hideInputs: !!agent.hide_inputs,
     hideOutputs: !!agent.hide_outputs,
+    hideEventData: !!agent.hide_event_data,
   });
 
   const recent = await c.env.DB
@@ -254,6 +255,8 @@ function renderProfile(params: {
   const profileUrl = `${base}/@${user.github_login}/${agent.slug}`;
   const badgeUrl = `${base}/badge/${user.github_login}/${agent.slug}.svg`;
   const embedUrl = `${base}/embed/${user.github_login}/${agent.slug}`;
+  const codexMcpCommand = `codex mcp add bench --url ${base}/mcp`;
+  const claudeMcpCommand = `claude mcp add --transport http bench ${base}/mcp`;
   const compareUrl = topAgent
     ? `${base}/vs/${user.github_login}/${agent.slug}/${topAgent.github_login}/${topAgent.slug}`
     : null;
@@ -275,7 +278,7 @@ function renderProfile(params: {
     const duration = formatDuration(t.duration_ms);
     const cost = formatCost(t.cost_usd);
     const when = t.started_at ? timeAgo(t.started_at) : "—";
-    return `<tr class="task-row" data-idx="${i}" style="cursor:pointer">
+    return `<tr class="task-row" data-idx="${i}" role="button" tabindex="0" aria-label="Open task ${escape(t.name ?? "(unnamed)")}" style="cursor:pointer">
       <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${escape(t.name ?? "(unnamed)")}</td>
       <td><span class="task-status ${statusClass}">${statusLabel}</span></td>
       <td style="color:var(--text-muted);text-align:right">${score}</td>
@@ -312,7 +315,7 @@ function renderProfile(params: {
     name: t.name,
     status: t.status,
     eval_score: t.eval_score,
-    eval_reasoning: t.eval_reasoning,
+    eval_reasoning: hideIn || hideOut ? null : t.eval_reasoning,
     started_at: t.started_at,
     ended_at: t.ended_at,
     duration_ms: t.duration_ms,
@@ -448,7 +451,11 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
     ${renderRecipeCard(agent)}
     ${renderVerifiedBenchmarkCard(verifiedBenchmarks)}
-    ${renderSimilarAgentsCard({ login: user.github_login, slug: agent.slug }, similarAgents)}
+    ${renderSimilarAgentsCard(
+      { login: user.github_login, slug: agent.slug },
+      agent,
+      similarAgents,
+    )}
     ${renderCapabilityCard(
       capability,
       invocationPolicy,
@@ -546,6 +553,23 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
         </div>
         <pre class="share-code">${escape(compareUrl)}</pre>
       </div>` : ""}
+
+      <div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Use Bench discovery in Codex</span>
+          <button class="copy-btn" data-copy="${escape(codexMcpCommand)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(codexMcpCommand)}</pre>
+      </div>
+
+      <div class="share-block">
+        <div class="share-row">
+          <span class="share-label">Use Bench discovery in Claude Code</span>
+          <button class="copy-btn" data-copy="${escape(claudeMcpCommand)}">Copy</button>
+        </div>
+        <pre class="share-code">${escape(claudeMcpCommand)}</pre>
+        <p class="muted" style="font-size:11px;margin:7px 0 0">Agent discovery and verified evidence are read-only while remote execution remains security-gated.</p>
+      </div>
     </section>
 
     <section class="card cta-row">
@@ -778,6 +802,12 @@ document.querySelectorAll("tr.task-row").forEach(function(row) {
   row.addEventListener("click", function() {
     openTaskModal(parseInt(row.getAttribute("data-idx"), 10));
   });
+  row.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openTaskModal(parseInt(row.getAttribute("data-idx"), 10));
+    }
+  });
 });
 
 // AI insights
@@ -949,12 +979,20 @@ function renderVerifiedBenchmarkCard(
 
 function renderSimilarAgentsCard(
   current: { login: string; slug: string },
+  currentAgent: AgentRow,
   similarAgents: (AgentRow & { github_login: string })[],
 ): string {
   if (!similarAgents.length) return "";
 
-  const sharedDims = (a: AgentRow): string =>
-    [a.category, a.framework, a.model].filter(Boolean).slice(0, 2).join(" · ");
+  const sharedDims = (a: AgentRow): string => {
+    const matches = [
+      a.category && a.category === currentAgent.category ? a.category : null,
+      a.framework && a.framework === currentAgent.framework ? a.framework : null,
+      a.model && a.model === currentAgent.model ? a.model : null,
+      a.architecture && a.architecture === currentAgent.architecture ? a.architecture : null,
+    ];
+    return matches.filter(Boolean).slice(0, 2).join(" · ");
+  };
 
   const rows = similarAgents.map((a) => {
     const compareUrl = `/vs/${encodeURIComponent(current.login)}/${encodeURIComponent(current.slug)}/${encodeURIComponent(a.github_login)}/${encodeURIComponent(a.slug)}`;

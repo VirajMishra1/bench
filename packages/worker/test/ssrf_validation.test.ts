@@ -36,6 +36,18 @@ for (const [name, url, message] of rejected) {
 }
 
 const allowed = [
+  ["Slack webhook", "https://hooks.slack.com/services/T000/B000/secret"],
+  ["Discord webhook", "https://discord.com/api/webhooks/123/secret"],
+  ["legacy Discord webhook", "https://discordapp.com/api/webhooks/123/secret"],
+] as const;
+
+for (const [name, url] of allowed) {
+  test(`SSRF guard allows ${name}`, () => {
+    assert.equal(validateWebhookUrl(url), null);
+  });
+}
+
+const unsupportedProviders = [
   ["ordinary HTTPS webhook", "https://hooks.example.com/services/abc"],
   ["public IPv4", "https://8.8.8.8/hook"],
   ["address below 172.16/12", "https://172.15.255.255/hook"],
@@ -44,8 +56,8 @@ const allowed = [
   ["address outside link-local", "https://169.253.255.255/hook"],
 ] as const;
 
-for (const [name, url] of allowed) {
-  test(`SSRF guard allows ${name}`, () => {
-    assert.equal(validateWebhookUrl(url), null);
+for (const [name, url] of unsupportedProviders) {
+  test(`webhook allowlist rejects ${name}`, () => {
+    assert.match(validateWebhookUrl(url) ?? "", /Slack or Discord/);
   });
 }

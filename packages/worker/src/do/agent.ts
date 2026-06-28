@@ -148,6 +148,7 @@ export class AgentDO extends DurableObject<Env> {
       const filter: PrivacyFilter = {
         hideInputs: url.searchParams.get("hideInputs") === "1",
         hideOutputs: url.searchParams.get("hideOutputs") === "1",
+        hideEventData: url.searchParams.get("hideEventData") === "1",
       };
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);

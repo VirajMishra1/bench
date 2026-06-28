@@ -27,6 +27,11 @@ All notable changes to Bench are recorded here.
   - `tools`
 - Recipe metadata synchronization for new and existing agents.
 - A real research-agent example using public APIs.
+- Scheduled production health checks with source/deployment drift detection.
+- Independent privacy controls for logs, tool arguments, and generic event
+  data, defaulting to hidden.
+- Dashboard and public-profile copy actions for connecting the read-only Bench
+  MCP server to Codex and Claude Code.
 
 ### Fixed
 
@@ -50,6 +55,15 @@ All notable changes to Bench are recorded here.
   tasks.
 - README badges now link to the public agent profile.
 - New agents hide raw inputs and outputs by default.
+- Session expiry is now validated server-side as part of the signed cookie.
+- Streamed ingest bodies are bounded even when `Content-Length` is absent.
+- Webhooks are restricted to exact Slack/Discord endpoints, reject redirects,
+  time out, and do not buffer upstream response bodies.
+- OTLP task/event IDs include both trace and span IDs and malformed trace IDs
+  are rejected.
+- Benchmark measurements exclude invalid grader runs and calculate confidence
+  intervals from complete repetition means using Student's t distribution.
+- LLM evaluation scheduling has a separate production rate-limit budget.
 
 ### Dashboard
 
@@ -59,6 +73,13 @@ All notable changes to Bench are recorded here.
 - Added badge preview and linked-Markdown copy controls.
 - Added API-key copy controls.
 - Recent tasks load automatically when agent settings open.
+- Dashboard load failures now show a retry state instead of looking like an
+  empty account.
+- Private agents no longer expose broken share controls.
+- The Benchmarks tab now shows only trusted-runner-verified submissions,
+  explicitly separated from owner telemetry.
+- Saved reuse policies now say when the production execution gateway is
+  offline instead of implying that invocation is active.
 
 ## 0.1.1
 

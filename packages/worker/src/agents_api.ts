@@ -88,6 +88,11 @@ export function validateWebhookUrl(url: string): string | null {
   if (isBlockedWebhookHost(parsed.hostname)) {
     return "webhook url must not target localhost or a private/link-local address";
   }
+  const host = parsed.hostname.toLowerCase();
+  const allowed = (host === "hooks.slack.com" && parsed.pathname.startsWith("/services/"))
+    || ((host === "discord.com" || host === "discordapp.com")
+      && parsed.pathname.startsWith("/api/webhooks/"));
+  if (!allowed) return "webhook url must be a Slack or Discord webhook";
   return null;
 }
 
@@ -146,6 +151,10 @@ export async function patchAgentHandler(c: Context<Ctx>) {
   if ("hide_outputs" in body) {
     setClauses.push("hide_outputs = ?");
     bindings.push(body.hide_outputs ? 1 : 0);
+  }
+  if ("hide_event_data" in body) {
+    setClauses.push("hide_event_data = ?");
+    bindings.push(body.hide_event_data ? 1 : 0);
   }
 
   if ("category" in body) {
@@ -418,11 +427,14 @@ export async function testWebhookHandler(c: Context<Ctx>) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
     if (!resp.ok) {
-      const body = await resp.text().catch(() => "");
-      return c.json({ error: "webhook returned non-2xx", status: resp.status, body }, 502);
+      await resp.body?.cancel();
+      return c.json({ error: "webhook returned non-2xx", status: resp.status }, 502);
     }
+    await resp.body?.cancel();
     return c.json({ ok: true, message: "test notification sent" });
   } catch (err: any) {
     return c.json({ error: "webhook request failed", detail: err?.message ?? "unknown" }, 502);
@@ -514,6 +526,7 @@ export async function getAgentStatsHandler(c: Context<{ Bindings: Env }>) {
   const stats = await stub.stats({
     hideInputs: !isOwner && !!agent.hide_inputs,
     hideOutputs: !isOwner && !!agent.hide_outputs,
+    hideEventData: !isOwner && !!agent.hide_event_data,
   });
   return c.json({ agent, stats });
 }

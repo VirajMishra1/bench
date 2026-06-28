@@ -150,8 +150,8 @@ export async function getOrCreateAgent(
 }
 
 /**
- * Session cookie helpers — HMAC-signed user_id cookie.
- * Format: <user_id>.<hex_hmac>
+ * Session cookie helpers — HMAC-signed user_id + server-validated expiry.
+ * Format: <user_id>.<expires_unix_seconds>.<hex_hmac>
  */
 const COOKIE_NAME = "bench_session";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -174,9 +174,32 @@ async function hmacSign(secret: string, payload: string): Promise<string> {
     .join("");
 }
 
+async function hmacVerify(secret: string, payload: string, signature: string): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const bytes = Uint8Array.from(
+    signature.match(/.{2}/g) ?? [],
+    (byte) => parseInt(byte, 16),
+  );
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    bytes,
+    new TextEncoder().encode(payload),
+  );
+}
+
 export async function makeSessionCookie(env: Env, userId: string): Promise<string> {
-  const sig = await hmacSign(env.SESSION_SECRET, userId);
-  const value = `${userId}.${sig}`;
+  const expires = Math.floor(Date.now() / 1000) + COOKIE_MAX_AGE;
+  const payload = `${userId}.${expires}`;
+  const sig = await hmacSign(env.SESSION_SECRET, payload);
+  const value = `${payload}.${sig}`;
   return `${COOKIE_NAME}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`;
 }
 
@@ -189,11 +212,14 @@ export async function getUserFromCookies(env: Env, cookieHeader: string | null):
   const match = cookieHeader.match(new RegExp(`${COOKIE_NAME}=([^;]+)`));
   if (!match) return null;
 
-  const [userId, sig] = match[1].split(".");
-  if (!userId || !sig) return null;
+  const [userId, expiresRaw, sig] = match[1].split(".");
+  if (!userId || !expiresRaw || !sig) return null;
+  const expires = Number(expiresRaw);
+  if (!Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000)) {
+    return null;
+  }
 
-  const expected = await hmacSign(env.SESSION_SECRET, userId);
-  if (expected !== sig) return null;
+  if (!await hmacVerify(env.SESSION_SECRET, `${userId}.${expires}`, sig)) return null;
 
   return env.DB
     .prepare("SELECT * FROM users WHERE id = ?")

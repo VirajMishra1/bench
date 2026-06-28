@@ -111,7 +111,11 @@ export function mapOtlpTraces(
         const operation = String(attrs["gen_ai.operation.name"] ?? "");
         const spanId = typeof span?.spanId === "string" ? span.spanId : "";
         const traceId = typeof span?.traceId === "string" ? span.traceId : "";
-        if (!OPERATIONS.has(operation) || !/^[a-fA-F0-9]{16}$/.test(spanId)) {
+        if (
+          !OPERATIONS.has(operation)
+          || !/^[a-fA-F0-9]{16}$/.test(spanId)
+          || !/^[a-fA-F0-9]{32}$/.test(traceId)
+        ) {
           rejectedSpans += 1;
           continue;
         }
@@ -121,9 +125,8 @@ export function mapOtlpTraces(
           tools.add(String(attrs["gen_ai.tool.name"]).slice(0, 60));
         }
 
-        const taskId = traceId && /^[a-fA-F0-9]{32}$/.test(traceId)
-          ? `${traceId}:${spanId}`
-          : `otlp:${spanId}`;
+        const taskId = `${traceId}:${spanId}`;
+        const eventPrefix = `otlp:${traceId}:${spanId}`;
         const name = String(
           attrs["gen_ai.agent.name"]
           ?? attrs["gen_ai.tool.name"]
@@ -141,20 +144,20 @@ export function mapOtlpTraces(
           ?? (span?.status?.message ? { message: span.status.message } : undefined);
 
         events.push({
-          id: `otlp:${spanId}:start`,
+          id: `${eventPrefix}:start`,
           task_id: taskId,
           kind: "task.start",
           ts: startedAt,
           name,
           input,
           data: {
-            trace_id: traceId || null,
+            trace_id: traceId,
             span_id: spanId,
             gen_ai_operation: operation,
           },
         });
         events.push({
-          id: `otlp:${spanId}:end`,
+          id: `${eventPrefix}:end`,
           task_id: taskId,
           kind: "task.end",
           ts: endedAt,
@@ -163,7 +166,7 @@ export function mapOtlpTraces(
           status,
           duration_ms: durationMs(span?.startTimeUnixNano, span?.endTimeUnixNano),
           data: {
-            trace_id: traceId || null,
+            trace_id: traceId,
             span_id: spanId,
             gen_ai_operation: operation,
           },
@@ -207,16 +210,21 @@ export async function otlpTraceIngestHandler(
   }
 
   const encoded = JSON.stringify(mapped.body);
+  const headers = new Headers(c.req.raw.headers);
+  headers.set("Content-Type", "application/json");
+  headers.delete("Content-Length");
+  const raw = new Request(c.req.raw.url, {
+    method: "POST",
+    headers,
+    body: encoded,
+  });
   const adapted = {
     env: c.env,
     executionCtx: c.executionCtx,
     req: {
+      raw,
       header(name: string) {
-        if (name.toLowerCase() === "content-length") return String(encoded.length);
-        return c.req.header(name);
-      },
-      async json() {
-        return mapped.body;
+        return raw.headers.get(name) ?? undefined;
       },
     },
     json: c.json.bind(c),

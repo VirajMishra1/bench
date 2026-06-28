@@ -196,8 +196,8 @@ test("public handlers report versioned measurement coverage, cost, latency, and 
 
     const submission = benchmark.submissions[0];
     assert.equal(submission.measurement.score, 0.9);
-    assert.equal(submission.measurement.score_ci95.lower, 0.7952);
-    assert.equal(submission.measurement.score_ci95.upper, 1);
+    assert.equal(submission.measurement.score_ci95.lower, 0.9);
+    assert.equal(submission.measurement.score_ci95.upper, 0.9);
     assert.equal(submission.measurement.sample_size, 15);
     assert.equal(submission.measurement.distinct_cases, 5);
     assert.equal(submission.measurement.completed_repetitions, 3);
@@ -212,6 +212,33 @@ test("public handlers report versioned measurement coverage, cost, latency, and 
     const detail = fakeContext(sqlite, { suiteId: "grounded-research", version: "1.0.0" });
     await getBenchmarkHandler(detail.context as any);
     assert.equal(detail.response().body.benchmark.submissions[0].id, "submission_public");
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("public measurements exclude invalid grader runs and mark coverage incomplete", async () => {
+  const sqlite = freshDb();
+  try {
+    seedAgent(sqlite, {
+      userId: "user_invalid",
+      login: "invalid-grader",
+      agentId: "agent_invalid",
+      slug: "researcher",
+    });
+    seedVerifiedSubmission(sqlite, "agent_invalid", "submission_invalid");
+    sqlite
+      .prepare("UPDATE benchmark_runs SET grader_valid = 0 WHERE id = ?")
+      .run("submission_invalid_run_1");
+
+    const list = fakeContext(sqlite);
+    await listBenchmarksHandler(list.context as any);
+    const submission = list.response().body.benchmarks[0].submissions[0];
+
+    assert.equal(submission.measurement.sample_size, 14);
+    assert.equal(submission.measurement.score, 0.8929);
+    assert.equal(submission.measurement.coverage_complete, false);
+    assert.deepEqual(submission.measurement.score_ci95, { lower: 0.9, upper: 0.9 });
   } finally {
     sqlite.close();
   }

@@ -41,6 +41,7 @@ export interface AgentRow {
   last_event_at: string | null;
   hide_inputs?: number;
   hide_outputs?: number;
+  hide_event_data?: number;
   category?: string | null;
   follower_count?: number;
   repo_url?: string | null;
@@ -191,7 +192,11 @@ export interface DOStatsResponse {
 // ── Typed DO stub interfaces (Cloudflare types don't surface RPC methods) ─
 export interface AgentStub {
   ingest(events: IngestEvent[]): Promise<void>;
-  stats(filter?: { hideInputs?: boolean; hideOutputs?: boolean }): Promise<DOStatsResponse>;
+  stats(filter?: {
+    hideInputs?: boolean;
+    hideOutputs?: boolean;
+    hideEventData?: boolean;
+  }): Promise<DOStatsResponse>;
   rpc(msg: DOIngestMessage): Promise<void>;
   fetch(req: Request): Promise<Response>;
 }

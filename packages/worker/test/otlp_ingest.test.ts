@@ -46,6 +46,8 @@ test("maps OTLP GenAI invoke spans into idempotent Bench task events", () => {
   assert.equal(result.body?.events[1].duration_ms, 250);
   assert.equal(result.body?.events[1].status, "success");
   assert.equal(result.body?.events[0].task_id, `${"a".repeat(32)}:${"b".repeat(16)}`);
+  assert.equal(result.body?.events[0].id, `otlp:${"a".repeat(32)}:${"b".repeat(16)}:start`);
+  assert.equal(result.body?.events[1].id, `otlp:${"a".repeat(32)}:${"b".repeat(16)}:end`);
 });
 
 test("rejects non-GenAI or malformed spans without inventing events", () => {

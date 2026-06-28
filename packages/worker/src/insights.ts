@@ -35,14 +35,18 @@ export async function getInsights(c: Context<{ Bindings: Env }>): Promise<Respon
     .bind(agent.id)
     .first<{ c: number }>();
 
+  const derivedDataHidden = !!agent.hide_inputs || !!agent.hide_outputs;
   return c.json({
     agent_id: agent.id,
     owner_login: user?.github_login,
     total_failures: failureRow?.c ?? 0,
-    clusters: rows.results.map((r) => ({
-      ...r,
-      example_task_ids: safeJsonArr(r.example_task_ids),
-    })),
+    clusters: derivedDataHidden
+      ? []
+      : rows.results.map((r) => ({
+        ...r,
+        example_task_ids: safeJsonArr(r.example_task_ids),
+      })),
+    derived_data_hidden: derivedDataHidden,
   });
 }
 

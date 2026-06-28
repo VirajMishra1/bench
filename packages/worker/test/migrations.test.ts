@@ -39,6 +39,7 @@ test("every migration applies in order to a blank database", () => {
       "repo_url",
       "hide_inputs",
       "hide_outputs",
+      "hide_event_data",
       "model",
       "framework",
       "architecture",

@@ -65,14 +65,16 @@ export function seedAgent(
     isPublic: 0 | 1;
     hideInputs?: 0 | 1;
     hideOutputs?: 0 | 1;
+    hideEventData?: 0 | 1;
   },
 ): void {
   sqlite
     .prepare(
       `INSERT INTO agents
          (id, user_id, slug, display_name, is_public, hide_inputs, hide_outputs,
+          hide_event_data,
           total_runs, success_runs, total_cost_usd, avg_eval_score)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 12, 9, 1.25, 0.75)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 12, 9, 1.25, 0.75)`,
     )
     .run(
       opts.id,
@@ -82,6 +84,7 @@ export function seedAgent(
       opts.isPublic,
       opts.hideInputs ?? 1,
       opts.hideOutputs ?? 1,
+      opts.hideEventData ?? 1,
     );
 }
 

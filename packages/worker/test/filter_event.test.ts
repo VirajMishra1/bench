@@ -17,7 +17,7 @@ test("no filter passes events through untouched", () => {
   assert.deepEqual(filterEvent(taskEnd, {}), taskEnd);
 });
 
-test("hideInputs scrubs input but leaves output/data intact", () => {
+test("hideInputs scrubs input without changing separately controlled fields", () => {
   const filtered = filterEvent(taskStart, { hideInputs: true });
   assert.equal(filtered.input, undefined);
   const filteredEnd = filterEvent(taskEnd, { hideInputs: true });
@@ -25,7 +25,7 @@ test("hideInputs scrubs input but leaves output/data intact", () => {
   assert.deepEqual(filteredEnd.data, { eval_score: 0.9 });
 });
 
-test("hideOutputs scrubs output but leaves input/data intact", () => {
+test("hideOutputs scrubs output without changing separately controlled fields", () => {
   const filtered = filterEvent(taskEnd, { hideOutputs: true });
   assert.equal(filtered.output, undefined);
   assert.deepEqual(filtered.data, { eval_score: 0.9 });
@@ -37,4 +37,21 @@ test("both flags scrub both fields", () => {
   const filtered = filterEvent(taskEnd, { hideInputs: true, hideOutputs: true });
   assert.equal(filtered.output, undefined);
   assert.deepEqual(filtered.data, { eval_score: 0.9 });
+});
+
+test("hideEventData scrubs logs and tool arguments independently", () => {
+  const filtered = filterEvent(taskEnd, { hideEventData: true });
+  assert.equal(filtered.data, undefined);
+  assert.deepEqual(filtered.output, { secret: "completion" });
+});
+
+test("all public privacy flags scrub input, output, and event data", () => {
+  const filtered = filterEvent(taskEnd, {
+    hideInputs: true,
+    hideOutputs: true,
+    hideEventData: true,
+  });
+  assert.equal(filtered.input, undefined);
+  assert.equal(filtered.output, undefined);
+  assert.equal(filtered.data, undefined);
 });

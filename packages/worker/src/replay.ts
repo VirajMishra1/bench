@@ -7,7 +7,8 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
 
   const task = await c.env.DB
     .prepare(
-      `SELECT t.*, a.slug, a.display_name, a.hide_inputs, a.hide_outputs, u.github_login
+      `SELECT t.*, a.slug, a.display_name, a.hide_inputs, a.hide_outputs,
+              a.hide_event_data, u.github_login
        FROM tasks t
        JOIN agents a ON a.id = t.agent_id
        JOIN users u ON u.id = a.user_id
@@ -20,6 +21,7 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
 
   if (task.hide_inputs) task.input = null;
   if (task.hide_outputs) task.output = null;
+  if (task.hide_inputs || task.hide_outputs) task.eval_reasoning = null;
 
   const events = await c.env.DB
     .prepare(
@@ -37,7 +39,11 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
     .bind(taskId)
     .all<any>();
 
-  return c.html(render(task, events.results, subtasks.results));
+  const publicEvents = events.results.map((event) => ({
+    ...event,
+    data: task.hide_event_data ? null : event.data,
+  }));
+  return c.html(render(task, publicEvents, subtasks.results));
 }
 
 function kindColor(kind: string): string {

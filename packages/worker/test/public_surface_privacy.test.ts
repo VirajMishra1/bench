@@ -15,8 +15,8 @@ function seedTask(sqlite: any, agentId: string, taskId: string): void {
   sqlite
     .prepare(
       `INSERT INTO tasks
-         (id, agent_id, name, input, output, status, started_at, ended_at)
-       VALUES (?, ?, 'sensitive-task', ?, ?, 'success', ?, ?)`,
+         (id, agent_id, name, input, output, status, started_at, ended_at, eval_reasoning)
+       VALUES (?, ?, 'sensitive-task', ?, ?, 'success', ?, ?, ?)`,
     )
     .run(
       taskId,
@@ -25,6 +25,7 @@ function seedTask(sqlite: any, agentId: string, taskId: string): void {
       JSON.stringify({ answer: "TOP_SECRET_OUTPUT" }),
       "2026-01-01T00:00:00.000Z",
       "2026-01-01T00:00:01.000Z",
+      "DERIVED_SECRET_REASONING",
     );
   sqlite
     .prepare(
@@ -36,7 +37,7 @@ function seedTask(sqlite: any, agentId: string, taskId: string): void {
       agentId,
       taskId,
       "2026-01-01T00:00:00.500Z",
-      JSON.stringify({ label: "safe-progress", value: 1 }),
+      JSON.stringify({ label: "TOP_SECRET_EVENT_DATA", value: 1 }),
     );
 }
 
@@ -115,7 +116,10 @@ test("replay redacts hidden task input/output for owner and anonymous viewers", 
   const anon = replayContext({ env, taskId: "task_a" });
   await replayPage(anon.c as any);
   assert.equal(anon.result().status, 200);
-  assert.doesNotMatch(anon.result().body, /TOP_SECRET_INPUT|TOP_SECRET_OUTPUT/);
+  assert.doesNotMatch(
+    anon.result().body,
+    /TOP_SECRET_INPUT|TOP_SECRET_OUTPUT|TOP_SECRET_EVENT_DATA|DERIVED_SECRET_REASONING/,
+  );
 
   const owner = replayContext({
     env,
@@ -124,7 +128,10 @@ test("replay redacts hidden task input/output for owner and anonymous viewers", 
   });
   await replayPage(owner.c as any);
   assert.equal(owner.result().status, 200);
-  assert.doesNotMatch(owner.result().body, /TOP_SECRET_INPUT|TOP_SECRET_OUTPUT/);
+  assert.doesNotMatch(
+    owner.result().body,
+    /TOP_SECRET_INPUT|TOP_SECRET_OUTPUT|TOP_SECRET_EVENT_DATA|DERIVED_SECRET_REASONING/,
+  );
 });
 
 test("replay never exposes a private agent through an owner cookie", async () => {
