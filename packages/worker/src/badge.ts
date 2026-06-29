@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow } from "./types";
 import { listPublicBenchmarks } from "./benchmarks";
+import { recordActivationEvent } from "./activation_metrics";
 
 /**
  * GET /badge/@:login/:slug.svg — animated README badge.
@@ -61,6 +62,10 @@ export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Respo
     cost: agent.total_cost_usd,
     model: agent.model,
   });
+
+  // Badge_install activation: fire-and-forget on first-ever generation.
+  // The KV dedup key in recordActivationEvent ensures once-per-user counting.
+  void recordActivationEvent(c.env, "badge_install", user.id).catch(() => {});
 
   await c.env.CACHE.put(cacheKey, svg, { expirationTtl: ttl });
   return svgResponse(svg, ttl);

@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import type { Env, UserRow } from "./types";
 import { uid } from "./lib";
 import { mintApiToken, makeSessionCookie } from "./auth";
+import { recordActivationEvent } from "./activation_metrics";
 
 /**
  * GitHub OAuth handlers.
@@ -101,6 +102,8 @@ export async function oauthCallback(c: Context<{ Bindings: Env }>): Promise<Resp
       )
       .bind(userId, String(gh.id), gh.login, gh.avatar_url, hash)
       .run();
+    // Fire-and-forget: best-effort activation counter (never blocks signup).
+    recordActivationEvent(c.env, "signup", userId).catch(() => {});
   }
 
   const sessionCookie = await makeSessionCookie(c.env, userId);

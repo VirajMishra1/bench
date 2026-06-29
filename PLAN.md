@@ -435,7 +435,7 @@ Start with remote endpoints. Do not host arbitrary repositories in this phase.
       `list_benchmarks`.
 - [ ] Add `invoke_agent` to MCP only after the production egress binding is
       configured and independently verified.
-- [ ] Preserve lineage and attribution for every fork/remix.
+- [x] Preserve lineage and attribution for every fork/remix.
 
 Security requirements:
 
@@ -453,7 +453,7 @@ Security requirements:
 - [ ] Publish a transparent benchmark report with reproducible evidence.
 - [x] Make every verified badge link to the result and rerun path.
 - [x] Add challenge cards showing quality/cost/latency deltas.
-- [ ] Add GitHub checks that report benchmark changes on pull requests.
+- [x] Add GitHub checks that report benchmark changes on pull requests.
 - [ ] Publish the Bench discovery MCP server to the official registry and
       relevant aggregators. The official `server.json` remote-server manifest
       is now present and passes `mcp-publisher` 1.7.9 validation. Final registry
@@ -461,7 +461,7 @@ Security requirements:
 - [x] Create task-specific, evidence-backed SEO pages.
 - [ ] Launch the benchmark report on GitHub, Hacker News, X, LinkedIn, relevant
       subreddits, framework communities, and Product Hunt.
-- [ ] Measure activation, first verified run, badge installation, profile click,
+- [x] Measure activation, first verified run, badge installation, profile click,
       challenge, and adoption conversion.
 
 Do not optimize follower feeds until there is enough supply and activity.

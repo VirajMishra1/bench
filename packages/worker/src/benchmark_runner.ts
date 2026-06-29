@@ -12,6 +12,7 @@ import { sha256 } from "./auth";
 import { nowIso, uid } from "./lib";
 import { readBoundedJsonRequest } from "./remote_invocation";
 import type { Env } from "./types";
+import { recordActivationEvent } from "./activation_metrics";
 
 type Ctx = { Bindings: Env };
 
@@ -84,17 +85,17 @@ async function findSuiteVersion(
     .first<SuiteVersionContract>();
 }
 
-async function findAgentId(env: Env, handle: string): Promise<string | null> {
+async function findAgentId(env: Env, handle: string): Promise<{ id: string; user_id: string } | null> {
   const match = String(handle).trim().match(/^@?([A-Za-z0-9_-]{1,39})\/([a-z0-9][a-z0-9_-]{0,59})$/);
   if (!match) return null;
   const row = await env.DB
     .prepare(
-      `SELECT a.id FROM agents a JOIN users u ON u.id = a.user_id
+      `SELECT a.id, a.user_id FROM agents a JOIN users u ON u.id = a.user_id
         WHERE lower(u.github_login) = lower(?) AND a.slug = ?`,
     )
     .bind(match[1], match[2])
-    .first<{ id: string }>();
-  return row?.id ?? null;
+    .first<{ id: string; user_id: string }>();
+  return row ?? null;
 }
 
 function validRunNumber(value: unknown, max: number): boolean {
@@ -197,8 +198,10 @@ export async function postBenchmarkSubmissionHandler(c: Context<Ctx>) {
   const error = validationError(body, suiteVersion);
   if (error) return c.json({ error }, 400);
 
-  const agentId = await findAgentId(c.env, body.agent_handle);
-  if (!agentId) return c.json({ error: "unknown agent_handle" }, 404);
+  const agentRow = await findAgentId(c.env, body.agent_handle);
+  if (!agentRow) return c.json({ error: "unknown agent_handle" }, 404);
+  const agentId = agentRow.id;
+  const agentUserId = agentRow.user_id;
 
   const submission = body as SubmissionInput;
   const now = nowIso();
@@ -268,6 +271,10 @@ export async function postBenchmarkSubmissionHandler(c: Context<Ctx>) {
       .bind(uid("evidence"), runId, item.kind, contentDigest, item.media_type, storageRef, item.visibility ?? "private", now)
       .run();
   }
+
+  // Fire-and-forget: record first verified run for activation funnel.
+  // Must be before return so it executes; uses void to avoid blocking the 201.
+  void recordActivationEvent(c.env, "first_verified_run", agentUserId).catch(() => {});
 
   return c.json({ submission_id: submissionId, verified_at: now }, 201);
 }

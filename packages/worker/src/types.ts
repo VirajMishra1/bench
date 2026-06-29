@@ -51,6 +51,7 @@ export interface AgentRow {
   ingest_key_hash?: string | null;
   ingest_key_suffix?: string | null;
   ingest_key_revoked_at?: string | null;
+  forked_from_agent_id?: string | null;
 }
 
 // ── Permissioned agent reuse ───────────────────────────────────────

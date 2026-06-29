@@ -1,0 +1,147 @@
+name: Benchmark suite check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "benchmarks/**"
+      - "packages/worker/src/benchmarks.ts"
+      - "packages/worker/src/benchmark_runner.ts"
+      - "packages/worker/migrations/**"
+      - "packages/cli/src/core.mjs"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  benchmark-diff:
+    name: Benchmark grader diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Run benchmark grader tests on HEAD
+        id: head-grader
+        run: |
+          npm test --workspace=packages/worker -- --reporter=tap 2>&1 \
+            | grep -E "(ok|not ok|# tests|# pass|# fail)" \
+            | tee /tmp/head-results.txt
+          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Run CLI benchmark tests on HEAD
+        run: |
+          npm test --workspace=packages/cli -- --reporter=tap 2>&1 \
+            | grep -E "(ok|not ok|# tests|# pass|# fail)" \
+            | tee /tmp/head-cli-results.txt
+
+      - name: Summarize benchmark-relevant test results
+        id: summary
+        run: |
+          WORKER_PASS=$(grep "# pass" /tmp/head-results.txt | awk '{sum += $3} END {print sum+0}')
+          WORKER_FAIL=$(grep "# fail" /tmp/head-results.txt | awk '{sum += $3} END {print sum+0}')
+          CLI_PASS=$(grep "# pass" /tmp/head-cli-results.txt | awk '{sum += $3} END {print sum+0}')
+          CLI_FAIL=$(grep "# fail" /tmp/head-cli-results.txt | awk '{sum += $3} END {print sum+0}')
+
+          GRADER_FAIL=$(grep -c "not ok" /tmp/head-results.txt || true)
+          GRADER_CONTEXT=$(grep -A2 "not ok" /tmp/head-results.txt | head -20 || echo "none")
+
+          {
+            echo "worker_pass=$WORKER_PASS"
+            echo "worker_fail=$WORKER_FAIL"
+            echo "cli_pass=$CLI_PASS"
+            echo "cli_fail=$CLI_FAIL"
+            echo "grader_fail=$GRADER_FAIL"
+          } >> "$GITHUB_OUTPUT"
+
+          # Build the comment body
+          STATUS_ICON="✅"
+          if [ "$WORKER_FAIL" -gt 0 ] || [ "$CLI_FAIL" -gt 0 ]; then
+            STATUS_ICON="❌"
+          fi
+
+          cat > /tmp/pr-comment.md << EOF
+          ## ${STATUS_ICON} Benchmark suite check
+
+          This PR touches benchmark contracts, grader logic, or migration files.
+          The full test suite was run to detect regressions in grader correctness
+          or benchmark registry integrity.
+
+          | Package | Passing | Failing |
+          |---------|---------|---------|
+          | Worker (grader + registry) | ${WORKER_PASS} | ${WORKER_FAIL} |
+          | CLI (bench grade) | ${CLI_PASS} | ${CLI_FAIL} |
+
+          **Changed paths:**
+          \`\`\`
+          $(git diff --name-only origin/${{ github.base_ref }}...HEAD -- benchmarks/ packages/worker/src/benchmarks.ts packages/worker/src/benchmark_runner.ts packages/worker/migrations/ packages/cli/src/core.mjs)
+          \`\`\`
+
+          > **Note:** Controlled benchmark *scores* are stored in D1 (not in this
+          > repository). This check validates grader correctness and schema integrity
+          > only. A passing check here does not imply existing verified submissions are
+          > unaffected — re-run \`bench grade\` against live agents after merging if
+          > suite contracts or grader logic changed.
+          EOF
+
+          if [ "$GRADER_FAIL" -gt 0 ]; then
+            echo "" >> /tmp/pr-comment.md
+            echo "### Failed tests" >> /tmp/pr-comment.md
+            echo "\`\`\`" >> /tmp/pr-comment.md
+            echo "$GRADER_CONTEXT" >> /tmp/pr-comment.md
+            echo "\`\`\`" >> /tmp/pr-comment.md
+          fi
+
+          echo "comment_body<<EOCOMMENT" >> "$GITHUB_OUTPUT"
+          cat /tmp/pr-comment.md >> "$GITHUB_OUTPUT"
+          echo "EOCOMMENT" >> "$GITHUB_OUTPUT"
+
+      - name: Post PR comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          COMMENT_BODY: ${{ steps.summary.outputs.comment_body }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const body = process.env.COMMENT_BODY;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            // Update existing benchmark-check comment if present, else create new
+            const existing = comments.find(c =>
+              c.user.login === 'github-actions[bot]' &&
+              c.body.includes('Benchmark suite check')
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail if tests failed
+        if: steps.summary.outputs.worker_fail != '0' || steps.summary.outputs.cli_fail != '0'
+        run: |
+          echo "::error::Benchmark-related tests failed. See PR comment for details."
+          exit 1

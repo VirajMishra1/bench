@@ -58,6 +58,20 @@ test("every migration applies in order to a blank database", () => {
     for (const expected of ["cost_source", "cost_breakdown"]) {
       assert.ok(taskColumns.includes(expected), `tasks missing column ${expected}`);
     }
+
+    // Migration 0020: fork lineage
+    assert.ok(tables.includes("agent_forks"), "missing table agent_forks");
+    const forkColumns = db
+      .prepare("PRAGMA table_info(agent_forks)")
+      .all()
+      .map((row: any) => row.name);
+    for (const expected of ["id", "source_agent_id", "source_repo_url", "forker_github_login", "created_at"]) {
+      assert.ok(forkColumns.includes(expected), `agent_forks missing column ${expected}`);
+    }
+    assert.ok(
+      agentColumns.includes("forked_from_agent_id"),
+      "agents missing column forked_from_agent_id",
+    );
   } finally {
     db.close();
   }

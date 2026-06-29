@@ -16,6 +16,7 @@ import { selectAppliedTaskEnds, summarizeCompletions } from "./ingest_logic";
 import { redactEvent } from "./redact";
 import { validateWebhookUrl } from "./agents_api";
 import { readBoundedJsonRequest } from "./remote_invocation";
+import { recordActivationEvent } from "./activation_metrics";
 
 /**
  * POST /ingest — receives batched events from the SDK.
@@ -122,9 +123,19 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === "string") : undefined,
   };
   const agent = await getOrCreateAgent(c.env, user.id, body.agent_slug, body.display_name, recipe);
+  // Capture before persistence so we can detect a brand-new agent.
+  const isNewAgent = agent.total_runs === 0;
+  const agent_id = agent.id;
+
+  // ── Activation: first_ingest (new agent created for this user) ──
+  if (isNewAgent) {
+    c.executionCtx.waitUntil(
+      recordActivationEvent(c.env, "first_ingest", user.id).catch(() => {}),
+    );
+  }
 
   // ── 1. Write events + tasks to D1 ────────────────────────────────
-  const persisted = await persistEvents(c.env, agent.id, body.events);
+  const persisted = await persistEvents(c.env, agent_id, body.events);
 
   // ── 2. Forward to AgentDO for ring buffer + WS broadcast ─────────
   if (persisted.acceptedEvents.length) {
@@ -142,8 +153,14 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
   // ── 4. Report to MetricsDO (global live ticker) ──────────────────
   if (completion.total > 0) {
     c.executionCtx.waitUntil(
-      recordMetrics(c.env, { tasks: completion.total, agentId: agent.id }),
+      recordMetrics(c.env, { tasks: completion.total, agentId: agent_id }),
     );
+    // Activation: first_task_end (first completed task for this user's agent).
+    if (isNewAgent) {
+      c.executionCtx.waitUntil(
+        recordActivationEvent(c.env, "first_task_end", user.id).catch(() => {}),
+      );
+    }
   }
 
   // ── 5. Fire failure webhook if user has one configured ──────────

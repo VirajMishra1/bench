@@ -23,6 +23,8 @@ import { recapPage } from "./recap";
 import { otelExportHandler } from "./otel";
 import { milestoneCard } from "./milestone";
 import { followHandler, unfollowHandler, followStatusHandler, feedHandler } from "./follow";
+import { recordForkHandler, getForkStatsHandler } from "./forks";
+import { activationMetricsHandler } from "./activation_metrics";
 import { getInsights, recomputeInsights } from "./insights";
 import { sseHandler } from "./sse_route";
 import { statsHandler } from "./stats";
@@ -97,6 +99,9 @@ app.get("/api/health", (c) =>
 // ── Global stats + SSE live ticker ──────────────────────────────────
 app.get("/api/stats", statsHandler);
 app.get("/api/sse", sseHandler);
+
+// ── Activation funnel metrics (admin-only, gated by ADMIN_TOKEN) ─────
+app.get("/api/admin/activation-metrics", activationMetricsHandler);
 
 // ── Ingest (SDK posts events here) ───────────────────────────────────
 app.post("/ingest", ingestHandler);
@@ -306,6 +311,12 @@ app.get("/api/compare/:loginA/:slugA/:loginB/:slugB", compareApi);
 // ── AI failure-cluster insights ─────────────────────────────────────
 app.get("/api/agents/:login/:slug/insights", getInsights);
 app.post("/api/agents/:login/:slug/insights/recompute", recomputeInsights);
+
+// ── Fork attribution (public — no account required) ────────────────
+// Records a Fork & Deploy click so upstream agents can show their fork count
+// and forked agents can display attribution. Rate-limited, validated.
+app.post("/api/agents/:login/:slug/fork", recordForkHandler);
+app.get("/api/agents/:login/:slug/forks", getForkStatsHandler);
 
 // ── Follow / unfollow (authed) ───────────────────────────────────────
 app.post("/api/agents/:login/:slug/follow", requireUser, followHandler);
