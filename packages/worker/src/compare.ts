@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow, AgentStub } from "./types";
 import { baseUrl } from "./lib";
+import { listPublicBenchmarks } from "./benchmarks";
 
 /**
  * GET /vs/:loginA/:slugA/:loginB/:slugB — side-by-side comparison page.
@@ -22,8 +23,19 @@ export async function comparePage(c: Context<{ Bindings: Env }>): Promise<Respon
   if (!pairB) return c.html(notFound(`@${loginB}/${slugB}`), 404);
 
   const verdict = buildVerdict(pairA.agent, pairB.agent);
+  const verifiedChallenges = await loadVerifiedChallenges(
+    c.env,
+    pairA.agent.id,
+    pairB.agent.id,
+  );
 
-  return c.html(render({ env: c.env, a: pairA, b: pairB, verdict }));
+  return c.html(render({
+    env: c.env,
+    a: pairA,
+    b: pairB,
+    verdict,
+    verifiedChallenges,
+  }));
 }
 
 async function loadAgent(env: Env, login: string, slug: string): Promise<{ user: UserRow; agent: AgentRow } | null> {
@@ -59,6 +71,59 @@ interface MetricRow {
   vB: number | string;
   winner: "a" | "b" | "tie";
   higherIsBetter: boolean;
+}
+
+type PublicBenchmark = Awaited<ReturnType<typeof listPublicBenchmarks>>[number];
+type PublicSubmission = PublicBenchmark["submissions"][number];
+
+interface VerifiedChallenge {
+  suite: {
+    id: string;
+    title: string;
+    version: string;
+  };
+  a: PublicSubmission;
+  b: PublicSubmission;
+}
+
+async function loadVerifiedChallenges(
+  env: Env,
+  agentAId: string,
+  agentBId: string,
+): Promise<VerifiedChallenge[]> {
+  const [benchmarksA, benchmarksB] = await Promise.all([
+    listPublicBenchmarks(env, { agentId: agentAId }),
+    listPublicBenchmarks(env, { agentId: agentBId }),
+  ]);
+  const bByContract = new Map(
+    benchmarksB
+      .filter((benchmark) => benchmark.submissions.length > 0)
+      .map((benchmark) => [
+        `${benchmark.id}:${benchmark.version.version}`,
+        benchmark,
+      ]),
+  );
+
+  const challenges: VerifiedChallenge[] = [];
+  for (const benchmarkA of benchmarksA) {
+    const submissionA = benchmarkA.submissions[0];
+    if (!submissionA) continue;
+    const benchmarkB = bByContract.get(
+      `${benchmarkA.id}:${benchmarkA.version.version}`,
+    );
+    const submissionB = benchmarkB?.submissions[0];
+    if (!benchmarkB || !submissionB) continue;
+    challenges.push({
+      suite: {
+        id: benchmarkA.id,
+        title: benchmarkA.title,
+        version: benchmarkA.version.version,
+      },
+      a: submissionA,
+      b: submissionB,
+    });
+  }
+  return challenges;
 }
 
 function buildMetrics(a: AgentRow, b: AgentRow): MetricRow[] {
@@ -104,9 +169,14 @@ function render(p: {
   a: { user: UserRow; agent: AgentRow };
   b: { user: UserRow; agent: AgentRow };
   verdict: string;
+  verifiedChallenges: VerifiedChallenge[];
 }): string {
   const metrics = buildMetrics(p.a.agent, p.b.agent);
-  const tweetText = `${p.a.user.github_login}/${p.a.agent.slug} vs ${p.b.user.github_login}/${p.b.agent.slug} — ${p.verdict} via @bench`;
+  const primaryChallenge = p.verifiedChallenges[0];
+  const verifiedSummary = primaryChallenge
+    ? controlledSummary(primaryChallenge, p.a.agent.slug, p.b.agent.slug)
+    : null;
+  const tweetText = `${p.a.user.github_login}/${p.a.agent.slug} vs ${p.b.user.github_login}/${p.b.agent.slug} — ${verifiedSummary ?? p.verdict} via @bench`;
   const shareUrl = `${baseUrl(p.env)}/vs/${p.a.user.github_login}/${p.a.agent.slug}/${p.b.user.github_login}/${p.b.agent.slug}`;
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`;
 
@@ -116,9 +186,9 @@ function render(p: {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escape(p.a.agent.slug)} vs ${escape(p.b.agent.slug)} · bench</title>
-<meta name="description" content="${escape(p.verdict)}" />
+<meta name="description" content="${escape(verifiedSummary ?? p.verdict)}" />
 <meta property="og:title" content="${escape(p.a.agent.slug)} vs ${escape(p.b.agent.slug)}" />
-<meta property="og:description" content="${escape(p.verdict)}" />
+<meta property="og:description" content="${escape(verifiedSummary ?? p.verdict)}" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23e50914'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='20'%3Eb%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/styles.css" />
 <style>
@@ -145,6 +215,8 @@ function render(p: {
   .vs-cell.left   { text-align: left; }
   .vs-label       { text-align: center; color: var(--text-muted); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 500; }
   .vs-actions     { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  .verified-table { overflow-x: auto; }
+  .verified-table .vs-row { grid-template-columns: minmax(0, 1fr) minmax(180px, 240px) minmax(0, 1fr); min-width: 560px; }
 </style>
 </head>
 <body class="theme-dark">
@@ -178,6 +250,11 @@ function render(p: {
     </div>
 
     ${renderRecipeComparison(p.a.agent, p.b.agent)}
+    ${renderVerifiedChallenges(
+      p.verifiedChallenges,
+      p.a.agent.slug,
+      p.b.agent.slug,
+    )}
 
     <div class="verdict-card">
       <span class="vlabel">context — not a benchmark verdict</span>
@@ -206,6 +283,119 @@ function render(p: {
 <script src="/visuals.js" type="module"></script>
 </body>
 </html>`;
+}
+
+function scoreLabel(score: number | null): string {
+  return score == null ? "—" : `${Math.round(score * 100)}%`;
+}
+
+function costPerRun(submission: PublicSubmission): number {
+  return submission.measurement.sample_size > 0
+    ? submission.measurement.cost_usd / submission.measurement.sample_size
+    : 0;
+}
+
+function scoreDeltaLabel(
+  scoreA: number | null,
+  scoreB: number | null,
+  slugA: string,
+  slugB: string,
+): string {
+  if (scoreA == null || scoreB == null) return "delta unavailable";
+  if (scoreA === scoreB) return "tie";
+  const winner = scoreA > scoreB ? slugA : slugB;
+  return `${winner} +${Math.round(Math.abs(scoreA - scoreB) * 100)}pp`;
+}
+
+function lowerDeltaLabel(
+  valueA: number | null,
+  valueB: number | null,
+  slugA: string,
+  slugB: string,
+  unit: "cost" | "latency",
+): string {
+  if (valueA == null || valueB == null) return "delta unavailable";
+  if (valueA === valueB) return "tie";
+  const winner = valueA < valueB ? slugA : slugB;
+  const delta = Math.abs(valueA - valueB);
+  return unit === "cost"
+    ? `${winner} ${fmtCost(delta)} lower`
+    : `${winner} ${Math.round(delta)}ms faster`;
+}
+
+function controlledSummary(
+  challenge: VerifiedChallenge,
+  slugA: string,
+  slugB: string,
+): string {
+  return `Controlled ${challenge.suite.title} v${challenge.suite.version}: ${slugA} ${scoreLabel(challenge.a.measurement.score)} vs ${slugB} ${scoreLabel(challenge.b.measurement.score)}. Same suite and grader contract; verified results, not owner telemetry.`;
+}
+
+function renderVerifiedChallenges(
+  challenges: VerifiedChallenge[],
+  slugA: string,
+  slugB: string,
+): string {
+  if (!challenges.length) return "";
+  return challenges.map((challenge) => {
+    const scoreA = challenge.a.measurement.score;
+    const scoreB = challenge.b.measurement.score;
+    const costA = costPerRun(challenge.a);
+    const costB = costPerRun(challenge.b);
+    const latencyA = challenge.a.measurement.latency_ms.median;
+    const latencyB = challenge.b.measurement.latency_ms.median;
+    const metrics: MetricRow[] = [
+      {
+        label: `verified score · ${scoreDeltaLabel(scoreA, scoreB, slugA, slugB)}`,
+        vA: scoreLabel(scoreA),
+        vB: scoreLabel(scoreB),
+        winner: scoreA == null || scoreB == null ? "tie" : cmp(scoreA, scoreB, true),
+        higherIsBetter: true,
+      },
+      {
+        label: `cost / run · ${lowerDeltaLabel(costA, costB, slugA, slugB, "cost")}`,
+        vA: fmtCost(costA),
+        vB: fmtCost(costB),
+        winner: cmp(costA, costB, false),
+        higherIsBetter: false,
+      },
+      {
+        label: `median latency · ${lowerDeltaLabel(latencyA, latencyB, slugA, slugB, "latency")}`,
+        vA: latencyA == null ? "—" : `${latencyA}ms`,
+        vB: latencyB == null ? "—" : `${latencyB}ms`,
+        winner: latencyA == null || latencyB == null
+          ? "tie"
+          : cmp(latencyA, latencyB, false),
+        higherIsBetter: false,
+      },
+      {
+        label: "sample size",
+        vA: challenge.a.measurement.sample_size,
+        vB: challenge.b.measurement.sample_size,
+        winner: "tie",
+        higherIsBetter: true,
+      },
+    ];
+    return `<section class="verdict-card" style="border-color:rgba(16,185,129,.35)">
+      <span class="vlabel" style="color:var(--green)">verified challenge · same controlled contract</span>
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <strong>${escape(challenge.suite.title)} v${escape(challenge.suite.version)}</strong>
+          <div style="color:var(--text-muted);font-size:11px;margin-top:3px">${escape(controlledSummary(challenge, slugA, slugB))}</div>
+        </div>
+        <a href="/benchmarks" class="link-muted" style="font-size:11px;white-space:nowrap">methodology →</a>
+      </div>
+      <div class="vs-table verified-table">
+        <div class="vs-row head">
+          <div class="vs-cell left">${escape(slugA)}</div>
+          <div class="vs-label">controlled metric</div>
+          <div class="vs-cell right">${escape(slugB)}</div>
+        </div>
+        ${metrics.map((metric) => row(metric)).join("")}
+      </div>
+      <div style="color:var(--text-dim);font-size:10.5px;margin-top:10px">Verified ${escape(challenge.a.verification.verified_at.slice(0, 10))} and ${escape(challenge.b.verification.verified_at.slice(0, 10))}. Coverage: ${challenge.a.measurement.coverage_complete ? "full" : "partial"} / ${challenge.b.measurement.coverage_complete ? "full" : "partial"}.</div>
+    </section>`;
+  }).join("");
 }
 
 function row(m: MetricRow): string {
@@ -281,6 +471,11 @@ export async function compareApi(c: Context<{ Bindings: Env }>): Promise<Respons
 
   const metrics = buildMetrics(pairA.agent, pairB.agent);
   const verdict = buildVerdict(pairA.agent, pairB.agent);
+  const verifiedChallenges = await loadVerifiedChallenges(
+    c.env,
+    pairA.agent.id,
+    pairB.agent.id,
+  );
 
   return c.json(
     {
@@ -311,6 +506,29 @@ export async function compareApi(c: Context<{ Bindings: Env }>): Promise<Respons
         value_a: m.vA,
         value_b: m.vB,
         winner: m.winner,
+      })),
+      verified_challenges: verifiedChallenges.map((challenge) => ({
+        ...challenge,
+        deltas: {
+          score_percentage_points_a_minus_b:
+            challenge.a.measurement.score == null
+              || challenge.b.measurement.score == null
+              ? null
+              : Math.round(
+                (challenge.a.measurement.score - challenge.b.measurement.score)
+                * 10_000,
+              ) / 100,
+          cost_per_run_usd_a_minus_b:
+            Math.round(
+              (costPerRun(challenge.a) - costPerRun(challenge.b)) * 1_000_000,
+            ) / 1_000_000,
+          median_latency_ms_a_minus_b:
+            challenge.a.measurement.latency_ms.median == null
+              || challenge.b.measurement.latency_ms.median == null
+              ? null
+              : challenge.a.measurement.latency_ms.median
+                - challenge.b.measurement.latency_ms.median,
+        },
       })),
       verdict,
       url: `${baseUrl(c.env)}/vs/${loginA}/${slugA}/${loginB}/${slugB}`,

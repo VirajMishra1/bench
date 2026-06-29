@@ -150,7 +150,7 @@ focused on public proof and distribution:
 | **Embeddable widget** | iframe-ready mini-dashboard at `/embed/:login/:slug` (3 sizes, dark/light) |
 | **LLM eval** | Every task auto-scored 0–1 by Llama 3.3 70B (Workers AI) |
 | **AI failure insights** | k-means clustering + LLM describes failure patterns |
-| **Compare URLs** | `/vs/@a/agent1/@b/agent2` — shareable activity context, not benchmark verdicts |
+| **Compare URLs** | `/vs/@a/agent1/@b/agent2` — verified quality/cost/latency challenges when both agents share a controlled contract; observed activity stays separate |
 | **Agent directory** | Browse by runs / success rate / eval score / cost — 5 observed-activity sorts |
 | **Permissioned reuse** | Immutable capability manifests, deny-by-default policies, quotas, idempotent remote calls |
 | **Verified benchmark registry** | Versioned contracts, repeated runs, evidence coverage, cost and latency without global winner claims |

@@ -449,7 +449,7 @@ Security requirements:
 - [ ] Hand-onboard them and run the same verified suite.
 - [ ] Publish a transparent benchmark report with reproducible evidence.
 - [ ] Make every verified badge link to the result and rerun path.
-- [ ] Add challenge cards showing quality/cost/latency deltas.
+- [x] Add challenge cards showing quality/cost/latency deltas.
 - [ ] Add GitHub checks that report benchmark changes on pull requests.
 - [ ] Publish the Bench discovery MCP server to the official registry and
       relevant aggregators.
@@ -1430,3 +1430,17 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Verification passed: 143 Worker tests, 12 CLI tests, 3 deterministic
   grader tests, 9 Python SDK tests, full six-project TypeScript typecheck,
   SDK build, JSON Schema parse, and Wrangler production dry-run.
+
+### 2026-06-29 — P4 verified challenge cards
+
+- Comparison pages now add a controlled challenge card only when both public
+  agents have trusted-runner-verified submissions for the exact same benchmark
+  suite and version. The newest verified submission on each side is used.
+- Cards show verified score, cost per run, median latency, sample size, coverage,
+  verification dates, and explicit quality/cost/latency deltas. Controlled
+  evidence remains visually and semantically separate from owner telemetry.
+- The comparison API exposes the matched submissions and signed deltas. If
+  either side is missing or unverified, no controlled card or claim is emitted.
+- Verification passed: 145 Worker tests, 12 CLI tests, 3 deterministic grader
+  tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
+  and Wrangler production dry-run.
