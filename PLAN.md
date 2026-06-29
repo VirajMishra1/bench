@@ -324,13 +324,14 @@ Target flow:
 ### P2.1 Portable agent manifest
 
 - [x] Import official A2A Agent Cards from a repository or endpoint.
-- [ ] Define a versioned Bench extension for provenance, license, source
+- [x] Define a versioned Bench extension for provenance, license, source
       visibility, benchmark claims, retention policy, and invocation policy.
-      Provenance (source repository, license, provider) and invocation policy
-      now travel with each manifest version; benchmark claims and retention
-      policy fields are not yet defined — likely fold into P2.2's
-      `provenance_checks`/`benchmark_submissions` tables instead of duplicating
-      here.
+      `bench_extension` v1 now travels with each immutable capability version
+      and has a public JSON Schema. Benchmark references are accepted only
+      when they resolve to a trusted, completed submission for that same
+      agent/suite/version. Legacy flat `provenance` input/output remains as a
+      compatibility alias. TypeScript and Python init generate the extension,
+      and TypeScript publish sends it with a live invocation-policy snapshot.
 - [x] Verify repository ownership with a GitHub App or a signed file.
 - [x] Verify remote endpoint ownership with a challenge.
 - [x] Store immutable manifest/evidence artifacts in R2 and relational indexes
@@ -1406,3 +1407,26 @@ Never use KV or approximate rate-limit counters as financial accounting.
   the login token's permissions.
 - Verification passed: 142 Worker tests, 12 CLI tests, 3 grader tests,
   9 Python SDK tests, full TypeScript typecheck, and Wrangler dry-run.
+
+### 2026-06-29 — P2.1 Bench Agent Registry Extension v1
+
+- Closed P2.1's remaining portability-contract gap. Every new manifest can
+  carry canonical `bench_extension` v1 metadata for source repository,
+  visibility, commit, SPDX-style license, provider, verified benchmark
+  references, declared retention/training use, and a publication-time
+  invocation-policy snapshot.
+- Kept compatibility deliberately: the existing `provenance_json` column
+  stores the extension without a migration, old three-field `provenance`
+  payloads normalize into v1, and public responses keep `provenance` as an
+  alias while exposing the canonical `bench_extension`.
+- Benchmark references fail closed: publish rejects a reference unless D1
+  proves that the completed, trusted-runner-verified submission belongs to
+  the same agent and exact suite/version. Retention remains explicitly
+  owner-declared rather than falsely presented as platform-verified.
+- TypeScript and Python `bench init` now generate the extension. TypeScript
+  `bench publish` sends it and snapshots the actual invocation mode.
+  Added public schema and documentation at
+  `/bench-extension-v1.schema.json` and `BENCH_EXTENSION.md`.
+- Verification passed: 143 Worker tests, 12 CLI tests, 3 deterministic
+  grader tests, 9 Python SDK tests, full six-project TypeScript typecheck,
+  SDK build, JSON Schema parse, and Wrangler production dry-run.

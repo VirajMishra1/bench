@@ -29,6 +29,7 @@ test("detects OpenAI TypeScript and package manager", () => {
   const dir = tempProject();
   writeFileSync(join(dir, "package.json"), JSON.stringify({
     name: "research-agent",
+    license: "MIT",
     dependencies: { openai: "^5.0.0" },
   }));
   writeFileSync(join(dir, "tsconfig.json"), "{}");
@@ -37,6 +38,7 @@ test("detects OpenAI TypeScript and package manager", () => {
   assert.equal(project.language, "typescript");
   assert.equal(project.framework, "openai");
   assert.equal(project.adapter, "@virajmishra1/bench-openai");
+  assert.equal(project.license, "MIT");
   assert.equal(
     installCommand(project),
     "pnpm add @virajmishra1/bench-sdk @virajmishra1/bench-openai",
@@ -60,6 +62,9 @@ test("init writes a private-safe manifest and idempotent env example", () => {
   assert.equal(manifest.invocation.mode, "disabled");
   assert.equal(manifest.capability.schema_version, "1");
   assert.equal(manifest.capability.skills[0].id, "general");
+  assert.equal(manifest.bench_extension.schema_version, "1");
+  assert.equal(manifest.bench_extension.source_visibility, "not_declared");
+  assert.equal(manifest.bench_extension.invocation_policy.mode, "disabled");
   assert.equal(env, "BENCH_KEY=\n");
 });
 
@@ -113,6 +118,8 @@ test("publish sends capability and deny-by-default policy separately", async () 
   );
   assert.equal(calls.length, 2);
   assert.equal(calls[0].body.schema_version, "1");
+  assert.equal(calls[0].body.bench_extension.schema_version, "1");
+  assert.equal(calls[0].body.bench_extension.invocation_policy.mode, "disabled");
   assert.equal(calls[1].body.mode, "disabled");
   assert.equal(result.capability.manifest.version, 1);
 });

@@ -104,6 +104,11 @@ also supports public-but-unlisted agents by exact handle. Owner telemetry and
 trusted-runner-verified benchmark evidence are labeled and kept separate.
 See [MCP.md](./MCP.md) for the tool schemas and privacy model.
 
+Portable capability versions include the
+[Bench Agent Registry Extension v1](./BENCH_EXTENSION.md): source visibility,
+license and commit provenance, verified benchmark references, declared
+retention/training policy, and an immutable invocation-policy snapshot.
+
 ---
 
 ## The problem
@@ -192,6 +197,7 @@ Public surfaces:
   /vs/:a/:b                -> compare two agents
   /try                     -> test-drive sandbox
   /api/agents/:l/:s/capability -> public skills + coarse invocation policy
+  /bench-extension-v1.schema.json -> portable Bench extension JSON Schema
   /api/agents/:l/:s/invoke     -> security-gated remote invocation preview
   /api/benchmarks               -> versioned verified benchmark registry
   /mcp                          -> read-only Streamable HTTP agent discovery

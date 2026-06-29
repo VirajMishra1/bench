@@ -36,6 +36,7 @@ export function detectProject(cwd) {
   const pkg = readJson(join(cwd, "package.json"));
   const pyproject = readText(join(cwd, "pyproject.toml"));
   const gitConfig = readText(join(cwd, ".git", "config"));
+  const gitHead = readText(join(cwd, ".git", "HEAD")).trim();
   const deps = {
     ...(pkg?.dependencies ?? {}),
     ...(pkg?.devDependencies ?? {}),
@@ -84,6 +85,16 @@ export function detectProject(cwd) {
     .replace(/^git\+/, "")
     .replace(/^git@github\.com:/, "https://github.com/")
     .replace(/\.git$/, "") || null;
+  const licenseCandidate = typeof pkg?.license === "string"
+    ? pkg.license
+    : pyproject.match(/^license\s*=\s*["']([^"']+)["']/m)?.[1] ?? null;
+  const license = licenseCandidate && !/^(UNLICENSED|SEE LICENSE IN\b)/i.test(licenseCandidate)
+    ? licenseCandidate
+    : null;
+  const headRef = gitHead.match(/^ref:\s+(.+)$/)?.[1];
+  const commit = (
+    headRef ? readText(join(cwd, ".git", headRef)).trim() : gitHead
+  ).match(/^[a-f0-9]{7,64}$/i)?.[0] ?? null;
   return {
     language,
     framework,
@@ -92,6 +103,8 @@ export function detectProject(cwd) {
     packageName: pkg?.name ?? null,
     version: pkg?.version ?? null,
     repository,
+    license,
+    commit,
   };
 }
 
@@ -169,6 +182,26 @@ export function buildManifest({ agent, displayName, project }) {
     },
     invocation: {
       mode: "disabled",
+    },
+    bench_extension: {
+      schema_version: "1",
+      source_repository: project.repository,
+      source_visibility: project.repository
+        ? (project.license ? "open_source" : "source_available")
+        : "not_declared",
+      source_commit: project.commit,
+      license: project.license,
+      provider_name: null,
+      benchmark_claims: [],
+      retention_policy: {
+        input_days: null,
+        output_days: null,
+        event_days: null,
+        training_use: "not_declared",
+      },
+      invocation_policy: {
+        mode: "disabled",
+      },
     },
     observability: {
       provider: "bench",
@@ -377,7 +410,13 @@ export async function publishManifest(cwd, env = process.env, fetchImpl = fetch)
     {
       method: "PUT",
       headers,
-      body: JSON.stringify(manifest.capability),
+      body: JSON.stringify({
+        ...manifest.capability,
+        bench_extension: {
+          ...(manifest.bench_extension ?? {}),
+          invocation_policy: { mode: manifest.invocation.mode },
+        },
+      }),
     },
   );
   if (!capabilityResponse.ok) {

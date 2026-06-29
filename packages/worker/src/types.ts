@@ -78,11 +78,41 @@ export interface CapabilityManifestV1 {
   interfaces: CapabilityInterface[];
 }
 
-/** Provenance and ownership claims for a manifest version. Optional and additive. */
+export type CapabilitySourceVisibility =
+  | "not_declared"
+  | "open_source"
+  | "source_available"
+  | "closed_source";
+
+export interface CapabilityBenchmarkClaim {
+  suite_id: string;
+  suite_version: string;
+  submission_id: string;
+}
+
+export interface CapabilityRetentionPolicy {
+  input_days: number | null;
+  output_days: number | null;
+  event_days: number | null;
+  training_use: "not_declared" | "none" | "owner_only" | "provider_allowed";
+}
+
+/**
+ * Versioned Bench extension attached to an immutable capability manifest.
+ * The legacy `CapabilityProvenance` name remains for source compatibility.
+ */
 export interface CapabilityProvenance {
+  schema_version: "1";
   source_repository: string | null;
+  source_visibility: CapabilitySourceVisibility;
+  source_commit: string | null;
   license: string | null;
   provider_name: string | null;
+  benchmark_claims: CapabilityBenchmarkClaim[];
+  retention_policy: CapabilityRetentionPolicy;
+  invocation_policy: {
+    mode: InvocationPolicyMode | "not_declared";
+  };
 }
 
 export interface CapabilityManifestRow {

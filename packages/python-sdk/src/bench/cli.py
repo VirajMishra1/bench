@@ -43,9 +43,11 @@ def _read_text(path: Path) -> str:
 def detect_project(cwd: Path) -> dict[str, Any]:
     pyproject = _read_text(cwd / "pyproject.toml")
     git_config = _read_text(cwd / ".git" / "config")
+    git_head = _read_text(cwd / ".git" / "HEAD").strip()
 
     name_match = re.search(r'(?m)^\s*name\s*=\s*"([^"]+)"', pyproject)
     version_match = re.search(r'(?m)^\s*version\s*=\s*"([^"]+)"', pyproject)
+    license_match = re.search(r'(?m)^\s*license\s*=\s*"([^"]+)"', pyproject)
     repo_match = re.search(r'(?mi)^\s*Repository\s*=\s*"([^"]+)"', pyproject)
     remote_match = re.search(
         r'\[remote "origin"\][\s\S]*?\n\s*url\s*=\s*([^\n]+)', git_config
@@ -66,6 +68,14 @@ def detect_project(cwd: Path) -> dict[str, Any]:
         if repository.endswith(".git"):
             repository = repository[: -len(".git")]
 
+    license_value = license_match.group(1) if license_match else None
+    if license_value and re.match(r"^(UNLICENSED|SEE LICENSE IN\b)", license_value, re.I):
+        license_value = None
+
+    ref_match = re.match(r"^ref:\s+(.+)$", git_head)
+    commit_raw = _read_text(cwd / ".git" / ref_match.group(1)).strip() if ref_match else git_head
+    commit = commit_raw if re.fullmatch(r"[a-fA-F0-9]{7,64}", commit_raw) else None
+
     return {
         "language": "python",
         "framework": framework,
@@ -73,6 +83,8 @@ def detect_project(cwd: Path) -> dict[str, Any]:
         "package_name": name_match.group(1) if name_match else None,
         "version": version_match.group(1) if version_match else None,
         "repository": repository,
+        "license": license_value,
+        "commit": commit,
     }
 
 
@@ -136,6 +148,28 @@ def build_manifest(agent: str, display_name: str, project: dict[str, Any]) -> di
             "interfaces": [],
         },
         "invocation": {"mode": "disabled"},
+        "bench_extension": {
+            "schema_version": "1",
+            "source_repository": project["repository"],
+            "source_visibility": (
+                "open_source"
+                if project["repository"] and project.get("license")
+                else "source_available"
+                if project["repository"]
+                else "not_declared"
+            ),
+            "source_commit": project.get("commit"),
+            "license": project.get("license"),
+            "provider_name": None,
+            "benchmark_claims": [],
+            "retention_policy": {
+                "input_days": None,
+                "output_days": None,
+                "event_days": None,
+                "training_use": "not_declared",
+            },
+            "invocation_policy": {"mode": "disabled"},
+        },
         "observability": {"provider": "bench", "environment_variable": "BENCH_KEY"},
     }
 

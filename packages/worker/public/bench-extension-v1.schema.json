@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bench.virajmishratakehome.workers.dev/bench-extension-v1.schema.json",
+  "title": "Bench Agent Registry Extension",
+  "description": "Versioned portability metadata attached to an immutable Bench capability manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_repository",
+    "source_visibility",
+    "source_commit",
+    "license",
+    "provider_name",
+    "benchmark_claims",
+    "retention_policy",
+    "invocation_policy"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "source_repository": {
+      "type": ["string", "null"],
+      "pattern": "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/?$",
+      "maxLength": 200
+    },
+    "source_visibility": {
+      "enum": ["not_declared", "open_source", "source_available", "closed_source"]
+    },
+    "source_commit": {
+      "type": ["string", "null"],
+      "pattern": "^[a-fA-F0-9]{7,64}$"
+    },
+    "license": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Za-z0-9.+-]{1,40}$"
+    },
+    "provider_name": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "benchmark_claims": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suite_id", "suite_version", "submission_id"],
+        "properties": {
+          "suite_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "suite_version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "submission_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          }
+        }
+      }
+    },
+    "retention_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_days", "output_days", "event_days", "training_use"],
+      "properties": {
+        "input_days": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3650
+        },
+        "output_days": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3650
+        },
+        "event_days": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3650
+        },
+        "training_use": {
+          "enum": ["not_declared", "none", "owner_only", "provider_allowed"]
+        }
+      }
+    },
+    "invocation_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "enum": ["not_declared", "disabled", "approval", "allowlist", "public_quota"]
+        }
+      }
+    }
+  }
+}

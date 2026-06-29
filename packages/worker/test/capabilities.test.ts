@@ -345,7 +345,22 @@ test("provenance validation accepts well-formed claims and rejects unsafe ones",
   const empty = validateProvenance(null);
   assert.deepEqual(empty, {
     ok: true,
-    value: { source_repository: null, license: null, provider_name: null },
+    value: {
+      schema_version: "1",
+      source_repository: null,
+      source_visibility: "not_declared",
+      source_commit: null,
+      license: null,
+      provider_name: null,
+      benchmark_claims: [],
+      retention_policy: {
+        input_days: null,
+        output_days: null,
+        event_days: null,
+        training_use: "not_declared",
+      },
+      invocation_policy: { mode: "not_declared" },
+    },
   });
 
   const valid = validateProvenance({
@@ -356,16 +371,58 @@ test("provenance validation accepts well-formed claims and rejects unsafe ones",
   assert.deepEqual(valid, {
     ok: true,
     value: {
+      schema_version: "1",
       source_repository: "https://github.com/acme/research-agent",
+      source_visibility: "open_source",
+      source_commit: null,
       license: "MIT",
       provider_name: "Acme Corp",
+      benchmark_claims: [],
+      retention_policy: {
+        input_days: null,
+        output_days: null,
+        event_days: null,
+        training_use: "not_declared",
+      },
+      invocation_policy: { mode: "not_declared" },
     },
   });
+
+  const extension = validateProvenance({
+    schema_version: "1",
+    source_repository: "https://github.com/acme/research-agent",
+    source_visibility: "open_source",
+    source_commit: "abcdef1234567",
+    license: "Apache-2.0",
+    benchmark_claims: [{
+      suite_id: "grounded-research",
+      suite_version: "1.0.0",
+      submission_id: "submission_verified",
+    }],
+    retention_policy: {
+      input_days: 0,
+      output_days: 30,
+      event_days: 90,
+      training_use: "none",
+    },
+    invocation_policy: { mode: "approval" },
+  });
+  assert.equal(extension.ok, true);
+  if (extension.ok) {
+    assert.equal(extension.value.source_commit, "abcdef1234567");
+    assert.equal(extension.value.benchmark_claims[0].submission_id, "submission_verified");
+    assert.equal(extension.value.retention_policy.output_days, 30);
+    assert.equal(extension.value.invocation_policy.mode, "approval");
+  }
 
   assert.equal(validateProvenance({ extra: "nope" }).ok, false);
   assert.equal(validateProvenance({ source_repository: "https://gitlab.com/acme/agent" }).ok, false);
   assert.equal(validateProvenance({ source_repository: "not a url" }).ok, false);
   assert.equal(validateProvenance({ license: "this is not a license id at all" }).ok, false);
+  assert.equal(validateProvenance({ license: "UNLICENSED" }).ok, false);
+  assert.equal(validateProvenance({ source_visibility: "open_source", license: "MIT" }).ok, false);
+  assert.equal(validateProvenance({ source_commit: "not-a-commit" }).ok, false);
+  assert.equal(validateProvenance({ retention_policy: { input_days: 3651 } }).ok, false);
 });
 
 const validAgentCard = {
@@ -427,6 +484,81 @@ test("manifest publishing stores provenance alongside the immutable version", as
     });
     await putOwnerCapabilityManifestHandler(rejected.context as any);
     assert.equal(rejected.response().status, 400);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("manifest publishing stores a versioned Bench extension and verifies benchmark references", async () => {
+  const sqlite = freshDb();
+  try {
+    sqlite
+      .prepare(
+        `INSERT INTO benchmark_submissions
+         (id, suite_version_id, agent_id, status, submitted_at, completed_at,
+          verified_at, verification_method, runner_version)
+         VALUES (?, 'suitever_grounded_research_1_0_0', ?, 'completed', ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        "submission_verified",
+        "agent_a",
+        "2026-06-29T00:00:00.000Z",
+        "2026-06-29T00:01:00.000Z",
+        "2026-06-29T00:02:00.000Z",
+        "bench-controlled-runner",
+        "1.0.0",
+      );
+
+    const extension = {
+      schema_version: "1",
+      source_repository: "https://github.com/acme/research-agent",
+      source_visibility: "open_source",
+      source_commit: "abcdef1234567",
+      license: "MIT",
+      provider_name: "Acme",
+      benchmark_claims: [{
+        suite_id: "grounded-research",
+        suite_version: "1.0.0",
+        submission_id: "submission_verified",
+      }],
+      retention_policy: {
+        input_days: 0,
+        output_days: 30,
+        event_days: 90,
+        training_use: "none",
+      },
+      invocation_policy: { mode: "disabled" },
+    };
+    const request = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: { ...validManifest, bench_extension: extension },
+    });
+    await putOwnerCapabilityManifestHandler(request.context as any);
+    assert.equal(request.response().status, 201);
+    assert.deepEqual(request.response().body.manifest.bench_extension, extension);
+    assert.deepEqual(request.response().body.manifest.provenance, extension);
+
+    const invalid = fakeContext({
+      sqlite,
+      params: { slug: "bot" },
+      owner: true,
+      body: {
+        ...validManifest,
+        bench_extension: {
+          ...extension,
+          benchmark_claims: [{
+            suite_id: "grounded-research",
+            suite_version: "1.0.0",
+            submission_id: "submission_someone_else",
+          }],
+        },
+      },
+    });
+    await putOwnerCapabilityManifestHandler(invalid.context as any);
+    assert.equal(invalid.response().status, 400);
+    assert.match(invalid.response().body.error, /not a verified submission/);
   } finally {
     sqlite.close();
   }

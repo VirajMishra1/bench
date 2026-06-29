@@ -58,7 +58,10 @@ Example request:
 
 Returns one public agent by handle, including its recipe, capability manifest,
 coarse invocation status, observed owner telemetry, and verified benchmark
-submissions.
+submissions. Capability responses include `bench_extension` v1 for source
+visibility, license/commit provenance, verified benchmark references,
+owner-declared retention/training policy, and the publication-time invocation
+snapshot. Legacy `provenance` remains a compatibility alias.
 
 ```json
 { "handle": "@owner/agent-slug" }

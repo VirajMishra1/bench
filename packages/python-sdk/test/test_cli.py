@@ -28,6 +28,7 @@ class DetectProjectTests(unittest.TestCase):
                 "[project]",
                 'name = "research-agent"',
                 'version = "0.3.0"',
+                'license = "MIT"',
                 "dependencies = [\"langchain-core>=0.2.0\"]",
                 "",
                 "[project.urls]",
@@ -40,6 +41,7 @@ class DetectProjectTests(unittest.TestCase):
         self.assertEqual(project["framework"], "langchain")
         self.assertEqual(project["adapter"], "bench-langchain")
         self.assertEqual(project["version"], "0.3.0")
+        self.assertEqual(project["license"], "MIT")
         self.assertEqual(project["repository"], "https://github.com/demo/research-agent")
         self.assertEqual(
             cli.install_command(project), "pip install bench-observe bench-langchain"
@@ -75,6 +77,13 @@ class InitProjectTests(unittest.TestCase):
         self.assertEqual(manifest["invocation"]["mode"], "disabled")
         self.assertEqual(manifest["capability"]["schema_version"], "1")
         self.assertEqual(manifest["capability"]["skills"][0]["id"], "general")
+        self.assertEqual(manifest["bench_extension"]["schema_version"], "1")
+        self.assertEqual(
+            manifest["bench_extension"]["source_visibility"], "not_declared"
+        )
+        self.assertEqual(
+            manifest["bench_extension"]["invocation_policy"]["mode"], "disabled"
+        )
         self.assertEqual(env, "BENCH_KEY=\n")
 
     def test_force_rewrites_an_existing_manifest(self):

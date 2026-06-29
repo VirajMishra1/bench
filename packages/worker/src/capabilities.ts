@@ -58,12 +58,39 @@ const INTERFACE_PROTOCOLS = new Set<CapabilityInterfaceProtocol>(["a2a", "mcp", 
 const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/;
 const SKILL_ID = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 const USER_ID = /^user_[A-Za-z0-9_-]{1,64}$/;
-const PROVENANCE_KEYS = new Set(["source_repository", "license", "provider_name"]);
+const PROVENANCE_KEYS = new Set([
+  "schema_version",
+  "source_repository",
+  "source_visibility",
+  "source_commit",
+  "license",
+  "provider_name",
+  "benchmark_claims",
+  "retention_policy",
+  "invocation_policy",
+]);
+const BENCHMARK_CLAIM_KEYS = new Set(["suite_id", "suite_version", "submission_id"]);
+const RETENTION_KEYS = new Set(["input_days", "output_days", "event_days", "training_use"]);
+const INVOCATION_SNAPSHOT_KEYS = new Set(["mode"]);
+const SOURCE_VISIBILITIES = new Set([
+  "not_declared",
+  "open_source",
+  "source_available",
+  "closed_source",
+]);
+const TRAINING_USES = new Set([
+  "not_declared",
+  "none",
+  "owner_only",
+  "provider_allowed",
+]);
 // GitHub usernames: 1-39 chars, alphanumeric/hyphen, no leading/trailing hyphen
 // is not fully enforced here — we only need a bound tight enough to make the
 // later raw.githubusercontent.com path interpolation injection-proof.
 const GITHUB_REPO_URL = /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/?$/;
 const LICENSE_ID = /^[A-Za-z0-9.+-]{1,40}$/;
+const SOURCE_COMMIT = /^[a-f0-9]{7,64}$/i;
+const BENCHMARK_REF = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const MAX_CHALLENGE_RESPONSE_BYTES = 4096;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -286,14 +313,49 @@ export function validateCapabilityManifest(value: unknown): ValidationResult<Cap
   };
 }
 
-/** Provenance is optional and additive — every field may be omitted. */
+function defaultProvenance(
+  overrides: Partial<Pick<
+    CapabilityProvenance,
+    "source_repository" | "source_visibility" | "source_commit" | "license" | "provider_name"
+  >> = {},
+): CapabilityProvenance {
+  return {
+    schema_version: "1",
+    source_repository: overrides.source_repository ?? null,
+    source_visibility: overrides.source_visibility ?? "not_declared",
+    source_commit: overrides.source_commit ?? null,
+    license: overrides.license ?? null,
+    provider_name: overrides.provider_name ?? null,
+    benchmark_claims: [],
+    retention_policy: {
+      input_days: null,
+      output_days: null,
+      event_days: null,
+      training_use: "not_declared",
+    },
+    invocation_policy: { mode: "not_declared" },
+  };
+}
+
+function validateRetentionDays(value: unknown, field: string): ValidationResult<number | null> {
+  if (value == null) return { ok: true, value: null };
+  if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 3650) {
+    return { ok: false, error: `${field} must be null or an integer from 0 to 3650` };
+  }
+  return { ok: true, value: value as number };
+}
+
+/** Legacy flat provenance and the canonical Bench extension both normalize here. */
 export function validateProvenance(value: unknown): ValidationResult<CapabilityProvenance> {
   if (value == null) {
-    return { ok: true, value: { source_repository: null, license: null, provider_name: null } };
+    return { ok: true, value: defaultProvenance() };
   }
   if (!isRecord(value)) return { ok: false, error: "provenance must be an object" };
   const extra = unknownKey(value, PROVENANCE_KEYS);
   if (extra) return { ok: false, error: `provenance contains unknown field "${extra}"` };
+  if (value.schema_version != null && value.schema_version !== "1") {
+    return { ok: false, error: 'provenance.schema_version must be "1"' };
+  }
 
   let sourceRepository: string | null = null;
   if (value.source_repository != null) {
@@ -305,12 +367,25 @@ export function validateProvenance(value: unknown): ValidationResult<CapabilityP
     sourceRepository = cleaned.value.replace(/\/$/, "");
   }
 
+  let sourceCommit: string | null = null;
+  if (value.source_commit != null) {
+    const cleaned = cleanRequiredString(value.source_commit, "provenance.source_commit", 64);
+    if (!cleaned.ok) return cleaned;
+    if (!SOURCE_COMMIT.test(cleaned.value)) {
+      return { ok: false, error: "provenance.source_commit must be a 7-64 character hexadecimal commit" };
+    }
+    sourceCommit = cleaned.value.toLowerCase();
+  }
+
   let license: string | null = null;
   if (value.license != null) {
     const cleaned = cleanRequiredString(value.license, "provenance.license", 40);
     if (!cleaned.ok) return cleaned;
     if (!LICENSE_ID.test(cleaned.value)) {
       return { ok: false, error: "provenance.license must be a short SPDX-style identifier" };
+    }
+    if (cleaned.value.toUpperCase() === "UNLICENSED") {
+      return { ok: false, error: "provenance.license must not use the package-manager UNLICENSED sentinel" };
     }
     license = cleaned.value;
   }
@@ -322,7 +397,145 @@ export function validateProvenance(value: unknown): ValidationResult<CapabilityP
     providerName = cleaned.value;
   }
 
-  return { ok: true, value: { source_repository: sourceRepository, license, provider_name: providerName } };
+  const inferredVisibility = sourceRepository
+    ? (license ? "open_source" : "source_available")
+    : "not_declared";
+  const sourceVisibility = value.source_visibility ?? inferredVisibility;
+  if (typeof sourceVisibility !== "string" || !SOURCE_VISIBILITIES.has(sourceVisibility)) {
+    return {
+      ok: false,
+      error: "provenance.source_visibility must be not_declared, open_source, source_available, or closed_source",
+    };
+  }
+  if (
+    (sourceVisibility === "open_source" || sourceVisibility === "source_available")
+    && !sourceRepository
+  ) {
+    return { ok: false, error: `${sourceVisibility} requires provenance.source_repository` };
+  }
+  if (sourceVisibility === "open_source" && !license) {
+    return { ok: false, error: "open_source requires provenance.license" };
+  }
+  if (sourceCommit && !sourceRepository) {
+    return { ok: false, error: "provenance.source_commit requires provenance.source_repository" };
+  }
+
+  const benchmarkClaims: CapabilityProvenance["benchmark_claims"] = [];
+  const rawClaims = value.benchmark_claims ?? [];
+  if (!Array.isArray(rawClaims) || rawClaims.length > 20) {
+    return { ok: false, error: "provenance.benchmark_claims must contain at most 20 items" };
+  }
+  const seenClaims = new Set<string>();
+  for (let index = 0; index < rawClaims.length; index++) {
+    const claim = rawClaims[index];
+    if (!isRecord(claim)) {
+      return { ok: false, error: `provenance.benchmark_claims[${index}] must be an object` };
+    }
+    const claimExtra = unknownKey(claim, BENCHMARK_CLAIM_KEYS);
+    if (claimExtra) {
+      return {
+        ok: false,
+        error: `provenance.benchmark_claims[${index}] contains unknown field "${claimExtra}"`,
+      };
+    }
+    const suiteId = cleanRequiredString(
+      claim.suite_id,
+      `provenance.benchmark_claims[${index}].suite_id`,
+      128,
+    );
+    if (!suiteId.ok) return suiteId;
+    const suiteVersion = cleanRequiredString(
+      claim.suite_version,
+      `provenance.benchmark_claims[${index}].suite_version`,
+      64,
+    );
+    if (!suiteVersion.ok) return suiteVersion;
+    const submissionId = cleanRequiredString(
+      claim.submission_id,
+      `provenance.benchmark_claims[${index}].submission_id`,
+      128,
+    );
+    if (!submissionId.ok) return submissionId;
+    if (
+      !BENCHMARK_REF.test(suiteId.value)
+      || !BENCHMARK_REF.test(suiteVersion.value)
+      || !BENCHMARK_REF.test(submissionId.value)
+    ) {
+      return { ok: false, error: `provenance.benchmark_claims[${index}] contains an invalid reference` };
+    }
+    const key = `${suiteId.value}:${suiteVersion.value}:${submissionId.value}`;
+    if (!seenClaims.has(key)) {
+      seenClaims.add(key);
+      benchmarkClaims.push({
+        suite_id: suiteId.value,
+        suite_version: suiteVersion.value,
+        submission_id: submissionId.value,
+      });
+    }
+  }
+
+  const rawRetention = value.retention_policy ?? {};
+  if (!isRecord(rawRetention)) {
+    return { ok: false, error: "provenance.retention_policy must be an object" };
+  }
+  const retentionExtra = unknownKey(rawRetention, RETENTION_KEYS);
+  if (retentionExtra) {
+    return { ok: false, error: `provenance.retention_policy contains unknown field "${retentionExtra}"` };
+  }
+  const inputDays = validateRetentionDays(rawRetention.input_days, "provenance.retention_policy.input_days");
+  if (!inputDays.ok) return inputDays;
+  const outputDays = validateRetentionDays(rawRetention.output_days, "provenance.retention_policy.output_days");
+  if (!outputDays.ok) return outputDays;
+  const eventDays = validateRetentionDays(rawRetention.event_days, "provenance.retention_policy.event_days");
+  if (!eventDays.ok) return eventDays;
+  const trainingUse = rawRetention.training_use ?? "not_declared";
+  if (typeof trainingUse !== "string" || !TRAINING_USES.has(trainingUse)) {
+    return {
+      ok: false,
+      error: "provenance.retention_policy.training_use must be not_declared, none, owner_only, or provider_allowed",
+    };
+  }
+
+  const rawInvocation = value.invocation_policy ?? {};
+  if (!isRecord(rawInvocation)) {
+    return { ok: false, error: "provenance.invocation_policy must be an object" };
+  }
+  const invocationExtra = unknownKey(rawInvocation, INVOCATION_SNAPSHOT_KEYS);
+  if (invocationExtra) {
+    return { ok: false, error: `provenance.invocation_policy contains unknown field "${invocationExtra}"` };
+  }
+  const invocationMode = rawInvocation.mode ?? "not_declared";
+  if (
+    typeof invocationMode !== "string"
+    || (invocationMode !== "not_declared" && !POLICY_MODES.has(invocationMode as InvocationPolicyMode))
+  ) {
+    return {
+      ok: false,
+      error: "provenance.invocation_policy.mode must be not_declared, disabled, approval, allowlist, or public_quota",
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      schema_version: "1",
+      source_repository: sourceRepository,
+      source_visibility: sourceVisibility as CapabilityProvenance["source_visibility"],
+      source_commit: sourceCommit,
+      license,
+      provider_name: providerName,
+      benchmark_claims: benchmarkClaims,
+      retention_policy: {
+        input_days: inputDays.value,
+        output_days: outputDays.value,
+        event_days: eventDays.value,
+        training_use: trainingUse as CapabilityProvenance["retention_policy"]["training_use"],
+      },
+      invocation_policy: {
+        mode: invocationMode as CapabilityProvenance["invocation_policy"]["mode"],
+      },
+    },
+  };
 }
 
 function parseGithubRepo(url: string): { owner: string; repo: string } | null {
@@ -421,7 +634,7 @@ export function importA2ACard(
     ok: true,
     value: {
       manifest: { schema_version: "1", description: description.value, skills, interfaces },
-      provenance: { source_repository: null, license, provider_name: providerName },
+      provenance: defaultProvenance({ license, provider_name: providerName }),
     },
   };
 }
@@ -531,7 +744,7 @@ export function serializeManifest(row: CapabilityManifestRow | null) {
   const validated = validateCapabilityManifest(raw);
   if (!validated.ok) return null;
 
-  let provenance: CapabilityProvenance = { source_repository: null, license: null, provider_name: null };
+  let provenance = defaultProvenance();
   if (row.provenance_json) {
     try {
       const parsedProvenance = validateProvenance(JSON.parse(row.provenance_json));
@@ -545,6 +758,7 @@ export function serializeManifest(row: CapabilityManifestRow | null) {
     version: row.version,
     created_at: row.created_at,
     provenance,
+    bench_extension: provenance,
     ...validated.value,
   };
 }
@@ -631,7 +845,7 @@ async function insertManifestVersion(
     try {
       await env.ARCHIVE.put(
         r2Key,
-        JSON.stringify({ manifest, provenance, created_at: createdAt }),
+        JSON.stringify({ manifest, bench_extension: provenance, provenance, created_at: createdAt }),
         { httpMetadata: { contentType: "application/json" } },
       );
       await env.DB.prepare("UPDATE agent_capability_manifests SET r2_key = ? WHERE id = ?").bind(r2Key, id).run();
@@ -685,6 +899,35 @@ async function ownedAgent(c: Context<Ctx>): Promise<AgentRow | null> {
     .prepare("SELECT * FROM agents WHERE user_id = ? AND slug = ?")
     .bind(user.id, c.req.param("slug") ?? "")
     .first<AgentRow>();
+}
+
+async function validateBenchmarkClaimOwnership(
+  env: Env,
+  agentId: string,
+  provenance: CapabilityProvenance,
+): Promise<string | null> {
+  for (const claim of provenance.benchmark_claims) {
+    const row = await env.DB
+      .prepare(
+        `SELECT s.id
+         FROM benchmark_submissions s
+         JOIN benchmark_suite_versions v ON v.id = s.suite_version_id
+         JOIN benchmark_suites suite ON suite.id = v.suite_id
+         WHERE s.id = ? AND s.agent_id = ? AND s.status = 'completed'
+           AND s.verified_at IS NOT NULL AND suite.id = ? AND v.version = ?`,
+      )
+      .bind(
+        claim.submission_id,
+        agentId,
+        claim.suite_id,
+        claim.suite_version,
+      )
+      .first<{ id: string }>();
+    if (!row) {
+      return `benchmark claim ${claim.submission_id} is not a verified submission for this agent and suite version`;
+    }
+  }
+  return null;
 }
 
 /** Public route: only public agents, latest manifest, and coarse policy. */
@@ -750,12 +993,21 @@ export async function putOwnerCapabilityManifestHandler(c: Context<Ctx>) {
   const body = await readBoundedJson(c);
   if (!body.ok) return c.json({ error: body.error }, 400);
   if (!isRecord(body.value)) return c.json({ error: "manifest must be an object" }, 400);
-  const { provenance: provenanceInput, ...manifestFields } = body.value;
+  const {
+    provenance: provenanceInput,
+    bench_extension: extensionInput,
+    ...manifestFields
+  } = body.value;
+  if (provenanceInput != null && extensionInput != null) {
+    return c.json({ error: "send bench_extension or legacy provenance, not both" }, 400);
+  }
 
   const manifest = validateCapabilityManifest(manifestFields);
   if (!manifest.ok) return c.json({ error: manifest.error }, 400);
-  const provenance = validateProvenance(provenanceInput);
+  const provenance = validateProvenance(extensionInput ?? provenanceInput);
   if (!provenance.ok) return c.json({ error: provenance.error }, 400);
+  const invalidClaim = await validateBenchmarkClaimOwnership(c.env, agent.id, provenance.value);
+  if (invalidClaim) return c.json({ error: invalidClaim }, 400);
 
   const created = await insertManifestVersion(c.env, agent, manifest.value, provenance.value);
   return c.json({ manifest: serializeManifest(created) }, 201);
