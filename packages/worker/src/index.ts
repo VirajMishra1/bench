@@ -14,6 +14,7 @@ import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
 import { leaderboardPage, leaderboardApi } from "./leaderboard";
+import { taskAgentsPage, taskSitemapSlugs } from "./task_pages";
 import { comparePage, compareApi } from "./compare";
 import { ogHandler, ogLandingHandler } from "./og";
 import { userProfilePage } from "./user_profile";
@@ -296,6 +297,7 @@ app.get("/embed/@:login/:slug", (c) => c.redirect(`/embed/${c.req.param("login")
 app.get("/leaderboard", leaderboardPage);
 app.get("/leaderboard/:category", leaderboardPage);
 app.get("/api/leaderboard", leaderboardApi);
+app.get("/agents/:task", taskAgentsPage);
 
 // ── Compare two agents head-to-head ─────────────────────────────────
 app.get("/vs/:loginA/:slugA/:loginB/:slugB", comparePage);
@@ -331,19 +333,42 @@ app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.
 // ── SEO: sitemap.xml + robots.txt ───────────────────────────────────
 app.get("/sitemap.xml", async (c) => {
   const base = baseUrl(c.env);
-  const agents = await c.env.DB
-    .prepare(
-      `SELECT a.slug, u.github_login, a.last_event_at
-       FROM agents a JOIN users u ON u.id = a.user_id
-       WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0
-       ORDER BY a.last_event_at DESC LIMIT 500`,
-    )
-    .all<{ slug: string; github_login: string; last_event_at: string | null }>();
+  const [agents, verifiedSuites] = await Promise.all([
+    c.env.DB
+      .prepare(
+        `SELECT a.slug, a.category, u.github_login, a.last_event_at
+         FROM agents a JOIN users u ON u.id = a.user_id
+         WHERE a.is_public = 1 AND a.is_listed = 1 AND a.total_runs > 0
+         ORDER BY a.last_event_at DESC LIMIT 500`,
+      )
+      .all<{ slug: string; category: string | null; github_login: string; last_event_at: string | null }>(),
+    c.env.DB
+      .prepare(
+        `SELECT DISTINCT version.suite_id
+         FROM benchmark_submissions submission
+         JOIN benchmark_suite_versions version
+           ON version.id = submission.suite_version_id
+         JOIN agents agent ON agent.id = submission.agent_id
+         WHERE submission.status = 'completed'
+           AND submission.verified_at IS NOT NULL
+           AND agent.is_public = 1`,
+      )
+      .all<{ suite_id: string }>(),
+  ]);
+  const taskSlugs = taskSitemapSlugs(
+    agents.results
+      .map((agent) => agent.category)
+      .filter((category): category is string => !!category),
+    verifiedSuites.results.map((suite) => suite.suite_id),
+  );
 
   const urls = [
     `<url><loc>${base}/</loc><priority>1.0</priority></url>`,
     `<url><loc>${base}/leaderboard</loc><changefreq>hourly</changefreq><priority>0.9</priority></url>`,
+    `<url><loc>${base}/benchmarks</loc><changefreq>daily</changefreq><priority>0.8</priority></url>`,
     `<url><loc>${base}/try</loc><priority>0.7</priority></url>`,
+    ...taskSlugs.map((slug) =>
+      `<url><loc>${base}/agents/${encodeURIComponent(slug)}</loc><changefreq>daily</changefreq><priority>0.7</priority></url>`),
     ...agents.results.map((a) => {
       const lastmod = a.last_event_at ? `<lastmod>${a.last_event_at.split("T")[0]}</lastmod>` : "";
       return `<url><loc>${base}/u/${encodeURIComponent(a.github_login)}/${encodeURIComponent(a.slug)}</loc>${lastmod}<priority>0.6</priority></url>`;

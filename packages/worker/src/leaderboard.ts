@@ -234,7 +234,7 @@ function render(p: {
     </div>
     <div class="lb-tabs" style="margin-top:6px">
       <a class="lb-tab ${!p.cat ? "active" : ""}" href="?sort=${p.sort}${p.query ? `&q=${encode(p.query)}` : ""}">all</a>
-      ${["coding","research","writing","data","travel","finance","other"].map(c => `<a class="lb-tab ${p.cat === c ? "active" : ""}" href="?sort=${p.sort}&cat=${c}${p.query ? `&q=${encode(p.query)}` : ""}">${c}</a>`).join("")}
+      ${["coding","research","writing","data","travel","finance"].map(c => `<a class="lb-tab ${p.cat === c ? "active" : ""}" href="/agents/${c}">${c}</a>`).join("")}
     </div>
 
     <div class="lb-table">

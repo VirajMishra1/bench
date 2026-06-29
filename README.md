@@ -194,6 +194,7 @@ Public surfaces:
   /badge/:login/:slug.svg  -> README badge (KV-cached 60s)
   /embed/:login/:slug      -> iframe widget (3 sizes, dark/light)
   /leaderboard             -> discovery (5 sort modes)
+  /agents/:task            -> evidence-aware task discovery + SEO pages
   /vs/:a/:b                -> compare two agents
   /try                     -> test-drive sandbox
   /api/agents/:l/:s/capability -> public skills + coarse invocation policy

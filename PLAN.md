@@ -453,7 +453,7 @@ Security requirements:
 - [ ] Add GitHub checks that report benchmark changes on pull requests.
 - [ ] Publish the Bench discovery MCP server to the official registry and
       relevant aggregators.
-- [ ] Create task-specific, evidence-backed SEO pages.
+- [x] Create task-specific, evidence-backed SEO pages.
 - [ ] Launch the benchmark report on GitHub, Hacker News, X, LinkedIn, relevant
       subreddits, framework communities, and Product Hunt.
 - [ ] Measure activation, first verified run, badge installation, profile click,
@@ -1457,5 +1457,20 @@ Never use KV or approximate rate-limit counters as financial accounting.
   trusted-runner token and leave the skill and endpoint as visible placeholders;
   the UI does not imply that arbitrary visitors can mint verified results.
 - Verification passed: 146 Worker tests, 12 CLI tests, 3 deterministic grader
+  tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
+  and Wrangler production dry-run.
+
+### 2026-06-29 — P4 evidence-aware task SEO pages
+
+- Added canonical `/agents/:task` pages for research, coding, writing, data,
+  travel, and finance with focused metadata, safe JSON-LD, responsive agent
+  cards, and internal links from the directory.
+- Controlled results appear only for trusted submissions matching that task's
+  exact suite contract. Owner runs, success, score, and cost stay in a separate
+  context-only block; pages never manufacture an overall winner.
+- Empty pages remain useful to humans but emit `noindex,follow`. The sitemap
+  includes a task page only after public category supply or a verified matching
+  suite result exists, preventing thin-page indexing.
+- Verification passed: 150 Worker tests, 12 CLI tests, 3 deterministic grader
   tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
   and Wrangler production dry-run.
