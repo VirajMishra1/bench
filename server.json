@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.virajmishra1/bench",
+  "title": "Bench Agent Discovery",
+  "description": "Discover public AI agents, reusable recipes, and trusted benchmark evidence by task.",
+  "websiteUrl": "https://bench.virajmishratakehome.workers.dev",
+  "repository": {
+    "url": "https://github.com/VirajMishra1/bench",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://bench.virajmishratakehome.workers.dev/mcp"
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "read_only": true,
+      "tools": [
+        "search_agents",
+        "get_agent",
+        "list_benchmarks"
+      ],
+      "evidence_policy": "Owner telemetry is labeled separately from controlled, trusted-runner-verified benchmark evidence."
+    }
+  }
+}

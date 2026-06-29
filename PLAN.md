@@ -157,13 +157,16 @@ Acceptance criteria:
 
 - [ ] Bump and publish the TypeScript SDK containing recipe metadata. Version
       already bumped to `0.1.2` in-repo; the actual `npm publish` (tag push ->
-      `publish.yml`) has NOT been run — needs `NPM_TOKEN` and an explicit
-      go-ahead, since publishing is a public, irreversible action.
+      `publish.yml`) has NOT been run. Audited 2026-06-29: npm currently has
+      `0.1.0`, local npm auth returns 401, and the GitHub repository has no
+      `NPM_TOKEN` secret.
 - [ ] Bump and publish the Python SDK containing recipe metadata. Same
-      situation: `0.1.2` is prepared in-repo, `twine`/`publish-python.yml`
-      has not been triggered.
+      situation: PyPI currently has `0.1.1`, `0.1.2` is prepared in-repo, and
+      `publish-python.yml` has never run. PyPI trusted publishing must be
+      configured for this repository before the tag is pushed.
 - [ ] Publish `@virajmishra1/bench-cli`. The package, tests, and release
-      workflow are prepared, but npm authentication is not configured.
+      workflow are prepared, but the package does not yet exist on npm and npm
+      authentication is not configured locally or in GitHub Actions.
 - [x] Publish advertised adapters or remove them from public marketing until
       available.
 - [x] Standardize package names, repository metadata, homepage, and deployed
@@ -452,7 +455,9 @@ Security requirements:
 - [x] Add challenge cards showing quality/cost/latency deltas.
 - [ ] Add GitHub checks that report benchmark changes on pull requests.
 - [ ] Publish the Bench discovery MCP server to the official registry and
-      relevant aggregators.
+      relevant aggregators. The official `server.json` remote-server manifest
+      is now present and passes `mcp-publisher` 1.7.9 validation. Final registry
+      publication is waiting only for the one-time GitHub device authorization.
 - [x] Create task-specific, evidence-backed SEO pages.
 - [ ] Launch the benchmark report on GitHub, Hacker News, X, LinkedIn, relevant
       subreddits, framework communities, and Product Hunt.
@@ -1474,3 +1479,16 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - Verification passed: 150 Worker tests, 12 CLI tests, 3 deterministic grader
   tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
   and Wrangler production dry-run.
+
+### 2026-06-29 — Release and MCP registry readiness audit
+
+- Confirmed the exact public-version gaps: TypeScript SDK npm `0.1.0` versus
+  prepared `0.1.2`, Python SDK PyPI `0.1.1` versus prepared `0.1.2`, and no
+  published CLI or adapter packages.
+- Confirmed local npm authentication returns 401 and the GitHub repository has
+  no Actions secrets. No release tag was created because it would start a
+  knowingly incomplete public release.
+- Added the official remote MCP `server.json` for
+  `io.github.virajmishra1/bench`. The live Streamable HTTP endpoint manifest
+  passes the official registry's `mcp-publisher` 1.7.9 validator; publishing
+  requires the user's one-time GitHub device authorization.
