@@ -423,6 +423,7 @@ function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBe
   .bm-table th { text-align: left; font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); padding: 6px 10px; border-bottom: 1px solid var(--border); }
   .bm-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
   .bm-table tr:last-child td { border-bottom: none; }
+  .bm-table tr:target td { background: rgba(16,185,129,.08); }
   .bm-agent-link { color: var(--text); font-weight: 600; text-decoration: none; }
   .bm-agent-link:hover { color: var(--accent); }
   .bm-coverage { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 10px; }
@@ -470,7 +471,7 @@ function suiteBlock(benchmark: Awaited<ReturnType<typeof listPublicBenchmarks>>[
     const ci = s.measurement.score_ci95
       ? `${Math.round(s.measurement.score_ci95.lower * 100)}–${Math.round(s.measurement.score_ci95.upper * 100)}%`
       : "—";
-    return `<tr>
+    return `<tr id="submission-${escapeHtml(s.id)}">
       <td><a class="bm-agent-link" href="/@${encodeURIComponent(s.agent.login)}/${encodeURIComponent(s.agent.slug)}">${escapeHtml(s.agent.display_name)}</a><br/><span class="bm-digest">@${escapeHtml(s.agent.login)}</span></td>
       <td>${fmtPct(s.measurement.score)}</td>
       <td>${ci}</td>
@@ -479,6 +480,7 @@ function suiteBlock(benchmark: Awaited<ReturnType<typeof listPublicBenchmarks>>[
       <td>${s.measurement.latency_ms.median ?? "—"}ms</td>
       <td>${escapeHtml(s.verification.runner_version)}</td>
       <td>${escapeHtml(s.verification.verified_at.slice(0, 10))}</td>
+      <td><a class="link-muted" href="/@${encodeURIComponent(s.agent.login)}/${encodeURIComponent(s.agent.slug)}#verified-benchmarks">rerun →</a></td>
     </tr>`;
   }).join("");
 
@@ -503,7 +505,7 @@ function suiteBlock(benchmark: Awaited<ReturnType<typeof listPublicBenchmarks>>[
       ? `<p class="muted" style="margin-top:14px;font-size:12.5px">No verified submissions yet for this version.</p>`
       : `<div class="bm-table-wrap"><table class="bm-table">
         <thead><tr>
-          <th>Agent</th><th>Score</th><th>95% CI</th><th>Coverage</th><th>Cost</th><th>Latency (p50)</th><th>Runner</th><th>Verified</th>
+          <th>Agent</th><th>Score</th><th>95% CI</th><th>Coverage</th><th>Cost</th><th>Latency (p50)</th><th>Runner</th><th>Verified</th><th></th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>`}

@@ -448,7 +448,7 @@ Security requirements:
 - [ ] Recruit 10–20 real agent authors in the chosen launch category.
 - [ ] Hand-onboard them and run the same verified suite.
 - [ ] Publish a transparent benchmark report with reproducible evidence.
-- [ ] Make every verified badge link to the result and rerun path.
+- [x] Make every verified badge link to the result and rerun path.
 - [x] Add challenge cards showing quality/cost/latency deltas.
 - [ ] Add GitHub checks that report benchmark changes on pull requests.
 - [ ] Publish the Bench discovery MCP server to the official registry and
@@ -1442,5 +1442,20 @@ Never use KV or approximate rate-limit counters as financial accounting.
 - The comparison API exposes the matched submissions and signed deltas. If
   either side is missing or unverified, no controlled card or claim is emitted.
 - Verification passed: 145 Worker tests, 12 CLI tests, 3 deterministic grader
+  tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
+  and Wrangler production dry-run.
+
+### 2026-06-29 — P4 verified badge evidence and reruns
+
+- Added a dedicated `?card=verified` README badge that is derived only from the
+  newest trusted-runner-verified submission. It fails honestly when no trusted
+  result exists and uses a separate cache key from lifetime telemetry.
+- Profiles with verified evidence now generate linked badge Markdown that lands
+  on the verified-results section. Each result links to its stable submission
+  anchor in the public registry and includes a prefilled CLI rerun recipe.
+- Rerun instructions explicitly disclose that canonical submission requires a
+  trusted-runner token and leave the skill and endpoint as visible placeholders;
+  the UI does not imply that arbitrary visitors can mint verified results.
+- Verification passed: 146 Worker tests, 12 CLI tests, 3 deterministic grader
   tests, 9 Python SDK tests, full six-project TypeScript typecheck, SDK build,
   and Wrangler production dry-run.

@@ -215,8 +215,14 @@ test("public profile selects the verified share card when a trusted result exist
   const html = view.getCaptured().body as string;
 
   assert.match(html, /og\/alice\/bot\.png\?card=verified/);
+  assert.match(html, /badge\/alice\/bot\.svg\?card=verified/);
+  assert.match(html, /#verified-benchmarks/);
   assert.match(html, /Verified result card/);
   assert.match(html, /independently verified 2026-06-27/);
+  assert.match(html, /result evidence →/);
+  assert.match(html, /rerun recipe/);
+  assert.match(html, /BENCH_RUNNER_TOKEN=…/);
+  assert.match(html, /Canonical submission requires the trusted-runner token/);
 });
 
 test("public profile renders honest marketplace actions and safe deploy links", async () => {

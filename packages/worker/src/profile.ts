@@ -260,7 +260,7 @@ function renderProfile(params: {
 
   const base = baseUrl(env);
   const profileUrl = `${base}/@${user.github_login}/${agent.slug}`;
-  const badgeUrl = `${base}/badge/${user.github_login}/${agent.slug}.svg`;
+  const lifetimeBadgeUrl = `${base}/badge/${user.github_login}/${agent.slug}.svg`;
   const embedUrl = `${base}/embed/${user.github_login}/${agent.slug}`;
   const codexMcpCommand = `codex mcp add bench --url ${base}/mcp`;
   const claudeMcpCommand = `claude mcp add --transport http bench ${base}/mcp`;
@@ -275,6 +275,12 @@ function renderProfile(params: {
       b.submission.verification.verified_at.localeCompare(
         a.submission.verification.verified_at,
       ))[0] ?? null;
+  const badgeUrl = latestVerified
+    ? `${lifetimeBadgeUrl}?card=verified`
+    : lifetimeBadgeUrl;
+  const badgeTargetUrl = latestVerified
+    ? `${profileUrl}#verified-benchmarks`
+    : profileUrl;
   const verifiedScore = latestVerified?.submission.measurement.score;
   const socialDescription = latestVerified
     ? `${verifiedScore == null ? "Unscored" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} v${latestVerified.benchmark.version.version} · independently verified ${latestVerified.submission.verification.verified_at.slice(0, 10)}`
@@ -324,7 +330,7 @@ function renderProfile(params: {
        </div>`
     : "";
 
-  const badgeMarkdown = `[![${agent.slug}](${badgeUrl})](${profileUrl})`;
+  const badgeMarkdown = `[![${agent.slug}](${badgeUrl})](${badgeTargetUrl})`;
   const embedCode = `<iframe src="${embedUrl}" width="500" height="300" frameborder="0"></iframe>`;
 
   // Task data island — strip to only what the modal needs, cap input/output size.
@@ -482,7 +488,10 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
     </div>
 
     ${renderRecipeCard(agent)}
-    ${renderVerifiedBenchmarkCard(verifiedBenchmarks)}
+    ${renderVerifiedBenchmarkCard(verifiedBenchmarks, {
+      login: user.github_login,
+      slug: agent.slug,
+    })}
     ${renderSimilarAgentsCard(
       { login: user.github_login, slug: agent.slug },
       agent,
@@ -993,6 +1002,7 @@ function renderRecipeCard(agent: AgentRow): string {
 
 function renderVerifiedBenchmarkCard(
   verifiedBenchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>,
+  agent: { login: string; slug: string },
 ): string {
   if (!verifiedBenchmarks.length) return "";
 
@@ -1002,10 +1012,26 @@ function renderVerifiedBenchmarkCard(
         ? `${Math.round(s.measurement.score_ci95.lower * 100)}–${Math.round(s.measurement.score_ci95.upper * 100)}%`
         : "—";
       const score = s.measurement.score == null ? "—" : `${Math.round(s.measurement.score * 100)}%`;
+      const resultUrl = `/benchmarks#submission-${encodeURIComponent(s.id)}`;
+      const sourceRef = typeof benchmark.version.metadata.source_ref === "string"
+        ? benchmark.version.metadata.source_ref
+        : `benchmarks/${benchmark.id}`;
+      const rerunCommand =
+        `BENCH_RUNNER_TOKEN=… npx @virajmishra1/bench-cli grade ${sourceRef} `
+        + `@${agent.login}/${agent.slug} --skill <skill-id> `
+        + "--endpoint-url https://your-agent.example/invoke";
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)">
         <div style="min-width:0">
           <div style="font-size:13px;font-weight:600">${escape(benchmark.title)} <span style="color:var(--text-dim);font-family:var(--mono);font-size:11px">v${escape(benchmark.version.version)}</span></div>
           <div style="color:var(--text-muted);font-size:11px;margin-top:2px">${s.measurement.sample_size}/${s.measurement.expected_sample_size} runs · grader v${escape(benchmark.version.grader.version)} · verified ${escape(s.verification.verified_at.slice(0, 10))}</div>
+          <div style="display:flex;gap:10px;margin-top:4px">
+            <a href="${escape(resultUrl)}" class="link-muted" style="font-size:10.5px">result evidence →</a>
+            <details style="font-size:10.5px;color:var(--text-muted)">
+              <summary style="cursor:pointer">rerun recipe</summary>
+              <pre class="share-code" style="white-space:pre-wrap;margin:7px 0 3px">${escape(rerunCommand)}</pre>
+              <span style="color:var(--text-dim)">Canonical submission requires the trusted-runner token; replace the skill and endpoint placeholders.</span>
+            </details>
+          </div>
         </div>
         <div style="text-align:right;white-space:nowrap">
           <div style="font-size:15px;font-weight:700;color:var(--accent)">${score}</div>
@@ -1015,7 +1041,7 @@ function renderVerifiedBenchmarkCard(
     }),
   ).join("");
 
-  return `<div class="card" style="padding:16px 20px;margin-bottom:14px">
+  return `<div id="verified-benchmarks" class="card" style="padding:16px 20px;margin-bottom:14px;scroll-margin-top:18px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em">Verified benchmarks</span>
       <a href="/benchmarks" class="link-muted" style="font-size:11px">methodology →</a>

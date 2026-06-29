@@ -72,6 +72,7 @@ function badgeContext(opts: {
   login: string;
   slug: string;
   cookie?: string;
+  card?: string;
 }) {
   return {
     req: {
@@ -82,6 +83,9 @@ function badgeContext(opts: {
       },
       header(name: string) {
         return name.toLowerCase() === "cookie" ? opts.cookie : undefined;
+      },
+      query(name: string) {
+        return name === "card" ? opts.card : undefined;
       },
     },
     env: opts.env,
@@ -215,4 +219,45 @@ test("badge never exposes private-agent metrics through an owner cookie", async 
     assert.match(svg, /agent not found/);
     assert.doesNotMatch(svg, />12<|>75%<|\\$1\.25/);
   }
+});
+
+test("verified badge shows only trusted benchmark evidence", async () => {
+  const sqlite = freshDb();
+  seedUser(sqlite, { id: "user_a", login: "alice" });
+  seedAgent(sqlite, {
+    id: "agent_a",
+    userId: "user_a",
+    slug: "public-bot",
+    isPublic: 1,
+  });
+  sqlite
+    .prepare(
+      `INSERT INTO benchmark_submissions
+       (id, suite_version_id, agent_id, status, submitted_at, completed_at,
+        verified_at, verification_method, runner_version)
+       VALUES (?, 'suitever_grounded_research_1_0_0', ?, 'completed', ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      "submission_a",
+      "agent_a",
+      "2026-06-29T10:00:00.000Z",
+      "2026-06-29T10:05:00.000Z",
+      "2026-06-29T10:06:00.000Z",
+      "bench-controlled-runner",
+      "1.0.0",
+    );
+
+  const verified = await badgeHandler(
+    badgeContext({
+      env: withBadgeCache(baseEnv(sqlite)),
+      login: "alice",
+      slug: "public-bot",
+      card: "verified",
+    }) as any,
+  );
+  const svg = await verified.text();
+  assert.equal(verified.status, 200);
+  assert.match(svg, /verified/);
+  assert.match(svg, /Grounded Research Briefs v1\.0\.0/);
+  assert.doesNotMatch(svg, /runs|success|cost/);
 });

@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env, UserRow, AgentRow } from "./types";
+import { listPublicBenchmarks } from "./benchmarks";
 
 /**
  * GET /badge/@:login/:slug.svg — animated README badge.
@@ -11,9 +12,11 @@ export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Respo
   const slugWithExt = c.req.param("slug") ?? "";
   const slug = slugWithExt.replace(/\.svg$/, "");
   if (!login || !slug) return svgResponse(renderError("invalid url"), 30);
+  const verified = (c.req as { query?: (name: string) => string | undefined })
+    .query?.("card") === "verified";
   const ttl = parseInt(c.env.BADGE_CACHE_TTL, 10) || 60;
 
-  const cacheKey = `badge:${login}:${slug}`;
+  const cacheKey = `badge:${login}:${slug}${verified ? ":verified" : ""}`;
   const cached = await c.env.CACHE.get(cacheKey).catch(() => null);
   if (cached) return svgResponse(cached, ttl);
 
@@ -28,6 +31,26 @@ export async function badgeHandler(c: Context<{ Bindings: Env }>): Promise<Respo
     .bind(user.id, slug)
     .first<AgentRow>();
   if (!agent) return svgResponse(renderError("agent not found"), 30);
+
+  if (verified) {
+    const latest = (await listPublicBenchmarks(c.env, { agentId: agent.id }))
+      .flatMap((benchmark) =>
+        benchmark.submissions.map((submission) => ({ benchmark, submission })))
+      .sort((a, b) =>
+        b.submission.verification.verified_at.localeCompare(
+          a.submission.verification.verified_at,
+        ))[0];
+    if (!latest) return svgResponse(renderError("no verified result"), 30);
+
+    const svg = renderVerifiedBadge({
+      name: agent.slug,
+      score: latest.submission.measurement.score,
+      suite: latest.benchmark.title,
+      version: latest.benchmark.version.version,
+    });
+    await c.env.CACHE.put(cacheKey, svg, { expirationTtl: ttl });
+    return svgResponse(svg, ttl);
+  }
 
   // Lifetime stats from D1 (DO ring buffer only has last 1000 events)
   const svg = renderBadge({
@@ -106,6 +129,39 @@ function renderBadge(d: BadgeData): string {
   const w = Math.max(x + 8, 400);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="36" viewBox="0 0 ${w} 36">
 <rect width="${w}" height="36" rx="6" fill="#0a0a0c" stroke="#1f1f23"/>
+${parts.join("\n")}
+</svg>`;
+}
+
+function renderVerifiedBadge(d: {
+  name: string;
+  score: number | null;
+  suite: string;
+  version: string;
+}): string {
+  const score = d.score == null ? "—" : `${Math.round(d.score * 100)}%`;
+  const segments = [
+    { label: "agent", value: d.name, color: "#e50914" },
+    { label: "verified", value: score, color: "#10b981" },
+    { label: "suite", value: `${d.suite} v${d.version}` },
+  ];
+  let x = 12;
+  const parts = [
+    `<text x="${x}" y="22" font-size="12" font-family="monospace" font-weight="bold" fill="#e50914">b</text>`,
+  ];
+  x += 24;
+  for (const segment of segments) {
+    const labelW = approxTextWidth(segment.label, 10) + 4;
+    const valueW = approxTextWidth(segment.value, 11, true) + 4;
+    parts.push(
+      `<text x="${x}" y="14" font-size="9" fill="#6b7280" font-family="ui-monospace, monospace">${escape(segment.label)}</text>`,
+      `<text x="${x}" y="28" font-size="11" fill="${segment.color ?? "#e5e7eb"}" font-family="ui-monospace, monospace" font-weight="700">${escape(segment.value)}</text>`,
+    );
+    x += Math.max(labelW, valueW) + 14;
+  }
+  const width = Math.max(x + 8, 400);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="36" viewBox="0 0 ${width} 36">
+<rect width="${width}" height="36" rx="6" fill="#0a0a0c" stroke="#14532d"/>
 ${parts.join("\n")}
 </svg>`;
 }

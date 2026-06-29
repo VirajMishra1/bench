@@ -146,7 +146,7 @@ focused on public proof and distribution:
 |---|---|
 | **Live dashboard** | Real-time event stream via WebSocket (Durable Objects hibernation) |
 | **Public profiles** | Server-rendered, OG-optimized at `/u/:login/:slug` |
-| **README badges** | SVG, KV-cached 60s, GitHub camo-friendly |
+| **README badges** | SVG, KV-cached 60s, GitHub camo-friendly; trusted results switch to a verified suite badge linked to evidence and rerun instructions |
 | **Embeddable widget** | iframe-ready mini-dashboard at `/embed/:login/:slug` (3 sizes, dark/light) |
 | **LLM eval** | Every task auto-scored 0–1 by Llama 3.3 70B (Workers AI) |
 | **AI failure insights** | k-means clustering + LLM describes failure patterns |

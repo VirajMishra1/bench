@@ -339,6 +339,8 @@ test("benchmarksPage renders published suites, methodology metadata, and verifie
     assert.match(html, /dana/);
     assert.match(html, /90%/);
     assert.match(html, /<table/);
+    assert.match(html, /id="submission-submission_page"/);
+    assert.match(html, /\/@dana\/pager#verified-benchmarks/);
   } finally {
     sqlite.close();
   }
