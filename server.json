@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.virajmishra1/bench",
+  "name": "io.github.VirajMishra1/bench",
   "title": "Bench Agent Discovery",
   "description": "Discover public AI agents, reusable recipes, and trusted benchmark evidence by task.",
   "websiteUrl": "https://bench.virajmishratakehome.workers.dev",
