@@ -10,6 +10,11 @@ import {
 import { resolveAuthedUser, csrfOk } from "./request_auth";
 import { oauthStart, oauthCallback } from "./oauth";
 import { cliAuthPage, cliAuthApproveHandler } from "./cli_auth";
+import {
+  getGithubBadgePrStatusHandler,
+  githubAppSetupPage,
+  postGithubBadgePrHandler,
+} from "./github_badge_pr";
 import { profilePage } from "./profile";
 import { badgeHandler } from "./badge";
 import { embedHandler } from "./embed";
@@ -115,6 +120,7 @@ app.get("/auth/github/callback", oauthCallback);
 // Page checks cookie auth itself (anonymous visitors see a sign-in prompt
 // instead of a bare 401), the approve POST is requireUser-gated below.
 app.get("/cli-auth", cliAuthPage);
+app.get("/github-app/setup", githubAppSetupPage);
 
 // ── TEMP dev signup — used until OAuth credentials are set ───────────
 app.post("/api/dev/signup", async (c) => {
@@ -218,6 +224,8 @@ app.post("/api/me/key/rotate", requireUser, rotateKeyHandler);
 app.get("/api/agents/:slug/key", requireUser, getAgentKeyHandler);
 app.post("/api/agents/:slug/key/rotate", requireUser, rotateAgentKeyHandler);
 app.post("/api/agents/:slug/key/revoke", requireUser, revokeAgentKeyHandler);
+app.get("/api/agents/:slug/github-badge-pr", requireUser, getGithubBadgePrStatusHandler);
+app.post("/api/agents/:slug/github-badge-pr", requireUser, postGithubBadgePrHandler);
 app.post("/api/cli-auth/approve", requireUser, cliAuthApproveHandler);
 
 // ── Notification settings ───────────────────────────────────────────

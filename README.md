@@ -2,9 +2,9 @@
 
 # bench
 
-**Instrument your AI agents.**
+**See what the best agents do differently.**
 
-One line of code. Live dashboard, public profile, README badge.
+One line of code. Live dashboard, public profile, agent recipe card.
 
 [![Live](https://img.shields.io/badge/live-bench.virajmishratakehome.workers.dev-e50914?style=for-the-badge)](https://bench.virajmishratakehome.workers.dev)
 [![Production health](https://img.shields.io/github/actions/workflow/status/VirajMishra1/bench/health.yml?branch=main&label=health&style=for-the-badge)](https://github.com/VirajMishra1/bench/actions/workflows/health.yml)
@@ -268,11 +268,9 @@ Network errors are swallowed silently — observability must never crash your ap
 
 ---
 
-## Framework adapters (unreleased)
+## Framework adapters
 
-The adapter source lives in this repository, but the `@bench/*` packages below
-are not published yet. Use `@virajmishra1/bench-sdk` directly until the release
-checklist marks an adapter as available.
+All adapters are published. Install the one that matches your stack.
 
 ```typescript
 // @virajmishra1/bench-anthropic — auto-instruments every messages.create() call
@@ -391,7 +389,7 @@ bench/
 - [x] Compare URLs (/vs/...)
 - [x] AI failure insights
 - [x] GitHub OAuth + API tokens
-- [ ] Publish framework adapters (@virajmishra1/bench-openai, @virajmishra1/bench-anthropic, @virajmishra1/bench-vercel-ai, @virajmishra1/bench-mastra)
+- [x] Publish framework adapters (@virajmishra1/bench-openai, @virajmishra1/bench-anthropic, @virajmishra1/bench-vercel-ai, @virajmishra1/bench-mastra, bench-langchain)
 - [x] User profile pages (/@:login)
 - [x] Profile activity sparkline (14-day inline SVG)
 - [x] Slack / Discord notifications (webhook)
@@ -402,9 +400,13 @@ bench/
 - [x] Hourly cluster recompute via Cron Trigger
 - [x] JSON leaderboard API + category routes
 - [x] Public read-only MCP discovery (search, agent detail, benchmarks)
-- [x] SEO: sitemap.xml + robots.txt
+- [x] MCP registry listing (io.github.VirajMishra1/bench)
+- [x] SEO: sitemap.xml + robots.txt + evidence-aware task pages
 - [x] Dashboard privacy settings
 - [x] User profile fields (bio, x_handle)
+- [x] GitHub App README badge PR flow
+- [x] Verified-result share cards (OG + X copy)
+- [x] Challenge cards with quality/cost/latency deltas
 - [ ] Stripe integration (org plans)
 
 ---

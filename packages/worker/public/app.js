@@ -51,6 +51,16 @@ async function copyText(text, button, successLabel = "Copied") {
   }
 }
 
+function setInlineStatus(node, message, tone = "muted") {
+  if (!node) return;
+  node.textContent = message || "";
+  node.style.color = tone === "error"
+    ? "var(--error, #f87171)"
+    : tone === "success"
+      ? "var(--green, #10b981)"
+      : "var(--text-dim, #9aa1ad)";
+}
+
 const ON_LANDING = window.location.pathname === "/" || window.location.pathname === "/index.html";
 const ON_DASHBOARD = window.location.pathname.startsWith("/dashboard");
 
@@ -1861,6 +1871,89 @@ async function findComparisonRival(a, me) {
   }
 }
 
+function appendQueryParam(url, key, value) {
+  const next = new URL(url);
+  next.searchParams.set(key, value);
+  return next.toString();
+}
+
+async function getGithubBadgePrStatus(slug) {
+  const response = await fetch("/api/agents/" + encodeURIComponent(slug) + "/github-badge-pr");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || ("GitHub badge PR status failed (" + response.status + ")"));
+  return data;
+}
+
+async function createGithubBadgePr(slug) {
+  const response = await fetch("/api/agents/" + encodeURIComponent(slug) + "/github-badge-pr", {
+    method: "POST",
+    headers: { Origin: window.location.origin },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || ("GitHub badge PR failed (" + response.status + ")"));
+    error.code = data.code || "";
+    error.install_url = data.install_url || "";
+    throw error;
+  }
+  return data;
+}
+
+async function openGithubBadgePrFlow(agent, button, statusEl) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Checking GitHub…";
+  try {
+    const status = await getGithubBadgePrStatus(agent.slug);
+    if (status.status === "not_configured" || status.status === "repo_missing" || status.status === "invalid_repo") {
+      setInlineStatus(statusEl, status.message || "GitHub badge PR is unavailable.", "error");
+      return;
+    }
+
+    if (status.status === "install_required") {
+      const state = "bench-ghapp-" + Math.random().toString(36).slice(2, 12);
+      const installUrl = appendQueryParam(status.install_url, "state", state);
+      const popup = window.open(installUrl, "bench-github-app", "width=720,height=820");
+      if (!popup) {
+        setInlineStatus(statusEl, "Allow pop-ups, then try the GitHub App install again.", "error");
+        return;
+      }
+      setInlineStatus(statusEl, "Install the Bench GitHub App on this repo, then the PR will continue.", "muted");
+      const onMessage = (event) => {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data || {};
+        if (data.type !== "bench:github-app-installed" || data.state !== state) return;
+        window.removeEventListener("message", onMessage);
+        setInlineStatus(statusEl, "GitHub App connected. Opening the README badge PR…", "success");
+        setTimeout(() => { openGithubBadgePrFlow(agent, button, statusEl); }, 900);
+      };
+      window.addEventListener("message", onMessage);
+      setTimeout(() => window.removeEventListener("message", onMessage), 5 * 60 * 1000);
+      return;
+    }
+
+    button.textContent = "Opening PR…";
+    const created = await createGithubBadgePr(agent.slug);
+    if (created.pr_url) window.open(created.pr_url, "_blank", "noopener");
+    if (created.status === "existing_pr") {
+      setInlineStatus(statusEl, "Opened the existing README badge PR for this agent.", "success");
+    } else {
+      setInlineStatus(statusEl, "Opened a README badge PR in your repository.", "success");
+    }
+  } catch (error) {
+    if (error.code === "github_app_install_required" && error.install_url) {
+      setInlineStatus(statusEl, "Install the Bench GitHub App on this repo, then try again.", "error");
+    } else if (/already contains the Bench badge/i.test(error.message || "")) {
+      setInlineStatus(statusEl, "README already contains the Bench badge.", "success");
+    } else {
+      setInlineStatus(statusEl, error.message || "GitHub badge PR failed.", "error");
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
 function buildDistributionPanel(a, me) {
   const profileUrl = window.location.origin + "/u/" + me.login + "/" + a.slug;
   const badgeUrl = window.location.origin + "/badge/" + me.login + "/" + a.slug + ".svg";
@@ -1938,12 +2031,28 @@ function buildDistributionPanel(a, me) {
     copyText(compareUrl, compareCopyButton, "Link copied");
   });
 
+  const githubPrButton = el("button", "btn btn-ghost btn-xs", "Open README badge PR");
+  githubPrButton.type = "button";
+
   actions.appendChild(copyButton);
   actions.appendChild(profileLink);
   actions.appendChild(profileCopyButton);
   actions.appendChild(embedCopyButton);
   actions.appendChild(compareCopyButton);
+  actions.appendChild(githubPrButton);
   body.appendChild(actions);
+  const githubStatus = el("div", "agent-panel-copy");
+  githubStatus.setAttribute("role", "status");
+  githubStatus.style.marginTop = "8px";
+  body.appendChild(githubStatus);
+  if (a.repo_url) {
+    githubPrButton.addEventListener("click", () => openGithubBadgePrFlow(a, githubPrButton, githubStatus));
+  } else {
+    githubPrButton.disabled = true;
+    githubPrButton.textContent = "Add repo URL in Settings";
+    githubPrButton.title = "Bench opens README badge pull requests only when the agent has a GitHub repo URL.";
+    setInlineStatus(githubStatus, "Add the GitHub repo URL in Settings to open a README badge pull request.", "muted");
+  }
 
   const aiTitle = el("div", "agent-distribution-title", "Connect Bench discovery to your AI");
   aiTitle.style.marginTop = "14px";

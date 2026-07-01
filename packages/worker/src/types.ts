@@ -4,6 +4,9 @@ import type { R2Bucket } from "@cloudflare/workers-types";
 export interface Env extends WorkerBindings {
   ARCHIVE?: R2Bucket;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
+  GITHUB_APP_CLIENT_ID?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
+  GITHUB_APP_SLUG?: string;
   SESSION_SECRET: string;
   BENCHMARK_RUNNER_TOKEN?: string;
 }

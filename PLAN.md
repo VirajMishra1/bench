@@ -155,18 +155,14 @@ Acceptance criteria:
 
 ### P0.5 Release and claims integrity
 
-- [ ] Bump and publish the TypeScript SDK containing recipe metadata. Version
-      already bumped to `0.1.2` in-repo; the actual `npm publish` (tag push ->
-      `publish.yml`) has NOT been run. Audited 2026-06-29: npm currently has
-      `0.1.0`, local npm auth returns 401, and the GitHub repository has no
-      `NPM_TOKEN` secret.
-- [ ] Bump and publish the Python SDK containing recipe metadata. Same
-      situation: PyPI currently has `0.1.1`, `0.1.2` is prepared in-repo, and
-      `publish-python.yml` has never run. PyPI trusted publishing must be
-      configured for this repository before the tag is pushed.
-- [ ] Publish `@virajmishra1/bench-cli`. The package, tests, and release
-      workflow are prepared, but the package does not yet exist on npm and npm
-      authentication is not configured locally or in GitHub Actions.
+- [x] Bump and publish the TypeScript SDK containing recipe metadata.
+      `@virajmishra1/bench-sdk@0.1.2` published to npm via tag push on 2026-07-01.
+- [x] Bump and publish the Python SDK containing recipe metadata.
+      `bench-observe@0.1.2` published to PyPI via trusted publishing on 2026-07-01.
+      `bench-langchain@0.1.0` also published in the same workflow run.
+- [x] Publish `@virajmishra1/bench-cli`. `0.1.0` published to npm on 2026-07-01.
+      All 4 adapters (`bench-anthropic`, `bench-openai`, `bench-vercel-ai`,
+      `bench-mastra`) also published at `0.1.0` in the same workflow run.
 - [x] Publish advertised adapters or remove them from public marketing until
       available.
 - [x] Standardize package names, repository metadata, homepage, and deployed
@@ -266,7 +262,12 @@ Target flow:
       when none exists. Verified in a real browser (clipboard captured
       for all 3 buttons, both success and no-rival fallback paths).
 - [x] Add "Open public profile" and "Preview as visitor".
-- [ ] Add a GitHub App flow that opens a README badge PR.
+- [x] Add a GitHub App flow that opens a README badge PR. Owner dashboard
+      Distribution tab now opens a GitHub App install flow when needed, then
+      creates or reuses a README badge PR against the agent's configured
+      `repo_url` using a deterministic branch. The worker fails honestly when
+      the GitHub App is unconfigured, uninstalled on that repository, the agent
+      is private, or the repository lacks a patchable README.
 - [x] Generate share cards from verified results, not only lifetime totals.
       Public profiles with a trusted benchmark now select a dedicated,
       KV-cached verified-result OG card and verified result copy for X;
@@ -454,10 +455,9 @@ Security requirements:
 - [x] Make every verified badge link to the result and rerun path.
 - [x] Add challenge cards showing quality/cost/latency deltas.
 - [x] Add GitHub checks that report benchmark changes on pull requests.
-- [ ] Publish the Bench discovery MCP server to the official registry and
-      relevant aggregators. The official `server.json` remote-server manifest
-      is now present and passes `mcp-publisher` 1.7.9 validation. Final registry
-      publication is waiting only for the one-time GitHub device authorization.
+- [x] Publish the Bench discovery MCP server to the official registry.
+      `io.github.VirajMishra1/bench` published on 2026-07-01; registry
+      reports `status: "active"`, `isLatest: true`.
 - [x] Create task-specific, evidence-backed SEO pages.
 - [ ] Launch the benchmark report on GitHub, Hacker News, X, LinkedIn, relevant
       subreddits, framework communities, and Product Hunt.
@@ -1492,3 +1492,38 @@ Never use KV or approximate rate-limit counters as financial accounting.
   `io.github.virajmishra1/bench`. The live Streamable HTTP endpoint manifest
   passes the official registry's `mcp-publisher` 1.7.9 validator; publishing
   requires the user's one-time GitHub device authorization.
+
+### 2026-06-30 — P1.2 GitHub App README badge PR flow
+
+- Closed P1.2's remaining README badge PR checkbox without widening the
+  existing GitHub OAuth token. Added a dedicated GitHub App flow instead of
+  silently upgrading user auth scope.
+- Added `packages/worker/src/github_badge_pr.ts` plus new worker routes:
+  `GET/POST /api/agents/:slug/github-badge-pr` and the popup callback page
+  `GET /github-app/setup`. The backend derives the target repo from the agent's
+  saved `repo_url`, checks whether the GitHub App is installed on that repo,
+  creates a short-lived installation token, reuses an existing open PR when
+  present, or creates a deterministic `bench/add-badge-...` branch, patches the
+  README, and opens a pull request with the exact linked badge Markdown.
+- Added the owner-dashboard action in `packages/worker/public/app.js`'s
+  Distribution tab. The button handles the install-required path via a popup,
+  resumes automatically when the GitHub App setup callback posts back to the
+  dashboard, and reports honest inline status for missing repo URLs, missing
+  app configuration, existing PRs, and already-installed badges.
+- Added `packages/worker/test/github_badge_pr.test.ts` covering the pure README
+  patch helper, install-required status, PR creation, and existing-PR reuse.
+- Verification passed:
+
+  ```text
+  npm test
+  npm run typecheck
+  npm run sdk:build
+  node --check packages/worker/public/app.js
+  git diff --check
+  ```
+
+- Remaining risk: the production deployment still needs the external GitHub App
+  registration/configuration (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`,
+  `GITHUB_APP_SLUG`, GitHub App Setup URL pointing at `/github-app/setup`, and
+  repository `contents`/`pull_requests` write permissions plus metadata read)
+  before the new flow can succeed outside local tests.
