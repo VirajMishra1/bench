@@ -8,6 +8,7 @@
 
 import type { Context } from "hono";
 import type { Env } from "./types";
+import { CATEGORIES } from "./leaderboard";
 
 type Ctx = { Bindings: Env };
 
@@ -377,7 +378,9 @@ export async function listBenchmarksHandler(c: Context<Ctx>) {
 /** GET /benchmarks — public, server-rendered registry page. */
 export async function benchmarksPage(c: Context<Ctx>) {
   const benchmarks = await listPublicBenchmarks(c.env);
-  return c.html(renderBenchmarksPage(benchmarks));
+  const rawType = c.req.query("type") ?? "";
+  const activeType = (CATEGORIES as readonly string[]).includes(rawType) ? rawType : "";
+  return c.html(renderBenchmarksPage(benchmarks, activeType));
 }
 
 function escapeHtml(s: string): string {
@@ -397,7 +400,20 @@ function fmtCost(usd: number): string {
   return usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`;
 }
 
-function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>): string {
+function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBenchmarks>>, activeType: string): string {
+  // task_type is a free-text methodology label chosen by the suite author
+  // (e.g. "structured-research"), not itself one of the agent-level
+  // CATEGORIES values — match by substring so "research" matches
+  // "structured-research" instead of requiring an exact, brittle string.
+  const matchesCategory = (taskType: string, cat: string) => taskType.toLowerCase().includes(cat);
+  const filtered = activeType ? benchmarks.filter((b) => matchesCategory(b.task_type, activeType)) : benchmarks;
+  const typeTabs = [
+    `<a class="lb-tab ${!activeType ? "active" : ""}" href="/benchmarks">all</a>`,
+    ...CATEGORIES.filter((cat) => cat !== "other").map((cat) => {
+      const present = benchmarks.some((b) => matchesCategory(b.task_type, cat));
+      return `<a class="lb-tab ${activeType === cat ? "active" : ""} ${present ? "" : "dim"}" href="/benchmarks?type=${encodeURIComponent(cat)}">${cat}</a>`;
+    }),
+  ].join("");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -448,7 +464,11 @@ function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBe
       <p class="muted" style="margin:0;max-width:620px">Versioned datasets, deterministic graders where possible, and required repetitions for non-deterministic agents. Every score below is reproducible against a specific suite version and grader version, and is reported separately from production telemetry on agent profiles.</p>
     </div>
 
-    ${benchmarks.length === 0 ? `<div class="bm-empty" style="margin-top:30px">No published benchmark suites yet.</div>` : benchmarks.map(suiteBlock).join("")}
+    <div class="lb-tabs" style="margin-top:22px">${typeTabs}</div>
+
+    ${filtered.length === 0
+      ? `<div class="bm-empty" style="margin-top:30px">${activeType ? `No published ${escapeHtml(activeType)} benchmark suites yet.` : "No published benchmark suites yet."}</div>`
+      : filtered.map(suiteBlock).join("")}
 
     <footer style="margin-top:50px;text-align:center;color:var(--text-faint);font-size:12px">
       bench · open source · MIT · <a href="https://github.com/VirajMishra1/bench" class="link-muted">github</a>

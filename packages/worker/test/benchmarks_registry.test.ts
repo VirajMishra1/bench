@@ -48,6 +48,9 @@ function fakeContext(
       param(name: string) {
         return params[name];
       },
+      query(name: string) {
+        return params[name];
+      },
     },
     json(body: unknown, status = 200) {
       captured = { body, status };
@@ -341,6 +344,33 @@ test("benchmarksPage renders published suites, methodology metadata, and verifie
     assert.match(html, /<table/);
     assert.match(html, /id="submission-submission_page"/);
     assert.match(html, /\/@dana\/pager#verified-benchmarks/);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("benchmarksPage filters by ?type= and shows an honest empty state for categories with no suites", async () => {
+  const sqlite = freshDb();
+  try {
+    seedAgent(sqlite, { userId: "user_page", login: "dana", agentId: "agent_page", slug: "pager" });
+    seedVerifiedSubmission(sqlite, "agent_page", "submission_page");
+
+    // grounded-research-v1 is seeded as task_type "research" — matching filter keeps it.
+    const matching = fakeContext(sqlite, { type: "research" });
+    await benchmarksPage(matching.context as any);
+    assert.match(matching.response().body as string, /Grounded Research Briefs/);
+
+    // A category with zero suites gets an honest empty state, not a silent all-suites fallback.
+    const nonMatching = fakeContext(sqlite, { type: "coding" });
+    await benchmarksPage(nonMatching.context as any);
+    const emptyHtml = nonMatching.response().body as string;
+    assert.doesNotMatch(emptyHtml, /Grounded Research Briefs/);
+    assert.match(emptyHtml, /No published coding benchmark suites yet/);
+
+    // An unrecognized type value is ignored rather than crashing or leaking as raw HTML.
+    const bogus = fakeContext(sqlite, { type: "<script>" });
+    await benchmarksPage(bogus.context as any);
+    assert.match(bogus.response().body as string, /Grounded Research Briefs/);
   } finally {
     sqlite.close();
   }

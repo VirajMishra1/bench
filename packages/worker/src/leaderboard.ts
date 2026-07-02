@@ -12,7 +12,7 @@ const SORTS: Record<SortBy, { label: string; sql: string }> = {
   active:  { label: "most recently active", sql: "ORDER BY a.last_event_at DESC NULLS LAST" },
 };
 
-const CATEGORIES = ["coding", "research", "writing", "data", "travel", "finance", "other"] as const;
+export const CATEGORIES = ["coding", "research", "writing", "data", "travel", "finance", "other"] as const;
 type Category = typeof CATEGORIES[number];
 
 export async function leaderboardPage(c: Context<{ Bindings: Env }>): Promise<Response> {
