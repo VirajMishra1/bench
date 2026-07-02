@@ -96,6 +96,7 @@ a:hover { color: var(--accent-hover); }
 /* ── Buttons ─────────────────────────────────────────────────── */
 
 .btn {
+  appearance: none; -webkit-appearance: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 8px 16px;
   border-radius: var(--radius);
@@ -264,6 +265,7 @@ pre.code, .code {
 }
 .form-input, .form-textarea,
 input[type="text"], textarea {
+  appearance: none; -webkit-appearance: none;
   background: var(--bg-deep) !important;
   border: 1px solid var(--border-strong) !important;
   border-radius: var(--radius);
