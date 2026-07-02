@@ -85,13 +85,15 @@ test("test event contains only synthetic setup data", async () => {
     { BENCH_KEY: "bka_test", BENCH_ENDPOINT: "https://bench.example" },
     async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) };
-      return new Response(JSON.stringify({ accepted: 2, agent: "demo" }), {
-        status: 202,
-        headers: { "Content-Type": "application/json" },
-      });
+      // Regression: the real /ingest endpoint returns 204 with an empty
+      // body (fire-and-forget by design) — this mock previously returned
+      // a fake 202 + JSON body, which let sendTestEvent's unconditional
+      // response.json() call go untested even though it throws
+      // "Unexpected end of JSON input" against the real server.
+      return new Response(null, { status: 204 });
     },
   );
-  assert.equal(result.accepted, 2);
+  assert.equal(result.agent, "demo");
   assert.equal(captured.url, "https://bench.example/ingest");
   assert.equal(captured.options.headers["X-Bench-Key"], "bka_test");
   assert.equal(captured.body.events[0].input.safe_test, true);

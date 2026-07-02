@@ -387,7 +387,10 @@ export async function sendTestEvent(cwd, env = process.env, fetchImpl = fetch) {
     const detail = await response.text();
     throw new Error(`Bench returned ${response.status}: ${detail.slice(0, 300)}`);
   }
-  return response.json();
+  // /ingest returns 204 No Content on success (fire-and-forget by design) —
+  // there is no body to parse. Report the slug we already know from the
+  // manifest rather than expecting the server to echo it back.
+  return { agent: diagnosis.manifest.slug };
 }
 
 export async function publishManifest(cwd, env = process.env, fetchImpl = fetch) {

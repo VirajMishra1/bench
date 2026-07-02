@@ -1,6 +1,6 @@
 {
   "name": "@virajmishra1/bench-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Initialize, verify, and test Bench instrumentation for an AI agent.",
   "type": "module",
   "bin": {
