@@ -1,3 +1,5 @@
+[![grounded-research-reference](https://bench.virajmishratakehome.workers.dev/badge/VirajMishra1/grounded-research-reference.svg)](https://bench.virajmishratakehome.workers.dev/u/VirajMishra1/grounded-research-reference)
+
 <div align="center">
 
 # bench
