@@ -267,7 +267,14 @@ export async function getGithubBadgePrStatusHandler(c: Context<Ctx>): Promise<Re
         message: "Install the Bench GitHub App on this repository, then come back to open the PR.",
       });
     }
-    throw error;
+    if (error instanceof GitHubApiError) throw error;
+    // A malformed GITHUB_APP_PRIVATE_KEY (e.g. literal \n instead of real
+    // newlines from a pasted secret) throws a plain crypto Error from JWT
+    // signing, not a GitHubApiError — that's a configuration problem, not
+    // an unhandled crash the owner should see as a raw 500.
+    return jsonStatus(c, "not_configured", {
+      message: "The GitHub App credentials on this deployment could not be used to sign a request. Check GITHUB_APP_PRIVATE_KEY.",
+    });
   }
 }
 
@@ -371,7 +378,14 @@ export async function postGithubBadgePrHandler(c: Context<Ctx>): Promise<Respons
         install_url: appInstallUrl(c.env),
       }, 409);
     }
-    throw error;
+    if (error instanceof GitHubApiError) throw error;
+    // Same non-GitHubApiError case as the status handler (malformed
+    // GITHUB_APP_PRIVATE_KEY) — report it as a configuration problem
+    // instead of an unhandled 500.
+    return c.json({
+      error: "The GitHub App credentials on this deployment could not be used to sign a request. Check GITHUB_APP_PRIVATE_KEY.",
+      code: "github_app_misconfigured",
+    }, 503);
   }
 
   const token = await installationToken(c.env, installationId);

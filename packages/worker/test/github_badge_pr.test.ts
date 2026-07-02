@@ -194,3 +194,44 @@ test("post handler reuses an existing open badge PR", async () => {
   assert.equal(req.response().body.status, "existing_pr");
   assert.equal(req.response().body.pr_url, "https://github.com/acme/research-bot/pull/33");
 });
+
+// Regression: found in production while running P1 end-to-end verification.
+// A malformed GITHUB_APP_PRIVATE_KEY (e.g. literal "\n" characters instead of
+// real newlines, a common paste artifact when setting a PEM as a single-line
+// secret) throws a plain crypto Error from JWT signing, not a GitHubApiError.
+// Both handlers previously only caught GitHubApiError and re-threw everything
+// else, producing a raw unhandled 500 instead of a diagnosable status.
+test("status handler reports a configuration problem instead of crashing on a malformed private key", async () => {
+  const sqlite = freshDb();
+  seedRepoAgent(sqlite);
+  const env = {
+    ...baseEnv(sqlite),
+    GITHUB_APP_CLIENT_ID: "Iv23testclientid",
+    GITHUB_APP_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----\\nnot-real-key-data\\n-----END RSA PRIVATE KEY-----",
+    GITHUB_APP_SLUG: "bench",
+  } as Env;
+  const req = context(env);
+
+  await getGithubBadgePrStatusHandler(req.c as any);
+
+  assert.equal(req.response().status, 200);
+  assert.equal(req.response().body.status, "not_configured");
+  assert.match(req.response().body.message, /GITHUB_APP_PRIVATE_KEY/);
+});
+
+test("post handler reports a configuration problem instead of crashing on a malformed private key", async () => {
+  const sqlite = freshDb();
+  seedRepoAgent(sqlite);
+  const env = {
+    ...baseEnv(sqlite),
+    GITHUB_APP_CLIENT_ID: "Iv23testclientid",
+    GITHUB_APP_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----\\nnot-real-key-data\\n-----END RSA PRIVATE KEY-----",
+    GITHUB_APP_SLUG: "bench",
+  } as Env;
+  const req = context(env);
+
+  await postGithubBadgePrHandler(req.c as any);
+
+  assert.equal(req.response().status, 503);
+  assert.equal(req.response().body.code, "github_app_misconfigured");
+});
