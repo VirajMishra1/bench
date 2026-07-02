@@ -50,6 +50,36 @@ class CostProvenanceTests(unittest.IsolatedAsyncioTestCase):
             agent._flush_task.cancel()
         agent._buf = []
 
+    async def test_cost_breakdown_is_omitted_not_null_when_cost_never_called(self):
+        # Regression: the server rejects a *present* empty cost_breakdown
+        # list with 400 "cost_breakdown is invalid or does not match
+        # cost_usd" (any array must have >= 1 item). Sending `null` also
+        # fails since the server checks `!== undefined`, not truthiness.
+        # The key must be absent entirely for agents that never call
+        # .cost() — which is the common case for non-LLM-cost-tracking
+        # agents and was silently dropping 100% of their ingest batches.
+        agent = BenchAgent(
+            api_key="bk_test",
+            agent="no-cost-agent",
+            flush_interval_ms=60_000,
+        )
+
+        async def plain(task):
+            task.log("did work", True)
+            return "ok"
+
+        await agent.task("plain", {}, plain)
+        task_end = next(
+            event for event in agent._buf if event["kind"] == "task.end"
+        )
+
+        self.assertNotIn("cost_breakdown", task_end)
+        self.assertEqual(task_end["cost_usd"], 0.0)
+
+        if agent._flush_task is not None:
+            agent._flush_task.cancel()
+        agent._buf = []
+
 
 if __name__ == "__main__":
     unittest.main()

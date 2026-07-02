@@ -4,7 +4,9 @@ import asyncio
 import atexit
 import json
 import math
+import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from contextlib import asynccontextmanager
@@ -13,7 +15,7 @@ from typing import Any, AsyncGenerator, Callable, Coroutine, TypeVar
 DEFAULT_ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 DEFAULT_FLUSH_MS = 2000
 DEFAULT_BATCH = 50
-_SDK_VERSION = "0.1.2"
+_SDK_VERSION = "0.1.3"
 
 T = TypeVar("T")
 
@@ -156,7 +158,7 @@ class BenchAgent:
             raise
         finally:
             duration_ms = int((time.monotonic() - t._start) * 1000)
-            self._push({
+            end_event: dict[str, Any] = {
                 "id": _uid(),
                 "kind": "task.end",
                 "task_id": task_id,
@@ -165,10 +167,16 @@ class BenchAgent:
                 "output": output,
                 "duration_ms": duration_ms,
                 "cost_usd": t._total_cost,
-                "cost_breakdown": t._cost_breakdown,
                 "data": t._metadata,
                 "ts": _now_iso(),
-            })
+            }
+            # An empty list still serializes as JSON `[]`, which the server
+            # rejects as an invalid breakdown — omit the key entirely (not
+            # `None`, which becomes `null`, not "absent") unless cost() was
+            # actually called.
+            if t._cost_breakdown:
+                end_event["cost_breakdown"] = t._cost_breakdown
+            self._push(end_event)
             await self._maybe_flush()
 
     def event(self, kind: str, data: Any = None) -> None:
@@ -220,7 +228,7 @@ class BenchAgent:
             if parent_task is not None:
                 parent_task._total_cost += t._total_cost
                 parent_task._cost_breakdown.extend(t._cost_breakdown)
-            self._push({
+            end_event: dict[str, Any] = {
                 "id": _uid(),
                 "task_id": task_id,
                 "parent_task_id": parent_id,
@@ -231,9 +239,11 @@ class BenchAgent:
                 "status": status,
                 "duration_ms": duration_ms,
                 "cost_usd": t._total_cost,
-                "cost_breakdown": t._cost_breakdown,
                 "data": t._metadata,
-            })
+            }
+            if t._cost_breakdown:
+                end_event["cost_breakdown"] = t._cost_breakdown
+            self._push(end_event)
             await self._maybe_flush()
 
     def _push(self, event: dict) -> None:
@@ -275,8 +285,13 @@ class BenchAgent:
         try:
             loop = asyncio.get_event_loop()
             await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=10))
-        except Exception:
-            pass
+        except urllib.error.HTTPError as exc:
+            # Errors are still swallowed so instrumentation never crashes the
+            # host app, but at least surface them instead of dead silence.
+            detail = exc.read().decode("utf-8", "replace")[:500] if exc.fp else ""
+            print(f"[bench] ingest rejected ({exc.code}): {detail}", file=sys.stderr)
+        except Exception as exc:
+            print(f"[bench] failed to send events: {exc}", file=sys.stderr)
 
     def _sync_flush(self) -> None:
         if not self._buf:
@@ -304,5 +319,8 @@ class BenchAgent:
         )
         try:
             urllib.request.urlopen(req, timeout=10)
-        except Exception:
-            pass
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:500] if exc.fp else ""
+            print(f"[bench] ingest rejected ({exc.code}): {detail}", file=sys.stderr)
+        except Exception as exc:
+            print(f"[bench] failed to send events: {exc}", file=sys.stderr)

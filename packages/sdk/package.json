@@ -1,6 +1,6 @@
 {
   "name": "@virajmishra1/bench-sdk",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Observe AI agents. One line, then a live dashboard, public profile, and README badge.",
   "type": "module",
   "main": "./dist/index.js",

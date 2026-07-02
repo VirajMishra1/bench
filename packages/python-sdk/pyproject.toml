@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bench-observe"
-version = "0.1.2"
+version = "0.1.3"
 description = "Bench — the home for your AI agents. One line of code → live dashboard, public profile, README badge."
 readme = "README.md"
 license = { text = "MIT" }

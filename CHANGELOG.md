@@ -2,7 +2,33 @@
 
 All notable changes to Bench are recorded here.
 
-## 0.1.2 — Unreleased
+## 0.1.3 — Unreleased
+
+### Fixed
+
+- **Critical**: the TypeScript and Python SDKs always sent `cost_breakdown`
+  as an array, even `[]` when `.cost()` was never called. The server rejects
+  a present-but-empty breakdown as invalid, so any task that didn't track
+  cost had its entire batch silently dropped — this affected every agent
+  published under 0.1.2 that doesn't do cost accounting. Both SDKs now omit
+  the field entirely when empty.
+- Both SDKs silently swallowed all delivery failures with an empty
+  `except`/`catch` block, including this exact rejection, with zero
+  visibility to the caller. Both now log a warning (stderr in Python,
+  `console.error` in TypeScript) on a failed or rejected send.
+- `agents.p50_latency_ms`/`p95_latency_ms` were never recomputed on ingest
+  (only `total_runs`/`success_runs`/`total_cost_usd` were), so every agent
+  showed 0ms latency on the leaderboard and the MCP `maxP50LatencyMs` filter
+  was a no-op. Now recomputed via a nearest-rank percentile in the same
+  atomic aggregate update.
+
+### Added
+
+- Category tabs on `/benchmarks` matching the leaderboard's task taxonomy.
+- The dashboard's Activity panel now auto-expands by default for owners with
+  1-2 agents instead of requiring a click to see anything.
+
+## 0.1.2
 
 ### Added
 

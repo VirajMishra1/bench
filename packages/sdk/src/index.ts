@@ -93,7 +93,7 @@ export class Agent {
         status: "success",
         duration_ms: duration,
         cost_usd: task._totalCost,
-        cost_breakdown: task._costBreakdown,
+        cost_breakdown: task._costBreakdown.length ? task._costBreakdown : undefined,
         data: task._metadata ?? undefined,
       });
       return output;
@@ -109,7 +109,7 @@ export class Agent {
         status: "failed",
         duration_ms: duration,
         cost_usd: task._totalCost,
-        cost_breakdown: task._costBreakdown,
+        cost_breakdown: task._costBreakdown.length ? task._costBreakdown : undefined,
         data: task._metadata ?? undefined,
       });
       throw err;
@@ -148,7 +148,7 @@ export class Agent {
     const events = this.buf;
     this.buf = [];
     try {
-      await fetch(this.endpoint, {
+      const res = await fetch(this.endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -165,8 +165,16 @@ export class Agent {
         }),
         keepalive: true,
       });
-    } catch {
-      // Network errors swallowed — observability must never crash the app
+      // fetch() only rejects on network failure, never on 4xx/5xx — check
+      // status explicitly so a rejected batch isn't silently dropped.
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        console.error(`[bench] ingest rejected (${res.status}): ${body.slice(0, 500)}`);
+      }
+    } catch (err) {
+      // Network errors are still swallowed — observability must never crash
+      // the app — but at least surface them instead of dead silence.
+      console.error("[bench] failed to send events:", err instanceof Error ? err.message : err);
     }
   }
 }
@@ -271,7 +279,7 @@ export class Task {
         status: "success",
         duration_ms: duration,
         cost_usd: sub._totalCost,
-        cost_breakdown: sub._costBreakdown,
+        cost_breakdown: sub._costBreakdown.length ? sub._costBreakdown : undefined,
         data: sub._metadata ?? undefined,
       });
       return output;
@@ -290,7 +298,7 @@ export class Task {
         status: "failed",
         duration_ms: duration,
         cost_usd: sub._totalCost,
-        cost_breakdown: sub._costBreakdown,
+        cost_breakdown: sub._costBreakdown.length ? sub._costBreakdown : undefined,
         data: sub._metadata ?? undefined,
       });
       throw err;
