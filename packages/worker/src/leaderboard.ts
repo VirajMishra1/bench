@@ -224,7 +224,7 @@ function render(p: {
       ${p.cat ? `<input type="hidden" name="cat" value="${escape(p.cat)}" />` : ""}
       <input id="lb-search" type="text" placeholder="Filter agents…" autocomplete="off"
         name="q" value="${escape(p.query)}" aria-label="Search all public agent metadata and capabilities"
-        style="flex:1;max-width:280px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);font-family:inherit;font-size:13px;outline:none"
+        style="flex:1;max-width:280px;padding:7px 12px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);font-family:inherit;font-size:13px;outline:none"
         oninput="filterLb(this.value)" />
       <button class="btn btn-ghost" type="submit" style="padding:7px 11px">Search all</button>
     </form>
