@@ -254,6 +254,7 @@ export async function getKeyHandler(c: Context<Ctx>) {
 
 export async function rotateKeyHandler(c: Context<Ctx>) {
   const user = getUser(c);
+  const oldTokenHash = user.api_token;
 
   const { token, hash } = await mintApiToken();
   const suffix = token.slice(-4); // last 4 chars of "bk_<32hex>"
@@ -263,8 +264,10 @@ export async function rotateKeyHandler(c: Context<Ctx>) {
     .bind(hash, suffix, user.id)
     .run();
 
-  // Invalidate token KV cache — old hash is now stale
-  // (getUserByToken caches by hash; old hash won't match new rows, so just let TTL expire)
+  // Proactively evict the old hash's cache entry. A leaked-and-recently-used
+  // token would otherwise stay valid for up to TOKEN_CACHE_TTL after
+  // "rotation" — rotation should mean immediate revocation, not eventual.
+  await c.env.CACHE.delete(`token:${oldTokenHash}`).catch(() => {});
 
   return c.json({ token });
 }
