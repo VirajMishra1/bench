@@ -523,6 +523,51 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 ## Progress log
 
+### 2026-07-02 — Pre-launch punch list (execute in order; details in each commit)
+
+State: 171 JS/TS + 10 Python tests green. CI green. Local commit `d72d4ee`
+(cost-provenance stat card) is UNPUSHED. Deployed worker `777b45a6` is 4
+commits behind `main` — production is missing the p50/p95 ingest fix,
+/benchmarks category tabs, cost-provenance card, and dashboard auto-expand.
+npm and PyPI still serve SDK `0.1.2`, which silently drops every batch from
+any task that never calls `.cost()` (fixed in `a59c6d5`, bumped to `0.1.3`,
+NOT yet published — this breaks the first-run experience for most new users
+and blocks launch).
+
+P0 — ship (needs explicit user authorization for push/deploy/publish):
+1. Push `d72d4ee`. 2. `wrangler deploy`; smoke-test /api/health, /benchmarks
+tabs, a profile's cost stat. 3. Publish SDKs 0.1.3: tag `v0.1.3`, push tag
+(triggers publish.yml + publish-python.yml); verify with a clean-venv
+install running a no-cost task end to end. 4. `wrangler secret put
+BENCHMARK_RUNNER_TOKEN` (any random string; same value in runner env).
+5. Rotate the account `bk_` key and the user's Gemini key — both were pasted
+in chat this session. 6. Backfill stored p50/p95 for existing agents (one-off
+`wrangler d1 execute` mirroring the ingest subquery, or re-run each agent).
+7. Delete throwaway test agents (`claude-smoke-test`, `hn-debug-2`); keep or
+relabel `hn-top-stories-digest` / `weather-briefing-bot` (real runs, real
+APIs). 8. README stale claim: `npx` quickstart "enabled after first npm
+publication" — CLI is published; fix.
+
+P1 — verify untested surfaces end to end (no new features): GitHub badge PR
+flow against a real repo with the installed App; /try sandbox; /vs compare;
+MCP server from a real client; `bench grade` full run with the runner token
+producing the FIRST verified submission on /benchmarks; `bench login` +
+`bench init` in a clean env; OG/share cards; eval-score display sanity
+(eval.ts's generic judge averages unrelated scores — decide what to show
+before strangers see it).
+
+P2 — launch (human): recruit 15 research-agent authors per LAUNCH.md (5
+OSS / 5 indie / 5 framework maintainers; candidates: gpt-researcher, storm,
+open-deep-research, browser-use, goose); run Grounded Research v1 for ≥5 of
+them (launch gate); ≥5 badge READMEs via the PR flow; scrub internal docs
+(PLAN.md, PLAN_LEGACY.md, MASTER_PLAN.md, LAUNCH.md, RELEASING.md) before
+making the repo public; then the 7-day sequence in LAUNCH.md. X/LinkedIn
+copy already drafted in the 2026-07-02 session transcript.
+
+Deferred (do not touch pre-launch): Workflows/DO invocation rearchitecture,
+`invoke_agent` MCP, enabling the Try button (needs verified Gateway deny
+policies), hidden benchmark cases, app.js modularization, monetization.
+
 ### 2026-06-27 — Audit and execution-plan reset
 
 - Completed repository, live UX, product, growth, and architecture audits.
