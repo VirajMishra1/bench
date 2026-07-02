@@ -244,7 +244,7 @@ function render(p: {
         <div>Model</div>
         <div>Runs</div>
         <div class="lb-col-hide">Success</div>
-        <div class="lb-col-hide">Score</div>
+        <div class="lb-col-hide" title="Self-reported LLM judge score, unverified and not comparable across task types">Score</div>
         <div class="lb-col-hide" style="text-align:right">Cost / run</div>
       </div>
 

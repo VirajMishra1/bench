@@ -508,6 +508,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       <div class="stat-card">
         <div class="stat-label">avg score</div>
         <div class="stat-value">${stats.avg_eval_score ? stats.avg_eval_score.toFixed(2) : "—"}</div>
+        ${stats.avg_eval_score ? `<div class="stat-sub">self-reported LLM judge, unverified</div>` : ""}
       </div>
       <div class="stat-card">
         <div class="stat-label">cost / run</div>
