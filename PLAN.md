@@ -510,12 +510,24 @@ Never use KV or approximate rate-limit counters as financial accounting.
 
 - Git branch: `main`
 - GitHub and local `main`: synchronized (see `git log -1`)
-- Worker deployment source commit: `8d8ff7c`
+- Worker deployment source commit: `68bedbb`
 - Worker URL: `https://bench.virajmishratakehome.workers.dev`
-- Worker version: `aadd4be3-8c80-4929-92a4-f69d24332196`
+- Worker version: `68f3e527-2530-47da-9b86-e5489b6a6c81`
 - Production migration ledger is reconciled through
-  `0017_task_cost_provenance.sql`; Wrangler reports no pending migrations.
-- The public site currently has one real owner and two visible agents.
+  `0019_benchmark_tokens.sql`; Wrangler reports no pending migrations.
+- `BENCHMARK_RUNNER_TOKEN` is set (2026-07-02); benchmark submissions no
+  longer fail closed.
+- Published package versions (npm/PyPI, confirmed live, not just tagged):
+  `@virajmishra1/bench-sdk@0.1.3`, `bench-observe@0.1.3`,
+  `@virajmishra1/bench-cli@0.1.1`, `bench-langchain@0.1.0`, all 4 adapters
+  at `0.1.0`.
+- The public site has one real owner, 5 visible agents (2 pre-existing demo
+  agents, 2 real free-API-backed agents added 2026-07-02, and
+  `grounded-research-reference` — the first real verified benchmark
+  submission, 70% mean score, live on `/benchmarks`).
+- `GITHUB_APP_PRIVATE_KEY` is set but malformed (crypto signing throws) —
+  the badge PR flow fails gracefully as of `c79edcf` but is not actually
+  functional until this secret is corrected (external action).
 - The public MCP endpoint at `/mcp` exposes `search_agents`, `get_agent`, and
   `list_benchmarks`. The free-beta `cf1:network` VPC binding is deployed, but
   production remote invocation remains disabled until Gateway deny policies
@@ -567,6 +579,80 @@ copy already drafted in the 2026-07-02 session transcript.
 Deferred (do not touch pre-launch): Workflows/DO invocation rearchitecture,
 `invoke_agent` MCP, enabling the Try button (needs verified Gateway deny
 policies), hidden benchmark cases, app.js modularization, monetization.
+
+### 2026-07-02 — P0/P1 execution, and the first real verified benchmark submission
+
+Executed the 2026-07-02 punch list end to end. All P0 ship steps done: pushed
+`d72d4ee`, deployed, published SDK `0.1.3` to npm and PyPI (verified with a
+genuinely pinned clean-env install, not a local overlay — PyPI's unpinned
+resolution lagged ~10min behind its own simple index, a transient propagation
+issue, not a build problem), set `BENCHMARK_RUNNER_TOKEN`, backfilled p50/p95
+for all pre-existing agents, deleted throwaway test agents, and rotated the
+account key that had been pasted in chat.
+
+P1 verification found and fixed four more real bugs, each confirmed against
+production before and after:
+- Account key rotation updated D1 but never evicted the token's KV cache
+  entry — a leaked-and-recently-used key stayed valid up to 60s after
+  "rotation." Fixed: `rotateKeyHandler` now proactively evicts the old hash.
+- `bench test` — the exact command onboarding tells new users to run —
+  crashed on every invocation with "Unexpected end of JSON input." `/ingest`
+  returns `204 No Content` by design; `sendTestEvent()` called
+  `response.json()` unconditionally. The existing test never caught this
+  because its mock returned a fabricated `202` + JSON body instead of the
+  real `204` + empty-body contract. Republished as CLI `0.1.1`.
+- GitHub badge PR status endpoint returned a raw "Internal Server Error" for
+  a real agent with `repo_url` set. Root cause: a malformed
+  `GITHUB_APP_PRIVATE_KEY` throws a plain crypto `Error` from JWT signing,
+  not a `GitHubApiError`, so it bypassed the handler's only catch clause.
+  Fixed to report a graceful `not_configured` status instead of crashing —
+  but **the underlying key itself is still malformed on the deployment and
+  needs to be re-set** (likely pasted with literal `\n` instead of real
+  newlines); this is an external action, not something fixable in code.
+- `avg_eval_score` (generic, reference-free LLM judge, no rubric, averaged
+  across unrelated task types) was shown as a bare number and used as a
+  sortable leaderboard column with no caveat, inconsistent with the
+  product's own "not vibes, evidence" stance. Labeled honestly on both the
+  profile stat card and the leaderboard column header, matching the same
+  treatment already applied to cost provenance.
+
+Also produced Bench's actual first real verified benchmark submission:
+built a genuine (not hardcoded, not looked-up) small extractive
+keyword-overlap research agent, ran it as a live local HTTP server, and
+submitted it through the real `bench grade` → `BENCHMARK_RUNNER_TOKEN` →
+`/api/benchmarks/submissions` pipeline. Result: 70% mean score over 15 runs
+(5 cases × 3 repetitions), complete coverage, no invented citations — a
+real, honest, imperfect score (it correctly fails the one case requiring
+arithmetic inference rather than pure extraction). Live at
+`/u/VirajMishra1/grounded-research-reference` and on `/benchmarks`. This is
+the first time the "verify" step of `instrument → verify → publish proof`
+has actually produced public evidence.
+
+Added `scripts/scrub-before-public.sh` — not run, since these docs (PLAN.md
+itself included) are the canonical AI-session handoff log per this file's
+own instructions and the repo is still private. Scanned all five internal
+docs for embedded secrets first (none found), so the script is a plain
+`git rm` + commit, no history rewrite needed, ready to run immediately
+before the repo's visibility actually flips to public.
+
+Not executable by me: recruiting real agent authors, posting to X/HN/
+LinkedIn/Reddit/Product Hunt, and running `bench grade` against real
+third-party agents (needs a paid LLM API key per agent framework — user
+provided a Gemini key for one test, but the actual run was blocked pending
+an explicit trust-flag decision for `gemini-cli`'s workspace-trust gate and
+was superseded by the higher-value P1 bug hunt instead).
+
+Verification passed throughout: 164 Worker tests (10 new this session), 3
+SDK tests (new — SDK had zero test coverage before today), 12 CLI tests, 3
+grader tests, 10 Python SDK tests, full six-project TypeScript typecheck,
+clean SDK build, and live production smoke tests of every major route.
+
+Remaining before an honest "fully works, not a prototype" launch:
+- Fix `GITHUB_APP_PRIVATE_KEY` on the deployment (external action).
+- Recruit real agent authors and get ≥5 verified submissions (launch gate).
+- Get ≥5 badge READMEs via the now-working (once the key is fixed) PR flow.
+- Run `scripts/scrub-before-public.sh`, then flip repo visibility.
+- The 7-day launch sequence in LAUNCH.md.
 
 ### 2026-06-27 — Audit and execution-plan reset
 
