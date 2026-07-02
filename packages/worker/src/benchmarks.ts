@@ -446,6 +446,11 @@ function renderBenchmarksPage(benchmarks: Awaited<ReturnType<typeof listPublicBe
   .bm-coverage.complete { background: rgba(16,185,129,.12); color: var(--green); }
   .bm-coverage.partial { background: rgba(245,158,11,.12); color: var(--amber); }
   .bm-empty { padding: 50px; text-align: center; color: var(--text-muted); }
+  .lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0; }
+  .lb-tab { padding: 6px 14px; border-radius: var(--radius); border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-family: var(--mono); text-decoration: none; transition: border-color 120ms, color 120ms; }
+  .lb-tab:hover { color: var(--text); border-color: var(--border-strong); }
+  .lb-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .lb-tab.dim { opacity: 0.45; }
 </style>
 </head>
 <body class="theme-dark">

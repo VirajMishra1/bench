@@ -2388,6 +2388,15 @@ async function loadPrivacySettings() {
   } catch {}
 }
 
+async function loadProfileLink() {
+  try {
+    const me = await fetch("/api/me").then(r => r.ok ? r.json() : null);
+    if (!me?.login) return;
+    const link = $("#profile-public-link");
+    if (link) { link.href = `/@${me.login}`; link.textContent = `/@${me.login}`; }
+  } catch {}
+}
+
 window.saveProfile = async function () {
   const bio = ($("#profile-bio") || {}).value || null;
   const x_handle = ($("#profile-x-handle") || {}).value || null;
@@ -2509,6 +2518,7 @@ if (ON_DASHBOARD) {
     await loadMaskedKey();
     await loadNotificationSettings();
     await loadPrivacySettings();
+    loadProfileLink();
 
     // Personalize install snippet with first agent slug
     const snippet = $("#install-snippet code");
