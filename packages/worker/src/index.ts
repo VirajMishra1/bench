@@ -68,7 +68,7 @@ import {
   rotateAgentKeyHandler,
   revokeAgentKeyHandler,
 } from "./agents_api";
-import { uid, nowIso, baseUrl } from "./lib";
+import { uid, nowIso, baseUrl, vanityHandleRedirect } from "./lib";
 
 export { AgentDO } from "./do/agent";
 export { MetricsDO } from "./do/metrics";
@@ -77,6 +77,15 @@ export { ClusterWorkflow } from "./workflows/cluster";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 const app = new Hono<Ctx>();
+
+// Handles /@login, /@login/slug, /badge/@login/slug, /embed/@login/slug, and
+// /og/@login/slug in one place — see vanityHandleRedirect()'s doc comment
+// for why this can't be done with Hono route patterns.
+app.get("*", async (c, next) => {
+  const target = vanityHandleRedirect(c.req.path);
+  if (target) return c.redirect(target, 301);
+  await next();
+});
 
 app.use("/api/*", cors());
 app.use("/ingest", cors());
@@ -289,22 +298,20 @@ app.get("/api/recent", async (c) => {
 });
 
 // ── User profile page (all public agents for a user) ────────────────
+// Vanity /@login form is handled by the vanityHandleRedirect middleware above.
 app.get("/u/:login", userProfilePage);
-app.get("/@:login", userProfilePage);
 
 // ── Public profile (server-rendered HTML) ───────────────────────────
-// Canonical: /u/:login/:slug   Vanity: /@:login/:slug → redirect to /u/...
+// Canonical: /u/:login/:slug   Vanity: /@:login/:slug → handled above
 app.get("/u/:login/:slug", profilePage);
-app.get("/@:login/:slug", (c) => c.redirect(`/u/${c.req.param("login")}/${c.req.param("slug")}`, 301));
 
 // ── README badge ────────────────────────────────────────────────────
-// Canonical: /badge/:login/:slug(.svg)   Vanity: /badge/@:login/:slug → redirect
+// Canonical: /badge/:login/:slug(.svg)   Vanity: /badge/@:login/:slug → handled above
 app.get("/badge/:login/:slug", badgeHandler);
-app.get("/badge/@:login/:slug", (c) => c.redirect(`/badge/${c.req.param("login")}/${c.req.param("slug")}`, 301));
 
 // ── Embeddable iframe widget ────────────────────────────────────────
 app.get("/embed/:login/:slug", embedHandler);
-app.get("/embed/@:login/:slug", (c) => c.redirect(`/embed/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+// Vanity /embed/@login/:slug form is handled by the middleware above.
 
 // ── Leaderboard ─────────────────────────────────────────────────────
 app.get("/leaderboard", leaderboardPage);
@@ -347,7 +354,7 @@ app.get("/milestone/:login/:slug/:kind", milestoneCard);
 // ── OG share card (SVG, KV-cached) ──────────────────────────────────
 app.get("/og/landing.png", ogLandingHandler);
 app.get("/og/:login/:slug", ogHandler);
-app.get("/og/@:login/:slug", (c) => c.redirect(`/og/${c.req.param("login")}/${c.req.param("slug")}`, 301));
+// Vanity /og/@login/:slug form is handled by the middleware above.
 
 // ── SEO: sitemap.xml + robots.txt ───────────────────────────────────
 app.get("/sitemap.xml", async (c) => {
