@@ -50,8 +50,12 @@ await agent.task("search", { query }, async (t) => {
 That's the whole runtime API.
 
 A stack-detecting CLI for OpenAI, Anthropic, Vercel AI SDK, Mastra, and
-LangChain is implemented and tested in `packages/cli`; its public `npx`
-quickstart will be enabled after the first npm publication.
+LangChain is published as `@virajmishra1/bench-cli`:
+
+```bash
+npx @virajmishra1/bench-cli init --install
+npx @virajmishra1/bench-cli login
+```
 
 Already using OpenTelemetry? Bench accepts OTLP/HTTP JSON GenAI spans:
 
