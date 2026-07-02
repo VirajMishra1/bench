@@ -83,6 +83,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     p50_latency_ms: liveStats.p50_latency_ms,
     p95_latency_ms: liveStats.p95_latency_ms,
     recent_events: liveStats.recent_events,
+    cost_provenance_summary: summarizeCostProvenance(recent.results, agent.total_runs),
   };
 
   const activity = await c.env.DB
@@ -205,6 +206,28 @@ function formatCost(
   if (source === "manual") return `${value} owner`;
   if (source === "mixed") return `${value} mixed`;
   return value;
+}
+
+/**
+ * The per-task cost provenance label already exists in the task list
+ * (formatCost), but the aggregate "cost / run" stat card had no trust
+ * signal at all — just a bare dollar figure. Summarizes the recent-task
+ * sample (already fetched for the task list, no extra query) into a short
+ * label so the headline number a visitor actually glances at carries the
+ * same honesty as the per-task detail view.
+ */
+export function summarizeCostProvenance(
+  recentTasks: Array<{ cost_usd: number | null; cost_source: TaskRow["cost_source"] }>,
+  totalRuns: number,
+): string | null {
+  const priced = recentTasks.filter((t) => t.cost_usd != null && t.cost_usd > 0);
+  if (!priced.length) return null;
+  const sources = new Set(priced.map((t) => t.cost_source ?? "manual"));
+  const sampleNote = totalRuns > recentTasks.length ? ` of last ${recentTasks.length}` : "";
+  if (sources.size > 1 || sources.has("mixed")) return `mixed sources${sampleNote}`;
+  const [only] = sources;
+  const label = only === "estimated" ? "estimated" : only === "provider_reported" ? "provider-billed" : "owner-reported";
+  return `${label}${sampleNote}`;
 }
 
 function sparklineSvg(activity: { day: string; runs: number }[]): string {
@@ -489,7 +512,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
       <div class="stat-card">
         <div class="stat-label">cost / run</div>
         <div class="stat-value">${stats.cost_per_run < 0.0001 && stats.cost_per_run > 0 ? `$${stats.cost_per_run.toFixed(6)}` : stats.cost_per_run ? `$${stats.cost_per_run.toFixed(4)}` : "—"}</div>
-        <div class="stat-sub">$${stats.total_cost_usd.toFixed(4)} observed total</div>
+        <div class="stat-sub">$${stats.total_cost_usd.toFixed(4)} observed total${stats.cost_provenance_summary ? ` · ${escape(stats.cost_provenance_summary)}` : ""}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">p50</div>
