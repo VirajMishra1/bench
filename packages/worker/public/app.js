@@ -580,8 +580,9 @@ function renderAgents(agents, me) {
     return;
   }
 
+  const autoExpand = agents.length <= 2;
   agents.forEach((a) => {
-    list.appendChild(buildAgentCard(a, me));
+    list.appendChild(buildAgentCard(a, me, autoExpand));
   });
 }
 
@@ -603,7 +604,7 @@ function renderDashboardLoadError(message) {
   list.appendChild(error);
 }
 
-function buildAgentCard(a, me) {
+function buildAgentCard(a, me, autoExpand) {
   const card = el("div", "agent-card");
   card.dataset.slug = a.slug;
 
@@ -723,6 +724,10 @@ function buildAgentCard(a, me) {
   card.appendChild(buildAgentDetailPanel(a, me));
   card.appendChild(buildCapabilityPanel(a));
   card.appendChild(buildSettingsPanel(a, me, card));
+
+  if (autoExpand) {
+    toggleAgentPanel(card, ".agent-detail-panel", detailToggle);
+  }
 
   return card;
 }

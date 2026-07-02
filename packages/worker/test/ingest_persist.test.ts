@@ -66,6 +66,7 @@ function taskEnd(
   status: "success" | "failed",
   costUsd: number,
   costBreakdown?: CostLineItem[],
+  durationMs?: number,
 ): IngestEvent {
   return {
     id: `evt-end-${taskId}-${Math.random()}`,
@@ -75,6 +76,7 @@ function taskEnd(
     status,
     cost_usd: costUsd,
     cost_breakdown: costBreakdown,
+    duration_ms: durationMs,
   };
 }
 
@@ -105,6 +107,24 @@ test("replaying an identical ingest batch does not double-count cost or runs", a
   const agent = agentRow(sqlite, "agent_a");
   assert.equal(agent.total_runs, 1);
   assert.equal(agent.total_cost_usd, 5);
+});
+
+test("p50/p95 latency aggregates are recomputed from task durations on ingest", async () => {
+  const sqlite = freshDb();
+  seedAgent(sqlite, "agent_a", "user_a", "agent-a");
+  const env = { DB: makeFakeDB(sqlite) } as unknown as Env;
+
+  const durations = [10, 20, 30, 40, 100];
+  const batch = durations.flatMap((ms, i) => [
+    taskStart(`task-${i}`),
+    taskEnd(`task-${i}`, "success", 0, undefined, ms),
+  ]);
+  await persistEvents(env, "agent_a", batch);
+
+  const agent = agentRow(sqlite, "agent_a");
+  // Matches lib.ts's percentile(): idx = min(n-1, floor(p/100 * n)) over sorted durations.
+  assert.equal(agent.p50_latency_ms, 30, "p50 of [10,20,30,40,100] at n=5 is index 2");
+  assert.equal(agent.p95_latency_ms, 100, "p95 of [10,20,30,40,100] at n=5 is index 4");
 });
 
 test("a reused task id from another agent cannot update the original owner's task", async () => {

@@ -367,6 +367,19 @@ export async function persistEvents(
   // Recompute durable aggregates inside the same transaction as task updates.
   // This is intentionally source-of-truth accounting from tasks; MetricsDO is
   // only the approximate live ticker.
+  // Nearest-rank percentile via ORDER BY + OFFSET, matching the offset math
+  // in lib.ts's percentile() (idx = min(n-1, floor(p/100 * n))) so the D1
+  // aggregate agrees with AgentDO's live ring-buffer computation.
+  const percentileSubquery = (pct: number) => `COALESCE((
+             SELECT duration_ms FROM tasks
+             WHERE agent_id = ? AND ended_at IS NOT NULL AND duration_ms IS NOT NULL
+             ORDER BY duration_ms
+             LIMIT 1 OFFSET MIN(
+               MAX((SELECT COUNT(*) FROM tasks WHERE agent_id = ? AND ended_at IS NOT NULL AND duration_ms IS NOT NULL) - 1, 0),
+               ((SELECT COUNT(*) FROM tasks WHERE agent_id = ? AND ended_at IS NOT NULL AND duration_ms IS NOT NULL) * ${pct}) / 100
+             )
+           ), 0)`;
+
   const aggregateUpdate = env.DB.prepare(
     `UPDATE agents
        SET total_runs = (
@@ -381,11 +394,18 @@ export async function persistEvents(
              SELECT SUM(cost_usd) FROM tasks
              WHERE agent_id = ? AND ended_at IS NOT NULL
            ), 0),
+           p50_latency_ms = ${percentileSubquery(50)},
+           p95_latency_ms = ${percentileSubquery(95)},
            last_event_at = COALESCE((
              SELECT MAX(ts) FROM events WHERE agent_id = ?
            ), last_event_at)
      WHERE id = ?`,
-  ).bind(agentId, agentId, agentId, agentId, agentId);
+  ).bind(
+    agentId, agentId, agentId,
+    agentId, agentId, agentId,
+    agentId, agentId, agentId,
+    agentId, agentId,
+  );
 
   // Run inserts first so updates can find their tasks, then store events and
   // recompute aggregates. D1 batch executes these statements transactionally.
