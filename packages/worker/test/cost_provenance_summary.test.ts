@@ -16,12 +16,12 @@ test("returns null when no priced tasks exist", () => {
   );
 });
 
-test("labels a single consistent source", () => {
+test("returns null for manual-only source (no provenance label shown)", () => {
   const tasks = [
     { cost_usd: 0.01, cost_source: "manual" as const },
     { cost_usd: 0.02, cost_source: "manual" as const },
   ];
-  assert.equal(summarizeCostProvenance(tasks, 2), "owner-reported");
+  assert.equal(summarizeCostProvenance(tasks, 2), null);
 });
 
 test("labels estimated and provider-billed sources distinctly", () => {
@@ -43,10 +43,10 @@ test("flags mixed sources instead of picking one arbitrarily", () => {
   assert.equal(summarizeCostProvenance(tasks, 2), "mixed sources");
 });
 
-test("notes when the summary is based on a partial sample", () => {
+test("notes when the summary is based on a partial sample (estimated source)", () => {
   const tasks = Array.from({ length: 50 }, () => ({
     cost_usd: 0.01,
-    cost_source: "manual" as const,
+    cost_source: "estimated" as const,
   }));
-  assert.equal(summarizeCostProvenance(tasks, 200), "owner-reported of last 50");
+  assert.equal(summarizeCostProvenance(tasks, 200), "estimated of last 50");
 });
