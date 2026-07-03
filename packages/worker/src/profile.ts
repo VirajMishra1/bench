@@ -324,8 +324,8 @@ function renderProfile(params: {
     : `${stats.total_runs} runs · ${(stats.success_rate * 100).toFixed(0)}% success · $${stats.total_cost_usd.toFixed(4)} observed spend`;
   const shareCardUrl = `${base}/og/${user.github_login}/${agent.slug}.png${latestVerified ? "?card=verified" : ""}`;
   const tweetText = encodeURIComponent(latestVerified
-    ? `My agent "${agent.display_name}" scored ${verifiedScore == null ? "—" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} v${latestVerified.benchmark.version.version} — independently verified on Bench.\n\n${profileUrl}`
-    : `My agent "${agent.display_name}" — ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate, $${stats.total_cost_usd.toFixed(2)} observed spend.\n\nObservability for AI agents. One line of code. Free.\n\n${profileUrl}`);
+    ? `${agent.display_name} scored ${verifiedScore == null ? "—" : `${Math.round(verifiedScore * 100)}%`} on ${latestVerified.benchmark.title} — verified externally, not self-reported.\n\n${profileUrl}`
+    : `Shipping AI agents in public.\n\n${agent.display_name}: ${stats.total_runs} runs, ${(stats.success_rate * 100).toFixed(0)}% success rate.\n\n${profileUrl}`);
   const gatewayEnabled = env.REMOTE_INVOCATION_ENABLED === "true" && !!env.EGRESS;
   const sourceRepositoryUrl = deployableRepositoryUrl(agent.repo_url);
 
