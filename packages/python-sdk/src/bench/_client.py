@@ -44,6 +44,7 @@ class BenchTask:
         self._total_cost: float = 0.0
         self._cost_breakdown: list[dict[str, Any]] = []
         self._metadata: dict[str, Any] | None = None
+        self._output: Any = None
 
     def log(self, label: str, value: Any = None) -> None:
         self._agent._push({
@@ -80,6 +81,9 @@ class BenchTask:
         if self._metadata is None:
             self._metadata = {}
         self._metadata.update(obj)
+
+    def set_output(self, value: Any) -> None:
+        self._output = value
 
     async def subtask(
         self,
@@ -158,6 +162,8 @@ class BenchAgent:
             raise
         finally:
             duration_ms = int((time.monotonic() - t._start) * 1000)
+            if output is None:
+                output = t._output
             end_event: dict[str, Any] = {
                 "id": _uid(),
                 "kind": "task.end",

@@ -506,6 +506,10 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
         <div class="stat-label">success rate</div>
         <div class="stat-value">${(stats.success_rate * 100).toFixed(0)}%</div>
       </div>
+      ${stats.total_runs - stats.success_runs > 0 ? `<div class="stat-card">
+        <div class="stat-label">failed runs</div>
+        <div class="stat-value">${(stats.total_runs - stats.success_runs).toLocaleString()}</div>
+      </div>` : ""}
       <div class="stat-card">
         <div class="stat-label">avg score</div>
         <div class="stat-value">${stats.avg_eval_score ? stats.avg_eval_score.toFixed(2) : "—"}</div>
