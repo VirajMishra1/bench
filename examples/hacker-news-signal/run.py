@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Hacker News Signal — categorises front page into signal vs noise, highlights Show HN / Ask HN."""
-import asyncio, urllib.request, json
+import asyncio, urllib.request, json, os
 import bench
 
-KEY = "bk_4d78f25d3e5d492092f0b97b1200e83d"
+KEY = os.environ["BENCH_KEY"]  # get your key from bench dashboard
 ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 HN_TOP = "https://hacker-news.firebaseio.com/v0/topstories.json"
 HN_ITEM = "https://hacker-news.firebaseio.com/v0/item/{}.json"

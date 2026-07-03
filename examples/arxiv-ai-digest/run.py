@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """arXiv AI Digest — fetches latest AI/ML papers from arXiv."""
-import asyncio, random, urllib.request, xml.etree.ElementTree as ET
+import asyncio, random, urllib.request, xml.etree.ElementTree as ET, os
 import bench
 
 CATEGORIES = ["cs.AI", "cs.LG", "cs.CL", "cs.CV", "cs.SE"]
-KEY = "bk_4d78f25d3e5d492092f0b97b1200e83d"
+KEY = os.environ["BENCH_KEY"]  # get your key from bench dashboard
 ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 
 def fetch_papers(category, n=8):

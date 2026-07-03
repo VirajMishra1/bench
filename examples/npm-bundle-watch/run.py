@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """npm Bundle Watch — tracks gzipped bundle sizes for popular packages via bundlephobia."""
-import asyncio, random, urllib.request, json
+import asyncio, random, urllib.request, json, os
 import bench
 
 PACKAGES = ["react", "lodash", "axios", "zod", "date-fns", "zustand",
             "framer-motion", "tailwindcss", "@tanstack/react-query", "vite"]
-KEY = "bk_4d78f25d3e5d492092f0b97b1200e83d"
+KEY = os.environ["BENCH_KEY"]  # get your key from bench dashboard
 ENDPOINT = "https://bench.virajmishratakehome.workers.dev/ingest"
 
 def check_bundle(pkg):

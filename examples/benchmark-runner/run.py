@@ -6,12 +6,12 @@ Reads each case's question + sources, extracts an answer by concatenating
 all source texts, then scores against expected terms and citations.
 No LLM required — this is a text-extraction baseline agent.
 """
-import json, re, urllib.request, hashlib
+import json, re, urllib.request, hashlib, os
 from datetime import datetime, timezone, timedelta
 import pathlib
 
 ENDPOINT = "https://bench.virajmishratakehome.workers.dev/api/benchmarks/submissions"
-RUNNER_TOKEN = "brt_adf0d9ef34998e895004d1af2c3a60a74ec9cd2ea2c584dd"
+RUNNER_TOKEN = os.environ["BENCH_RUNNER_TOKEN"]  # trusted-runner token from bench dashboard
 AGENT_HANDLE = "@VirajMishra1/arxiv-ai-digest"
 SUITE_ID = "grounded-research"
 SUITE_VERSION = "1.0.0"
