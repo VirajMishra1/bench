@@ -226,7 +226,8 @@ export function summarizeCostProvenance(
   const sampleNote = totalRuns > recentTasks.length ? ` of last ${recentTasks.length}` : "";
   if (sources.size > 1 || sources.has("mixed")) return `mixed sources${sampleNote}`;
   const [only] = sources;
-  const label = only === "estimated" ? "estimated" : only === "provider_reported" ? "provider-billed" : "owner-reported";
+  if (only === "manual") return null;
+  const label = only === "estimated" ? "estimated" : "provider-billed";
   return `${label}${sampleNote}`;
 }
 
@@ -784,7 +785,7 @@ function fmtCost(usd) {
 function costLabel(source) {
   if (source === "estimated") return "Estimated cost";
   if (source === "provider_reported") return "Provider billed";
-  if (source === "manual") return "Owner reported";
+  if (source === "manual") return "Cost";
   if (source === "mixed") return "Mixed cost";
   return "Cost";
 }
