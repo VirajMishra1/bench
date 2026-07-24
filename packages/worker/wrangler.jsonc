@@ -50,11 +50,6 @@
       "namespace_id": "1002",
       "simple": { "limit": 60, "period": 60 }
     },
-    {
-      "name": "EVAL_RATE_LIMITER",
-      "namespace_id": "1003",
-      "simple": { "limit": 10, "period": 60 }
-    }
   ],
 
   "ai": { "binding": "AI" },
@@ -83,18 +78,6 @@
     { "tag": "v2", "new_sqlite_classes": ["MetricsDO"] }
   ],
 
-  "workflows": [
-    {
-      "name": "bench-eval",
-      "binding": "EVAL",
-      "class_name": "EvalWorkflow"
-    },
-    {
-      "name": "bench-cluster",
-      "binding": "CLUSTER",
-      "class_name": "ClusterWorkflow"
-    }
-  ],
 
   "vars": {
     "BASE_URL": "https://bench.virajmishratakehome.workers.dev",
@@ -105,7 +88,4 @@
     "GITHUB_OAUTH_CLIENT_ID": "Ov23liLsbEq7kPO22h3z"
   },
 
-  "triggers": {
-    "crons": ["0 * * * *"]
-  }
 }

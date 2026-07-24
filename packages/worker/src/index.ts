@@ -72,8 +72,6 @@ import { uid, nowIso, baseUrl, vanityHandleRedirect } from "./lib";
 
 export { AgentDO } from "./do/agent";
 export { MetricsDO } from "./do/metrics";
-export { EvalWorkflow } from "./workflows/eval";
-export { ClusterWorkflow } from "./workflows/cluster";
 
 type Ctx = { Bindings: Env; Variables: { user: UserRow } };
 const app = new Hono<Ctx>();
@@ -436,30 +434,4 @@ app.get("/try", (c) => serveHtml(c, "try"));
 // ── Static assets fallback ──────────────────────────────────────────
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-/**
- * Hourly cron — re-cluster failure patterns for agents that have been
- * active in the last 24h. Skips agents under the cluster floor; the
- * workflow itself handles that gate.
- */
-async function scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-  const active = await env.DB
-    .prepare(
-      `SELECT id FROM agents
-       WHERE last_event_at >= datetime('now', '-24 hours')
-       ORDER BY last_event_at DESC LIMIT 200`,
-    )
-    .all<{ id: string }>();
-
-  for (const row of active.results) {
-    ctx.waitUntil(
-      env.CLUSTER.create({
-        id: `cluster_${row.id}_${Math.floor(Date.now() / 3_600_000)}`,
-        params: { agent_id: row.id },
-      }).catch(() => {
-        // Workflow already exists for this hour bucket — idempotent skip.
-      }),
-    );
-  }
-}
-
-export default { fetch: app.fetch, scheduled };
+export default { fetch: app.fetch };

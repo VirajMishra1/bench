@@ -6,7 +6,6 @@ interface __BaseEnv_WorkerBindings {
 	DB: D1Database;
 	INGEST_RATE_LIMITER: RateLimit;
 	MCP_RATE_LIMITER: RateLimit;
-	EVAL_RATE_LIMITER: RateLimit;
 	EGRESS: Fetcher;
 	BROWSER: BrowserRun;
 	AI: Ai;
@@ -19,8 +18,6 @@ interface __BaseEnv_WorkerBindings {
 	GITHUB_OAUTH_CLIENT_ID: string;
 	AGENT: DurableObjectNamespace<import("./index").AgentDO>;
 	METRICS: DurableObjectNamespace<import("./index").MetricsDO>;
-	EVAL: Workflow<Parameters<import("./index").EvalWorkflow['run']>[0]['payload']>;
-	CLUSTER: Workflow<Parameters<import("./index").ClusterWorkflow['run']>[0]['payload']>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

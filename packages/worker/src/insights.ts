@@ -56,25 +56,7 @@ export async function getInsights(c: Context<{ Bindings: Env }>): Promise<Respon
  * Owner-only. Triggers a new ClusterWorkflow run.
  */
 export async function recomputeInsights(c: Context<{ Bindings: Env }>): Promise<Response> {
-  const cookieUser = await getUserFromCookies(c.env, c.req.header("cookie") ?? null);
-  if (!cookieUser) return c.json({ error: "sign in required" }, 401);
-
-  const { user, agent } = await resolveAgent(c);
-  if (!agent) return c.json({ error: "agent not found" }, 404);
-  if (!user || user.id !== cookieUser.id) {
-    return c.json({ error: "only the owner can recompute" }, 403);
-  }
-
-  try {
-    await c.env.CLUSTER.create({
-      id: `cluster_${agent.id}_${Date.now()}`,
-      params: { agent_id: agent.id },
-    });
-  } catch (e) {
-    return c.json({ error: "failed to schedule", detail: String(e) }, 500);
-  }
-
-  return c.json({ scheduled: true, agent_id: agent.id });
+  return c.json({ error: "insights recompute is disabled" }, 503);
 }
 
 async function resolveAgent(c: Context<{ Bindings: Env }>): Promise<{ user: UserRow | null; agent: AgentRow | null }> {

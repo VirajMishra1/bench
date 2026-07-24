@@ -177,20 +177,6 @@ export async function ingestHandler(c: Context<{ Bindings: Env }>): Promise<Resp
     c.executionCtx.waitUntil(fireMilestoneIfCrossed(c.env, user.id, agent.slug, prevTotal, newTotal));
   }
 
-  // ── 6. Schedule LLM-as-judge eval for each completed task ────────
-  for (const taskId of completion.taskIds) {
-    const evalBudget = await c.env.EVAL_RATE_LIMITER.limit({ key: tokenHash });
-    if (!evalBudget.success) break;
-    try {
-      await c.env.EVAL.create({
-        id: `eval_${taskId}`,
-        params: { task_id: taskId, agent_id: agent.id },
-      });
-    } catch {
-      // Workflow already exists for this task — fine, idempotent
-    }
-  }
-
   return new Response(null, { status: 204 });
 }
 
