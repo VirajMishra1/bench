@@ -292,6 +292,7 @@ app.get("/api/recent", async (c) => {
        ORDER BY a.last_event_at DESC LIMIT 12`,
     )
     .all<any>();
+  c.header("Cache-Control", "public, max-age=30, s-maxage=30");
   return c.json(rows.results);
 });
 
@@ -412,10 +413,41 @@ ${urls.join("\n")}
 app.get("/robots.txt", (c) => {
   const body = `User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /replay/
+Disallow: /recap/
+Disallow: /embed/
+Disallow: /og/
+Disallow: /milestone/
+Crawl-delay: 2
 Sitemap: ${baseUrl(c.env)}/sitemap.xml
 
 User-agent: GPTBot
-Disallow: /api/
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
 `;
   return new Response(body, {
     headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=86400" },

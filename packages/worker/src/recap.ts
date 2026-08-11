@@ -86,6 +86,7 @@ export async function recapPage(c: Context<{ Bindings: Env }>): Promise<Response
     }),
   );
 
+  c.header("Cache-Control", "public, max-age=300, s-maxage=300");
   return c.html(render(c.env, user, perAgent));
 }
 

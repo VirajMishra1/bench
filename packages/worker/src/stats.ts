@@ -13,5 +13,6 @@ export async function statsHandler(
   const metricsId = c.env.METRICS.idFromName("global");
   const stub = c.env.METRICS.get(metricsId) as unknown as MetricsStubShape;
   const stats = await stub.stats();
+  c.header("Cache-Control", "public, max-age=10, s-maxage=10");
   return c.json(stats);
 }

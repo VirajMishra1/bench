@@ -19,6 +19,7 @@ export async function userProfilePage(c: Context<{ Bindings: Env }>): Promise<Re
     .bind(user.id)
     .all<AgentRow>();
 
+  c.header("Cache-Control", "public, max-age=60, s-maxage=60");
   return c.html(render(c.env, user, agents.results));
 }
 

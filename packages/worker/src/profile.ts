@@ -144,6 +144,7 @@ export async function profilePage(c: Context<{ Bindings: Env }>): Promise<Respon
     forkOrigin,
     forkCount,
   });
+  c.header("Cache-Control", isPreview ? "private, no-store" : "public, max-age=60, s-maxage=60");
   return c.html(html);
 }
 

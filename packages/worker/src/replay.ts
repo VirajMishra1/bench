@@ -43,6 +43,7 @@ export async function replayPage(c: Context<{ Bindings: Env }>): Promise<Respons
     ...event,
     data: task.hide_event_data ? null : event.data,
   }));
+  c.header("Cache-Control", "public, max-age=120, s-maxage=120");
   return c.html(render(task, publicEvents, subtasks.results));
 }
 
